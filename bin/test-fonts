@@ -1,0 +1,48 @@
+#!/bin/sh
+# Puts the fonts of the browser tests in .cache/fonts: DejaVu 2.37, pinned by
+# checksum, and a fonts.conf that uses only them. mise sets FONTCONFIG_FILE
+# to that file, so headless Chromium renders the same text on every machine
+# and needs no system fonts.
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+dir="$root/.cache/fonts"
+version=2.37
+url="https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-$version.zip"
+sha256=7576310b219e04159d35ff61dd4a4ec4cdba4f35c00e002a136f00e96a908b0a
+
+mkdir -p "$dir"
+
+if [ ! -f "$dir/dejavu/DejaVuSans.ttf" ]; then
+  archive="$dir/dejavu-$version.zip"
+  curl -fsSL -o "$archive" "$url"
+
+  actual=$(elixir -e 'IO.puts(:crypto.hash(:sha256, File.read!(hd(System.argv()))) |> Base.encode16(case: :lower))' "$archive")
+  if [ "$actual" != "$sha256" ]; then
+    rm -f "$archive"
+    echo "test-fonts: checksum mismatch for $url" >&2
+    exit 1
+  fi
+
+  rm -rf "$dir/dejavu"
+  mkdir -p "$dir/dejavu"
+  unzip -q -j -o "$archive" "dejavu-fonts-ttf-$version/ttf/*.ttf" -d "$dir/dejavu"
+  rm -f "$archive"
+fi
+
+cat > "$dir/fonts.conf" <<EOF
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<!-- Written by bin/test-fonts. Only the pinned DejaVu fonts, no system fonts.
+     fontconfig resolves relative paths from the working directory, so these are absolute. -->
+<fontconfig>
+  <dir>$dir/dejavu</dir>
+  <cachedir>$dir/cache</cachedir>
+  <alias><family>sans-serif</family><prefer><family>DejaVu Sans</family></prefer></alias>
+  <alias><family>serif</family><prefer><family>DejaVu Serif</family></prefer></alias>
+  <alias><family>monospace</family><prefer><family>DejaVu Sans Mono</family></prefer></alias>
+  <alias><family>system-ui</family><prefer><family>DejaVu Sans</family></prefer></alias>
+</fontconfig>
+EOF
+
+echo "test-fonts: $dir"

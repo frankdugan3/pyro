@@ -1,0 +1,20 @@
+/pyro/_build
+/pyro/deps
+/pyro/erl_crash.dump
+/erl_crash.dump
+/pyro_components/_build
+/pyro_components/deps
+/pyro_components/erl_crash.dump
+/pyro_components/doc
+# Headless Chromium and the test fonts, from `mise run browsers`.
+/.cache
+
+# npm packages that Pyro.NPM fetches (mix pyro.npm.install).
+node_modules/
+/dist/live/_build
+/dist/live/deps
+/pyro/doc
+/pyro/tmp
+/dist/erl_crash.dump
+/pyro_solid/erl_crash.dump
+/dist

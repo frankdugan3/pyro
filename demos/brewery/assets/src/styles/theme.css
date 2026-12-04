@@ -1,0 +1,79 @@
+/*
+ * The theme of Brewery's own CSS: the custom pages, the auth pages, and
+ * base.css. The colors are the tokens of the design (@pyro/css/tokens.css,
+ * `--pyro-color-*`), so light, dark and the contrast follow Preferences
+ * (`data-pyro-theme` on <html>, else the operating system). A variable stays
+ * here only while a stylesheet of Brewery reads it.
+ */
+
+:root {
+  /* The typefaces */
+  --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  --font-display: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+
+  /* The type scale */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.625rem;
+  --text-3xl: 2.125rem;
+  --leading-tight: 1.2;
+  --leading-normal: 1.5;
+  --weight-medium: 520;
+  --weight-semibold: 620;
+
+  /* The spaces */
+  --space-px: 1px;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+
+  /* The radii */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-full: 999px;
+
+  /* The borders */
+  --border-width: 1px;
+  --focus-width: 2px;
+  --focus-offset: 2px;
+
+  /* The controls */
+  --control-h-md: 2.25rem;
+  --control-h-lg: 2.75rem;
+  --control-px: 0.75rem;
+
+  /* The tracks of a form grid: the content role of an input (PyroManiac `size`) */
+  --track-code: 8rem;
+  --track-term: 11rem;
+  --track-name: 16rem;
+
+  /* The layout */
+  --dialog-w-sm: 26rem;
+
+  /* The motion */
+  --duration-normal: 200ms;
+  --duration-slow: 320ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* The shadows of the cards of the dashboard */
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 6%), 0 1px 1px rgb(0 0 0 / 4%);
+  --shadow-2: 0 4px 12px rgb(0 0 0 / 8%), 0 2px 4px rgb(0 0 0 / 5%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-normal: 0ms;
+    --duration-slow: 0ms;
+  }
+}

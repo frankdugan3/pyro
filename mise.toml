@@ -1,0 +1,13 @@
+[tools]
+erlang = "29.1.2"
+elixir = "1.20.5-otp-29"
+node = "24.22.2"
+"npm:playwright" = "1.64.1"
+
+[env]
+PLAYWRIGHT_BROWSERS_PATH = "{{config_root}}/.cache/playwright"
+FONTCONFIG_FILE = "{{config_root}}/.cache/fonts/fonts.conf"
+
+[tasks.browsers]
+description = "Download headless Chromium and the pinned test fonts into .cache"
+run = ["playwright install chromium --only-shell", "bin/test-fonts"]

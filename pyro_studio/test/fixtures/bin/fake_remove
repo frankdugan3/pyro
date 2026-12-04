@@ -1,0 +1,11 @@
+#!/bin/sh
+# Stands in for `mix pyro.remove.component` in tests: args are --yes MODULE.
+echo "args=$*"
+case "$2" in
+  Pyro.Components.Badge)
+    printf 'Issues:\n\n* Pyro.Components.Badge is nested in Pyro.Components.Dialog. Remove it from their templates first.\n'
+    ;;
+  *)
+    echo "These files will be removed:"
+    ;;
+esac

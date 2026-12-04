@@ -1,0 +1,251 @@
+# Expressions
+
+The `{...}` of a `~PYRO` template holds an expression in Expr, a subset of
+Elixir. `Pyro.Template.Types` gives each expression a type at compile
+time. Each target lowers it to plain Elixir (LiveView) or plain
+TypeScript (Solid). Work that one expression cannot say well is a
+function (`Pyro.Expr.Function`), with an Elixir and a TypeScript
+implementation and shared examples. A form whose Elixir and JavaScript
+results could differ is not in Expr, and its error names the fix. There
+is no truthiness: a condition is a boolean.
+
+## Basics
+{: .col-2}
+
+### Names and literals
+
+| Form | Meaning |
+| --- | --- |
+| `label` | a prop, a state, a loop variable, a fragment arg or a slot's `:let` variable |
+| `"a"`, `1`, `2.5`, `true`, `nil`, `:sm` | literals; an atom is a value of an enum |
+| `[a, b]`, `[]` | a list of one type; `[]` fits any list |
+| `%{row: row, column: c.id}` | a map with atom keys, such as a slot's argument |
+| `item.label` | a field of a map |
+
+### Types
+
+| Type | Meaning |
+| --- | --- |
+| `:string`, `:boolean`, `:integer`, `:float` | |
+| `:decimal` | a `Decimal` in Elixir, a string in TypeScript; compared with a decimal or an integer, and formatted; no arithmetic |
+| `:icon`, `:id` | strings: an icon name of the design, an element id |
+| `{:enum, [:sm, :md]}` | one of the atoms; a string in TypeScript |
+| `{:list, t}`, `{:map, [field: t]}` | |
+| `{:optional, t}` | can be `nil` (`undefined` in Solid) |
+
+Inside `:if={icon != nil}`, `icon` is not optional. `and` and `or`
+narrow too.
+
+### Logic and comparison
+
+| Form | Meaning |
+| --- | --- |
+| `a and b`, `a or b`, `not a` | booleans only; `!` is not in Expr |
+| `a \|\| b` | `b` when the optional `a` is `nil`; not on a boolean |
+| `if c, do: a, else: b` | a value; without `else`, an optional one |
+| `a == b`, `a != b` | values of one type; `x != nil` on an optional value |
+| `x in [:a, :b]`, `x not in ["a", "b"]` | one of the literals; an enum, a string or an integer; narrows an enum |
+| `a < b`, `a > b`, `a <= b`, `a >= b` | numbers that are never `nil` |
+
+### Numbers and text
+
+| Form | Meaning |
+| --- | --- |
+| `a + b`, `a - b`, `a * b` | numbers that are never `nil` |
+| `a / b` | a float |
+| `rem/2`, `div/2`, `min/2`, `max/2`, `abs/1` | integers (`abs` also floats) |
+| `a <> b` | strings that are never `nil` |
+| `Integer.to_string(n)` | the digits |
+| `String.to_integer(target_value())` | only on `target_value()`, in an event's detail |
+
+`String.length/1`, `String.slice/3`, `String.first/1`, `String.split/1`,
+`Enum.sort/1`, `Enum.sort_by/2`, `round/1` and `Float.to_string/1` are
+not in Expr: the targets give different results. `String.upcase/1` and
+the other `String`, `List`, `Date` and `Bitwise` functions are not in
+Expr either; their errors name the function to call, such as `upcase/1`
+or `date_add/2`.
+
+## Lists and the template
+{: .col-2}
+
+### Lists
+
+A function is a capture or an `fn` with one variable:
+`& &1.done`, `fn item -> item.done end`.
+
+| Form | Meaning |
+| --- | --- |
+| `Enum.map(l, & &1.label)` | |
+| `Enum.filter(l, & &1.done)` | the function gives a boolean |
+| `Enum.find(l, & &1.id == id)` | an optional item |
+| `Enum.any?/2`, `Enum.all?/2` | |
+| `Enum.count(l)`, `Enum.empty?(l)` | |
+| `a ++ b` | two lists of one type |
+
+### Template attributes
+
+| Form | Meaning |
+| --- | --- |
+| `:if={c}`, `:else` | `:else` goes on the next element |
+| `:for={i <- 1..count}` | integers, step 1; none when the end is smaller |
+| `:for={item <- items} :key={item.id}` | a list; the key is a string, an id or an integer |
+| `:for={{item, i} <- Enum.with_index(items)}` | the item and its index |
+| `:part="label"` | a part; `id_of(:label)` is its id |
+| `:concept={control(variant, intent, size)}` | a concept of the design; `control(:ghost)` is a literal option |
+| `:tag={tag}` | the tag at run time, on an element with a part |
+| `:keep="open"` | attributes that the browser owns after the first paint |
+| `:sr-only`, `:sr-only={hidden}` | hidden on the screen, read by assistive technology |
+| `<:slot name="item" arg={item}>` | a slot outlet with an argument; the caller names it with `:let` |
+
+### Reading the component
+
+| Form | Meaning |
+| --- | --- |
+| `id_of(:content)` | the id of a part: the root's id and the part name |
+| `id_of(:menu) <> "-" <> item.id` | the id of a nested component in a `:for`; it reads the loop variable |
+| `slotted?(:footer)` | the slot has content |
+| `handled?(:retry)` | the caller handles the event |
+| `variant_icon(:status, variant)` | the icon of a concept's variant, or `nil` |
+| `variant_prefix(:status, variant)` | the hidden text before the variant, such as "Warning:" |
+| `monogram(name)` | a `helper` of the component |
+| `Pyro.Components.Field.described_by(...)` | a public helper of another component |
+| `date_add(day, 1)`, `initials(name)` | a function: a built-in, or one that the component, its library, its app or an extension registers |
+
+## Events
+{: .col-2}
+
+### Bindings
+
+| Form | Meaning |
+| --- | --- |
+| `:on-click={emit(:close)}` | emits an event of the component |
+| `:on-click={emit(:page, page: n)}` | with exactly the keys of the event's detail |
+| `:on-click={toggle()}` | runs an `action` |
+| `:on-keydown={controller(:keydown)}` | calls a function of the controller |
+| `:on-change={controller(:picked, node.id)}` | with arguments |
+
+### In a detail
+
+Only in the detail of an `:on-*` event. Solid reads it in the handler,
+LiveView in the component's hook.
+
+| Form | Meaning |
+| --- | --- |
+| `target_value()` | the `value` of the bound element |
+| `target_checked()` | whether the bound checkbox or radio is checked |
+| `String.to_integer(target_value())` | the value as an integer |
+
+### Action steps
+
+| Step | Meaning |
+| --- | --- |
+| `set :own_open, not own_open` | sets a state to an expression |
+| `emit :toggle, open: own_open` | emits an event; a step reads what the steps before it set |
+
+## Messages and formats
+{: .col-2}
+
+### Messages
+
+A component declares its strings in its `messages` section, in
+MessageFormat 2. The PO files of the library translate them.
+
+| Form | Meaning |
+| --- | --- |
+| `msg(:nav)` | the text in the locale |
+| `msg(:page, page: n)` | with exactly the message's variables |
+| `msg(pref.name)` | the message with that key, or the string itself; no variables |
+| `preferences()` | the theme and the modes of the design |
+
+### Formats
+
+From the CLDR table of each locale, with no `Intl` at run time, so the
+targets give the same text. A day is an ISO date (`"2026-11-12"`), a time
+is the minutes since midnight. A value that does not parse gives `""`.
+
+| Form | Meaning |
+| --- | --- |
+| `format_bytes(size)` | `"1.2 KB"` |
+| `format_date(day, :date)` | also `:long`, `:month_year`, `:month_day`, `:weekday_month_day`, `:weekday_date`, `:day`, `:month`, `:weekday`, `:weekday_long`, `:weekday_narrow` |
+| `format_time(minutes, :short)` | also `:hour` |
+| `format_range(a, b, :date)` | also `:month_day` |
+| `local_day(at, zone)` | the ISO day of a date or date-time in an IANA zone |
+| `local_minutes(at, zone)` | its minutes since midnight |
+
+## Functions and helpers
+{: .col-2}
+
+### Built-in functions
+
+Always in scope. A day is an ISO date string (`"2026-11-12"`).
+
+| Function | Result |
+| --- | --- |
+| `date_add(day, days)`, `date_add_months(day, months)` | a day; a shorter month keeps its last day |
+| `date_diff(to, from)` | the days from `from` to `to` |
+| `weekday(day)` | 1 for Monday to 7 for Sunday |
+| `week_start(day, starts_on)`, `month_start(day)`, `month_end(day)` | a day |
+| `date_range(first, last)` | the days, both included |
+| `date_min(days)`, `date_max(days)` | a day, or `""` for none |
+| `month_weeks(day, starts_on, items)` | a month's weeks, with the items' bars in lanes |
+| `time_columns(days, items)` | each day's timed items, in columns |
+| `list_swap(l, i, j)`, `list_insert(l, i, item)` | a new list |
+| `list_at(l, i)`, `list_last(l)` | an optional item |
+| `list_index(l, s)`, `list_before(l, s)`, `list_after(l, s)` | in a list of strings |
+| `join(strings, separator)` | |
+| `pack_lanes(items)` | each item (`offset`, `span`) with its lane |
+| `upcase/1`, `downcase/1`, `starts_with?/2`, `ends_with?/2`, `contains?/2` | |
+| `after_last(text, separator)` | the text after the last separator |
+| `grapheme_count(text)` | user-perceived characters, in both targets |
+| `initials(name)`, `hash_hue(key)` | `"AL"`; a hue from 0 to 359 |
+| `per_mille(part, whole)` | the share in thousandths, 0 to 1000, an integer (a bar's length) |
+
+A function's type variables carry a type through:
+`pack_lanes(items)` gives `%{item: item, lane: n}`, where `item` keeps
+the fields of `items`.
+
+### A function of your own
+
+```elixir
+defmodule Brewery.Expr.Plato do
+  use Pyro.Expr.Function,
+    name: :plato,
+    args: [gravity: :float],
+    returns: :float,
+    doc: "Degrees Plato of a specific gravity."
+
+  examples [{[1.050], 12.39}]
+
+  def elixir(g), do: -616.868 + 1111.14 * g - 630.272 * g * g + 135.997 * g * g * g
+
+  def typescript,
+    do: "(g: number): number => -616.868 + 1111.14 * g - 630.272 * g * g + 135.997 * g * g * g"
+end
+```
+
+Register it with `use Pyro.Component, functions: [...]`, `use
+Pyro.Library, functions: [...]`, `use Pyro.App, functions: [...]` or an
+extension's `functions/0`. Two functions of one name are a compile error.
+
+### Helpers
+
+A `helper` names one expression of Expr that a template or another
+helper calls: no `x = value` lines, `case`, `cond` or pipes. Write `if`,
+`in` and the functions above. Each target lowers the body as it lowers the
+template, and the examples of a helper are tests in both targets.
+
+```elixir
+helper :pick do
+  arg :key, :string
+  arg :palette, {:list, :string}
+  returns :string
+  doc "A name of the palette, by the hue of the key."
+  examples [{["Bo", []], "neutral"}]
+
+  body do
+    if Enum.empty?(palette),
+      do: "neutral",
+      else: list_at(palette, rem(hash_hue(key), Enum.count(palette))) || "neutral"
+  end
+end
+```

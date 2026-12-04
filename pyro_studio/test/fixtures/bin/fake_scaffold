@@ -1,0 +1,16 @@
+#!/bin/sh
+# Stands in for `mix pyro.gen.component` in tests.
+# It prints its arguments, then acts on the module name.
+echo "args=$*"
+case "$1" in
+  Pyro.Components.Taken)
+    printf '\033[31mIssues:\033[0m\n\n* Pyro.Components.Taken already exists.\n'
+    ;;
+  Pyro.Components.Crash)
+    echo "** (Mix) boom"
+    exit 1
+    ;;
+  *)
+    echo "Create: lib/x.ex"
+    ;;
+esac

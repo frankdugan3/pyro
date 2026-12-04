@@ -1,0 +1,24 @@
+{
+  "light": {
+    "color": {
+      "$type": "color",
+      "neutral": {
+        "base": {"$value": "#ffffff", "$description": "Page background."},
+        "ink": {"$value": "#111111"}
+      },
+      "accent": {"$value": "#c2410c"}
+    },
+    "radius": {"container": {"$type": "dimension", "$value": "8px"}}
+  },
+  "dark": {
+    "color": {
+      "$type": "color",
+      "neutral": {
+        "base": {"$value": "#101010", "$description": "Page background."},
+        "ink": {"$value": "#f5f5f5"}
+      },
+      "accent": {"$value": "#fb923c"}
+    },
+    "radius": {"container": {"$type": "dimension", "$value": "8px"}}
+  }
+}

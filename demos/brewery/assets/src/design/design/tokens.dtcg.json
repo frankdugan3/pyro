@@ -1,0 +1,4977 @@
+{
+  "$description": "Design tokens of design.json, one set for each theme.",
+  "sets": {
+    "dark": {
+      "border-width": {
+        "$description": "The widths of borders and outlines.",
+        "control": {
+          "$description": "The border of controls, fields and containers.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "px",
+            "value": 1
+          }
+        },
+        "strong": {
+          "$description": "A strong border or mark, such as a current tab or a drop line.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "px",
+            "value": 2
+          }
+        }
+      },
+      "color": {
+        "chart-1": {
+          "$description": "The 1st color of a chart's categories.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.62,
+                0.1395,
+                255.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.28,
+                0.0448,
+                254.4
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.95,
+                0.0235,
+                255.0
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.76,
+                0.1027,
+                255.0
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.25,
+                0.0359,
+                254.3
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.22,
+                0.0267,
+                254.17
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.31,
+                0.0536,
+                254.49
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.34,
+                0.0622,
+                254.57
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.19,
+                0.0171,
+                254.03
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.1403,
+                0.0475,
+                255.79
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.17,
+                0.0105,
+                253.9
+              ]
+            }
+          }
+        },
+        "chart-2": {
+          "$description": "The 2nd color of a chart's categories.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.62,
+                0.1395,
+                50.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.28,
+                0.0459,
+                52.66
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.95,
+                0.0235,
+                50.0
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.76,
+                0.1027,
+                50.0
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.25,
+                0.0369,
+                53.12
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.22,
+                0.0275,
+                53.63
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.31,
+                0.0547,
+                52.26
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.34,
+                0.0633,
+                51.91
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.19,
+                0.0177,
+                54.22
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.1408,
+                0.0444,
+                39.73
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.17,
+                0.0109,
+                54.67
+              ]
+            }
+          }
+        },
+        "chart-3": {
+          "$description": "The 3rd color of a chart's categories.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.6202,
+                0.1094,
+                184.97
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.28,
+                0.0441,
+                187.13
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.95,
+                0.0188,
+                185.0
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.76,
+                0.0821,
+                185.0
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.25,
+                0.0372,
+                187.6
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.22,
+                0.0295,
+                188.2
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.31,
+                0.0506,
+                186.75
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.34,
+                0.0568,
+                186.44
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.19,
+                0.0205,
+                189.02
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.1404,
+                0.0248,
+                184.78
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.17,
+                0.0135,
+                189.78
+              ]
+            }
+          }
+        },
+        "chart-4": {
+          "$description": "The 4th color of a chart's categories.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.62,
+                0.1395,
+                340.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.28,
+                0.0448,
+                338.87
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.95,
+                0.0235,
+                340.0
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.76,
+                0.1027,
+                340.0
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.25,
+                0.0359,
+                338.59
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.22,
+                0.0267,
+                338.21
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.31,
+                0.0536,
+                339.09
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.34,
+                0.0623,
+                339.26
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.19,
+                0.0171,
+                337.67
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.1406,
+                0.0611,
+                340.08
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.17,
+                0.0105,
+                337.17
+              ]
+            }
+          }
+        },
+        "chart-5": {
+          "$description": "The 5th color of a chart's categories.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.62,
+                0.1395,
+                125.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.28,
+                0.0481,
+                123.21
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.95,
+                0.0235,
+                125.0
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.76,
+                0.1027,
+                125.0
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.25,
+                0.039,
+                122.82
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.22,
+                0.0294,
+                122.33
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.31,
+                0.0569,
+                123.53
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.34,
+                0.0654,
+                123.79
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.19,
+                0.0191,
+                121.68
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.141,
+                0.037,
+                128.3
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.17,
+                0.0118,
+                121.11
+              ]
+            }
+          }
+        },
+        "chart-6": {
+          "$description": "The 6th color of a chart's categories.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.62,
+                0.1395,
+                295.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.28,
+                0.0443,
+                296.39
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.95,
+                0.0235,
+                295.0
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.76,
+                0.1027,
+                295.0
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.25,
+                0.0353,
+                296.71
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.22,
+                0.0262,
+                297.14
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.31,
+                0.0531,
+                296.13
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.34,
+                0.0617,
+                295.92
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.19,
+                0.0167,
+                297.7
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.14,
+                0.0639,
+                295.0
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.17,
+                0.0102,
+                298.2
+              ]
+            }
+          }
+        },
+        "chart-7": {
+          "$description": "The 7th color of a chart's categories.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.62,
+                0.1488,
+                20.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.28,
+                0.0479,
+                18.0
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.95,
+                0.0248,
+                20.0
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.76,
+                0.1095,
+                20.0
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.25,
+                0.0382,
+                17.54
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.22,
+                0.0284,
+                16.96
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.31,
+                0.0573,
+                18.37
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.34,
+                0.0665,
+                18.67
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.19,
+                0.0181,
+                16.19
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.1422,
+                0.0572,
+                21.64
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.17,
+                0.011,
+                15.54
+              ]
+            }
+          }
+        },
+        "chart-8": {
+          "$description": "The 8th color of a chart's categories.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.62,
+                0.1116,
+                220.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.28,
+                0.0431,
+                215.87
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.95,
+                0.0188,
+                220.0
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.76,
+                0.0821,
+                220.0
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.25,
+                0.036,
+                215.14
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.22,
+                0.0282,
+                214.33
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.31,
+                0.0498,
+                216.51
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.34,
+                0.0563,
+                217.08
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.19,
+                0.0194,
+                213.48
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.1452,
+                0.029,
+                230.1
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.17,
+                0.0126,
+                212.95
+              ]
+            }
+          }
+        },
+        "danger": {
+          "$description": "Red colors for destructive actions and errors.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.62,
+                0.1674,
+                25.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.28,
+                0.0548,
+                23.03
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.9491,
+                0.0253,
+                25.32
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.76,
+                0.1232,
+                25.0
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.25,
+                0.0439,
+                22.56
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.22,
+                0.0327,
+                21.97
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.31,
+                0.0653,
+                23.4
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.34,
+                0.0756,
+                23.7
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.19,
+                0.021,
+                21.19
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.1405,
+                0.057,
+                25.38
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.17,
+                0.0128,
+                20.54
+              ]
+            }
+          }
+        },
+        "info": {
+          "$description": "Blue colors for a neutral note.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.62,
+                0.1302,
+                245.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.28,
+                0.0433,
+                242.71
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.95,
+                0.0219,
+                245.0
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.76,
+                0.0958,
+                245.0
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.25,
+                0.0349,
+                242.25
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.22,
+                0.0262,
+                241.71
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.31,
+                0.0514,
+                243.09
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.34,
+                0.0594,
+                243.41
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.19,
+                0.0171,
+                241.05
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.1426,
+                0.0415,
+                251.02
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.17,
+                0.0106,
+                240.54
+              ]
+            }
+          }
+        },
+        "neutral": {
+          "$description": "Gray colors for most surfaces, text and borders.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.62,
+                0.0093,
+                260.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.28,
+                0.0029,
+                260.0
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.95,
+                0.0016,
+                260.0
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.76,
+                0.0068,
+                260.0
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.25,
+                0.0023,
+                260.0
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.22,
+                0.0017,
+                260.0
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.31,
+                0.0035,
+                260.0
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.34,
+                0.004,
+                260.0
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.19,
+                0.0011,
+                260.0
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.14,
+                0.0043,
+                260.0
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.17,
+                0.0006,
+                260.0
+              ]
+            }
+          }
+        },
+        "primary": {
+          "$description": "The brand color for the main action of a region.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.62,
+                0.1392,
+                64.88
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.28,
+                0.0521,
+                72.83
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.95,
+                0.025,
+                65.0
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.76,
+                0.1095,
+                65.0
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.25,
+                0.0431,
+                74.09
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.22,
+                0.0332,
+                75.41
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.31,
+                0.0607,
+                71.66
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.34,
+                0.0689,
+                70.61
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.19,
+                0.0222,
+                76.69
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.1402,
+                0.0324,
+                61.66
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.17,
+                0.014,
+                77.45
+              ]
+            }
+          }
+        },
+        "success": {
+          "$description": "Green colors for a task that is done or a value that is good.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.62,
+                0.1395,
+                150.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.28,
+                0.0465,
+                151.91
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.95,
+                0.0235,
+                150.0
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.76,
+                0.1027,
+                150.0
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.25,
+                0.0375,
+                152.35
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.22,
+                0.0282,
+                152.92
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.31,
+                0.0553,
+                151.55
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.34,
+                0.0638,
+                151.27
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.19,
+                0.0183,
+                153.67
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.1427,
+                0.0438,
+                145.86
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.17,
+                0.0114,
+                154.33
+              ]
+            }
+          }
+        },
+        "warning": {
+          "$description": "Amber colors for a value that needs attention.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.62,
+                0.1307,
+                75.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.28,
+                0.0504,
+                81.77
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.95,
+                0.0235,
+                75.0
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.76,
+                0.1027,
+                75.0
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.25,
+                0.0418,
+                82.78
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.22,
+                0.0324,
+                83.79
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.31,
+                0.0585,
+                80.82
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.34,
+                0.0662,
+                79.95
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.19,
+                0.0218,
+                84.71
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.1402,
+                0.03,
+                72.13
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.17,
+                0.0138,
+                85.17
+              ]
+            }
+          }
+        }
+      },
+      "duration": {
+        "$description": "The durations of transitions and animations.",
+        "base": {
+          "$description": "Most transitions, such as a panel that opens.",
+          "$type": "duration",
+          "$value": {
+            "unit": "ms",
+            "value": 200
+          }
+        },
+        "fast": {
+          "$description": "Small changes, such as a hover fill.",
+          "$type": "duration",
+          "$value": {
+            "unit": "ms",
+            "value": 120
+          }
+        },
+        "slow": {
+          "$description": "Large movements, such as a drawer or a toast that slides in.",
+          "$type": "duration",
+          "$value": {
+            "unit": "ms",
+            "value": 320
+          }
+        }
+      },
+      "easing": {
+        "$description": "The easing curves of transitions and animations.",
+        "standard": {
+          "$description": "The easing of every transition: a quick start and a soft end.",
+          "$type": "cubicBezier",
+          "$value": [
+            0.2,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "font-size": {
+        "$description": "The font sizes of text, controls and headings.",
+        "body": {
+          "$description": "The size of body text. It grows with the viewport.",
+          "$type": "string",
+          "$value": "clamp(0.95rem, calc(0.9167rem + 0.1667vw), 1.05rem)"
+        },
+        "caption": {
+          "$description": "The smallest text, such as a caption, a count or a key.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.75
+          }
+        },
+        "control": {
+          "$description": "The text of controls and fields.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.875
+          }
+        },
+        "heading": {
+          "$description": "The heading of a section, and the title of a page on a phone.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.25
+          }
+        },
+        "heading-sm": {
+          "$description": "A small heading, such as the title of a card, a dialog or an empty state.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.125
+          }
+        },
+        "heading-xs": {
+          "$description": "The smallest heading, such as a nested section.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1
+          }
+        },
+        "small": {
+          "$description": "Small text, such as a small control, a badge or a table cell.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.8125
+          }
+        },
+        "title": {
+          "$description": "The title of a page.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.625
+          }
+        }
+      },
+      "font-weight": {
+        "$description": "The font weights. Use these four steps, not numbers.",
+        "heading": {
+          "$description": "Headings and titles.",
+          "$type": "number",
+          "$value": 650
+        },
+        "medium": {
+          "$description": "Text that stands out a little, such as a control label or a selected option.",
+          "$type": "number",
+          "$value": 500
+        },
+        "regular": {
+          "$description": "Body text.",
+          "$type": "number",
+          "$value": 400
+        },
+        "strong": {
+          "$description": "Labels and emphasis, such as a table header or a current item.",
+          "$type": "number",
+          "$value": 600
+        }
+      },
+      "inset": {
+        "$description": "The inline padding of controls and fields.",
+        "control": {
+          "$description": "The inline padding of a control or a field.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.75
+          }
+        },
+        "control-sm": {
+          "$description": "The inline padding of a small control or field.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.5
+          }
+        }
+      },
+      "line-height": {
+        "$description": "The line heights.",
+        "body": {
+          "$description": "The line height of body text.",
+          "$type": "number",
+          "$value": 1.5
+        },
+        "control": {
+          "$description": "The line height of single-line controls.",
+          "$type": "number",
+          "$value": 1
+        }
+      },
+      "radius": {
+        "$description": "The corner radii.",
+        "container": {
+          "$description": "The radius of containers, such as a card, a dialog or a menu.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.75
+          }
+        },
+        "control": {
+          "$description": "The radius of controls and fields.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.375
+          }
+        },
+        "pill": {
+          "$description": "A fully round end, for pills, avatars and toggles.",
+          "$type": "string",
+          "$value": "calc(infinity * 1px)"
+        },
+        "small": {
+          "$description": "The radius of small parts, such as a chip, a key or a tag.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.1875
+          }
+        }
+      },
+      "shadow": {
+        "$description": "The shadows of elements that float over the page.",
+        "floating": {
+          "$description": "The shadow of a menu, a popover, a dialog or a toast.",
+          "$type": "string",
+          "$value": "0 4px 16px 0 oklab(from var(--pyro-color-neutral-contrast) l a b / 0.18)"
+        }
+      },
+      "size": {
+        "$description": "The sizes of controls, icons, avatars, floating panels and form tracks. The density mode scales them.",
+        "app-header": {
+          "$description": "The block size of an app's header bar, and of its top bar.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 3.5
+          }
+        },
+        "avatar": {
+          "$description": "The size of an avatar.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 2
+          }
+        },
+        "avatar-sm": {
+          "$description": "A small avatar, in a list or a table row.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.5
+          }
+        },
+        "control": {
+          "$description": "The block size of a control or a field.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 2.25
+          }
+        },
+        "control-lg": {
+          "$description": "The block size of a large control, for touch-first layouts.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 2.75
+          }
+        },
+        "control-sm": {
+          "$description": "The block size of a small control, in a dense row such as a table or a toolbar.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.875
+          }
+        },
+        "icon": {
+          "$description": "The size of an icon next to text.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.125
+          }
+        },
+        "icon-lg": {
+          "$description": "A large icon, such as the art of an empty state.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.5
+          }
+        },
+        "icon-sm": {
+          "$description": "A small icon, in small controls and badges.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.875
+          }
+        },
+        "menu": {
+          "$description": "The width of a floating menu.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 14
+          }
+        },
+        "palette": {
+          "$description": "The most block size of a command palette, which scrolls its results beyond it.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 36
+          }
+        },
+        "popover": {
+          "$description": "The width of a popover.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 22
+          }
+        },
+        "track-code": {
+          "$description": "The track of a form item that holds a code or a number.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 8
+          }
+        },
+        "track-name": {
+          "$description": "The track of a form item that holds a name or a title.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 16
+          }
+        },
+        "track-phrase": {
+          "$description": "The track of a form item that holds a short sentence.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 26
+          }
+        },
+        "track-term": {
+          "$description": "The track of a form item that holds a word, a date or a status.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 11
+          }
+        }
+      },
+      "space": {
+        "$description": "The steps of space between and inside elements, as multiples of the base. `--space(4)` is 4 times the base.",
+        "0": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.0
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.25
+          }
+        },
+        "12": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 3.0
+          }
+        },
+        "16": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 4.0
+          }
+        },
+        "2": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.5
+          }
+        },
+        "3": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.75
+          }
+        },
+        "4": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.0
+          }
+        },
+        "5": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.25
+          }
+        },
+        "6": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.5
+          }
+        },
+        "8": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 2.0
+          }
+        }
+      },
+      "width": {
+        "$description": "The widths of dialogs, pages, columns of text and lanes. The density mode does not change them.",
+        "code": {
+          "$description": "The track of a code in a form grid, such as a batch number.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 8
+          }
+        },
+        "dialog-lg": {
+          "$description": "A large dialog, such as a form with two columns.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 52
+          }
+        },
+        "dialog-md": {
+          "$description": "The width of a dialog.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 36
+          }
+        },
+        "dialog-sm": {
+          "$description": "A small dialog, such as a confirmation.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 26
+          }
+        },
+        "dialog-xl": {
+          "$description": "The largest dialog, such as a record.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 68
+          }
+        },
+        "drawer": {
+          "$description": "The width of a drawer.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 44
+          }
+        },
+        "lane": {
+          "$description": "The width of a lane of a board.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 18
+          }
+        },
+        "name": {
+          "$description": "The track of a name in a form grid, such as a person or a product.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 16
+          }
+        },
+        "page-form": {
+          "$description": "The width of a form page, so the lines of a form stay short.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 48
+          }
+        },
+        "page-record": {
+          "$description": "The width of a record page.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 72
+          }
+        },
+        "palette": {
+          "$description": "The width of a command palette.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 36
+          }
+        },
+        "panel": {
+          "$description": "The least width of a tile of a dashboard grid that holds a chart.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 22
+          }
+        },
+        "panel-wide": {
+          "$description": "The least width of a wide tile of a dashboard grid, such as a short table.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 30
+          }
+        },
+        "phrase": {
+          "$description": "The track of a phrase in a form grid, such as an address.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 24
+          }
+        },
+        "prose": {
+          "$description": "The width of a text column, for lines that read well.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "ch",
+            "value": 70
+          }
+        },
+        "sidebar": {
+          "$description": "The width of an app's sidebar, with its brand and its menu.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 15
+          }
+        },
+        "term": {
+          "$description": "The track of a term in a form grid, such as a status or a date.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 12
+          }
+        },
+        "tile": {
+          "$description": "The least width of a small tile of a dashboard grid, such as a metric.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 10.5
+          }
+        }
+      },
+      "z": {
+        "$description": "The stacking levels for what DOM order and the top layer do not cover.",
+        "popover": {
+          "$description": "A panel that floats over the page outside the top layer.",
+          "$type": "number",
+          "$value": 1000
+        },
+        "raised": {
+          "$description": "A part over its siblings in the same component, such as a dragged card or a hovered bar.",
+          "$type": "number",
+          "$value": 1
+        },
+        "sticky": {
+          "$description": "A sticky header row or column over the scrolled content.",
+          "$type": "number",
+          "$value": 2
+        },
+        "sticky-top": {
+          "$description": "A sticky part over the other sticky parts, such as the corner cell where a sticky header row and a sticky column meet, or an app's top bar over a sticky header.",
+          "$type": "number",
+          "$value": 3
+        }
+      }
+    },
+    "light": {
+      "border-width": {
+        "$description": "The widths of borders and outlines.",
+        "control": {
+          "$description": "The border of controls, fields and containers.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "px",
+            "value": 1
+          }
+        },
+        "strong": {
+          "$description": "A strong border or mark, such as a current tab or a drop line.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "px",
+            "value": 2
+          }
+        }
+      },
+      "color": {
+        "chart-1": {
+          "$description": "The 1st color of a chart's categories.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.58,
+                0.1453,
+                255.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.85,
+                0.0465,
+                253.34
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.2221,
+                0.0816,
+                257.82
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.4205,
+                0.1403,
+                255.36
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.88,
+                0.0362,
+                253.27
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.91,
+                0.0261,
+                253.2
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.82,
+                0.0569,
+                253.41
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.79,
+                0.0675,
+                253.49
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.94,
+                0.0162,
+                253.13
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.99,
+                0.0047,
+                255.0
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.96,
+                0.0097,
+                253.08
+              ]
+            }
+          }
+        },
+        "chart-2": {
+          "$description": "The 2nd color of a chart's categories.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.58,
+                0.1453,
+                50.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.85,
+                0.0481,
+                58.32
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.221,
+                0.0672,
+                41.58
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.4212,
+                0.1214,
+                44.5
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.88,
+                0.0374,
+                58.53
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.91,
+                0.027,
+                58.71
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.82,
+                0.0589,
+                58.08
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.79,
+                0.07,
+                57.79
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.94,
+                0.0167,
+                58.88
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.99,
+                0.0047,
+                50.0
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.96,
+                0.01,
+                58.98
+              ]
+            }
+          }
+        },
+        "chart-3": {
+          "$description": "The 3rd color of a chart's categories.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.5831,
+                0.103,
+                184.59
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.85,
+                0.0482,
+                189.98
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.2282,
+                0.0408,
+                182.46
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.426,
+                0.0755,
+                183.95
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.88,
+                0.0381,
+                190.29
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.91,
+                0.0278,
+                190.57
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.82,
+                0.0581,
+                189.64
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.79,
+                0.0677,
+                189.27
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.94,
+                0.0174,
+                190.84
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.99,
+                0.0038,
+                185.0
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.96,
+                0.0105,
+                191.01
+              ]
+            }
+          }
+        },
+        "chart-4": {
+          "$description": "The 4th color of a chart's categories.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.58,
+                0.1453,
+                340.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.85,
+                0.0461,
+                336.65
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.22,
+                0.0956,
+                340.0
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.42,
+                0.1453,
+                340.0
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.88,
+                0.0359,
+                336.41
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.91,
+                0.0259,
+                336.19
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.82,
+                0.0565,
+                336.9
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.79,
+                0.0671,
+                337.18
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.94,
+                0.0161,
+                335.99
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.99,
+                0.0047,
+                340.0
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.96,
+                0.0096,
+                335.86
+              ]
+            }
+          }
+        },
+        "chart-5": {
+          "$description": "The 5th color of a chart's categories.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.58,
+                0.1453,
+                125.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.85,
+                0.0627,
+                119.01
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.2213,
+                0.0577,
+                127.77
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.4203,
+                0.106,
+                125.33
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.88,
+                0.0492,
+                118.68
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.91,
+                0.0357,
+                118.38
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.82,
+                0.076,
+                119.37
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.79,
+                0.0891,
+                119.76
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.94,
+                0.0223,
+                118.11
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.99,
+                0.0047,
+                125.0
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.96,
+                0.0133,
+                117.93
+              ]
+            }
+          }
+        },
+        "chart-6": {
+          "$description": "The 6th color of a chart's categories.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.58,
+                0.1453,
+                295.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.85,
+                0.0472,
+                298.8
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.22,
+                0.0956,
+                295.0
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.42,
+                0.1453,
+                295.0
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.88,
+                0.0368,
+                299.03
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.91,
+                0.0266,
+                299.25
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.82,
+                0.0577,
+                298.54
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.79,
+                0.0683,
+                298.26
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.94,
+                0.0165,
+                299.45
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.99,
+                0.0047,
+                295.0
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.96,
+                0.0099,
+                299.57
+              ]
+            }
+          }
+        },
+        "chart-7": {
+          "$description": "The 7th color of a chart's categories.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.58,
+                0.155,
+                20.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.85,
+                0.0452,
+                14.22
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.2206,
+                0.0886,
+                20.29
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.42,
+                0.155,
+                20.0
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.88,
+                0.0349,
+                13.94
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.91,
+                0.025,
+                13.69
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.82,
+                0.0558,
+                14.54
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.79,
+                0.0668,
+                14.91
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.94,
+                0.0154,
+                13.46
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.9899,
+                0.0048,
+                20.04
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.96,
+                0.0091,
+                13.32
+              ]
+            }
+          }
+        },
+        "chart-8": {
+          "$description": "The 8th color of a chart's categories.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.5815,
+                0.1064,
+                220.69
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.85,
+                0.0477,
+                212.68
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.2271,
+                0.0447,
+                228.8
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.4246,
+                0.0791,
+                223.01
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.88,
+                0.0377,
+                212.58
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.91,
+                0.0275,
+                212.52
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.82,
+                0.0576,
+                212.83
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.79,
+                0.0671,
+                213.05
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.94,
+                0.0172,
+                212.48
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.99,
+                0.0038,
+                220.0
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.96,
+                0.0103,
+                212.46
+              ]
+            }
+          }
+        },
+        "danger": {
+          "$description": "Red colors for destructive actions and errors.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.58,
+                0.1743,
+                25.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.85,
+                0.05,
+                19.02
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.2273,
+                0.093,
+                28.34
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.4209,
+                0.1707,
+                25.24
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.88,
+                0.0385,
+                18.76
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.91,
+                0.0275,
+                18.53
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.82,
+                0.0618,
+                19.32
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.79,
+                0.0742,
+                19.67
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.94,
+                0.0169,
+                18.33
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.9899,
+                0.0048,
+                25.22
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.96,
+                0.01,
+                18.21
+              ]
+            }
+          }
+        },
+        "info": {
+          "$description": "Blue colors for a neutral note.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.58,
+                0.1356,
+                245.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.85,
+                0.0471,
+                237.97
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.2232,
+                0.0629,
+                249.84
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.4237,
+                0.1141,
+                247.99
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.88,
+                0.0369,
+                237.74
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.91,
+                0.0267,
+                237.54
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.82,
+                0.0574,
+                238.24
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.79,
+                0.0677,
+                238.57
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.94,
+                0.0166,
+                237.36
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.99,
+                0.0044,
+                245.0
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.96,
+                0.0099,
+                237.25
+              ]
+            }
+          }
+        },
+        "neutral": {
+          "$description": "Gray colors for most surfaces, text and borders.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.58,
+                0.0097,
+                260.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.85,
+                0.0031,
+                259.99
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.22,
+                0.0064,
+                260.0
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.42,
+                0.0097,
+                260.0
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.88,
+                0.0024,
+                259.99
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.91,
+                0.0018,
+                259.99
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.82,
+                0.0038,
+                259.99
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.79,
+                0.0045,
+                259.99
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.94,
+                0.0011,
+                259.99
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.99,
+                0.0003,
+                260.0
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.96,
+                0.0007,
+                259.99
+              ]
+            }
+          }
+        },
+        "primary": {
+          "$description": "The brand color for the main action of a region.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.5805,
+                0.132,
+                63.31
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.85,
+                0.0532,
+                75.88
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.2202,
+                0.0499,
+                63.66
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.4203,
+                0.0951,
+                63.87
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.88,
+                0.0417,
+                76.05
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.91,
+                0.0302,
+                76.17
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.82,
+                0.0646,
+                75.64
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.79,
+                0.076,
+                75.32
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.94,
+                0.0188,
+                76.27
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.99,
+                0.005,
+                65.0
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.96,
+                0.0113,
+                76.32
+              ]
+            }
+          }
+        },
+        "success": {
+          "$description": "Green colors for a task that is done or a value that is good.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.58,
+                0.1453,
+                150.0
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.85,
+                0.051,
+                156.35
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.2232,
+                0.0668,
+                146.75
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.4233,
+                0.1221,
+                148.15
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.88,
+                0.0399,
+                156.69
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.91,
+                0.0289,
+                156.99
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.82,
+                0.0622,
+                155.98
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.79,
+                0.0734,
+                155.56
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.94,
+                0.018,
+                157.26
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.99,
+                0.0047,
+                150.0
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.96,
+                0.0108,
+                157.43
+              ]
+            }
+          }
+        },
+        "warning": {
+          "$description": "Amber colors for a value that needs attention.",
+          "accent": {
+            "$description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.5805,
+                0.1232,
+                73.61
+              ]
+            }
+          },
+          "active": {
+            "$description": "The fill of an item while the pointer presses it.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.85,
+                0.0534,
+                83.87
+              ]
+            }
+          },
+          "contrast": {
+            "$description": "Body text, and the fill of a solid control.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.2201,
+                0.0467,
+                73.92
+              ]
+            }
+          },
+          "contrast-muted": {
+            "$description": "Secondary text, such as a description, a caption or a placeholder.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.4202,
+                0.089,
+                74.11
+              ]
+            }
+          },
+          "hover": {
+            "$description": "The fill of an item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.88,
+                0.042,
+                83.94
+              ]
+            }
+          },
+          "muted": {
+            "$description": "A fill that sets a region apart, such as a header row, a track or a well.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.91,
+                0.0305,
+                83.98
+              ]
+            }
+          },
+          "selected": {
+            "$description": "The fill of a selected, pressed or expanded item.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.82,
+                0.0648,
+                83.75
+              ]
+            }
+          },
+          "selected-hover": {
+            "$description": "The fill of a selected item under the pointer.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.79,
+                0.0759,
+                83.56
+              ]
+            }
+          },
+          "subtle": {
+            "$description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.94,
+                0.019,
+                83.98
+              ]
+            }
+          },
+          "surface": {
+            "$description": "The page and the default background of every region.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.99,
+                0.0047,
+                75.0
+              ]
+            }
+          },
+          "zebra": {
+            "$description": "The fill of every other row of a table or a list.",
+            "$type": "color",
+            "$value": {
+              "colorSpace": "oklch",
+              "components": [
+                0.96,
+                0.0114,
+                83.97
+              ]
+            }
+          }
+        }
+      },
+      "duration": {
+        "$description": "The durations of transitions and animations.",
+        "base": {
+          "$description": "Most transitions, such as a panel that opens.",
+          "$type": "duration",
+          "$value": {
+            "unit": "ms",
+            "value": 200
+          }
+        },
+        "fast": {
+          "$description": "Small changes, such as a hover fill.",
+          "$type": "duration",
+          "$value": {
+            "unit": "ms",
+            "value": 120
+          }
+        },
+        "slow": {
+          "$description": "Large movements, such as a drawer or a toast that slides in.",
+          "$type": "duration",
+          "$value": {
+            "unit": "ms",
+            "value": 320
+          }
+        }
+      },
+      "easing": {
+        "$description": "The easing curves of transitions and animations.",
+        "standard": {
+          "$description": "The easing of every transition: a quick start and a soft end.",
+          "$type": "cubicBezier",
+          "$value": [
+            0.2,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "font-size": {
+        "$description": "The font sizes of text, controls and headings.",
+        "body": {
+          "$description": "The size of body text. It grows with the viewport.",
+          "$type": "string",
+          "$value": "clamp(0.95rem, calc(0.9167rem + 0.1667vw), 1.05rem)"
+        },
+        "caption": {
+          "$description": "The smallest text, such as a caption, a count or a key.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.75
+          }
+        },
+        "control": {
+          "$description": "The text of controls and fields.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.875
+          }
+        },
+        "heading": {
+          "$description": "The heading of a section, and the title of a page on a phone.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.25
+          }
+        },
+        "heading-sm": {
+          "$description": "A small heading, such as the title of a card, a dialog or an empty state.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.125
+          }
+        },
+        "heading-xs": {
+          "$description": "The smallest heading, such as a nested section.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1
+          }
+        },
+        "small": {
+          "$description": "Small text, such as a small control, a badge or a table cell.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.8125
+          }
+        },
+        "title": {
+          "$description": "The title of a page.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.625
+          }
+        }
+      },
+      "font-weight": {
+        "$description": "The font weights. Use these four steps, not numbers.",
+        "heading": {
+          "$description": "Headings and titles.",
+          "$type": "number",
+          "$value": 650
+        },
+        "medium": {
+          "$description": "Text that stands out a little, such as a control label or a selected option.",
+          "$type": "number",
+          "$value": 500
+        },
+        "regular": {
+          "$description": "Body text.",
+          "$type": "number",
+          "$value": 400
+        },
+        "strong": {
+          "$description": "Labels and emphasis, such as a table header or a current item.",
+          "$type": "number",
+          "$value": 600
+        }
+      },
+      "inset": {
+        "$description": "The inline padding of controls and fields.",
+        "control": {
+          "$description": "The inline padding of a control or a field.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.75
+          }
+        },
+        "control-sm": {
+          "$description": "The inline padding of a small control or field.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.5
+          }
+        }
+      },
+      "line-height": {
+        "$description": "The line heights.",
+        "body": {
+          "$description": "The line height of body text.",
+          "$type": "number",
+          "$value": 1.5
+        },
+        "control": {
+          "$description": "The line height of single-line controls.",
+          "$type": "number",
+          "$value": 1
+        }
+      },
+      "radius": {
+        "$description": "The corner radii.",
+        "container": {
+          "$description": "The radius of containers, such as a card, a dialog or a menu.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.75
+          }
+        },
+        "control": {
+          "$description": "The radius of controls and fields.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.375
+          }
+        },
+        "pill": {
+          "$description": "A fully round end, for pills, avatars and toggles.",
+          "$type": "string",
+          "$value": "calc(infinity * 1px)"
+        },
+        "small": {
+          "$description": "The radius of small parts, such as a chip, a key or a tag.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.1875
+          }
+        }
+      },
+      "shadow": {
+        "$description": "The shadows of elements that float over the page.",
+        "floating": {
+          "$description": "The shadow of a menu, a popover, a dialog or a toast.",
+          "$type": "string",
+          "$value": "0 4px 16px 0 oklab(from var(--pyro-color-neutral-contrast) l a b / 0.18)"
+        }
+      },
+      "size": {
+        "$description": "The sizes of controls, icons, avatars, floating panels and form tracks. The density mode scales them.",
+        "app-header": {
+          "$description": "The block size of an app's header bar, and of its top bar.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 3.5
+          }
+        },
+        "avatar": {
+          "$description": "The size of an avatar.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 2
+          }
+        },
+        "avatar-sm": {
+          "$description": "A small avatar, in a list or a table row.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.5
+          }
+        },
+        "control": {
+          "$description": "The block size of a control or a field.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 2.25
+          }
+        },
+        "control-lg": {
+          "$description": "The block size of a large control, for touch-first layouts.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 2.75
+          }
+        },
+        "control-sm": {
+          "$description": "The block size of a small control, in a dense row such as a table or a toolbar.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.875
+          }
+        },
+        "icon": {
+          "$description": "The size of an icon next to text.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.125
+          }
+        },
+        "icon-lg": {
+          "$description": "A large icon, such as the art of an empty state.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.5
+          }
+        },
+        "icon-sm": {
+          "$description": "A small icon, in small controls and badges.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.875
+          }
+        },
+        "menu": {
+          "$description": "The width of a floating menu.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 14
+          }
+        },
+        "palette": {
+          "$description": "The most block size of a command palette, which scrolls its results beyond it.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 36
+          }
+        },
+        "popover": {
+          "$description": "The width of a popover.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 22
+          }
+        },
+        "track-code": {
+          "$description": "The track of a form item that holds a code or a number.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 8
+          }
+        },
+        "track-name": {
+          "$description": "The track of a form item that holds a name or a title.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 16
+          }
+        },
+        "track-phrase": {
+          "$description": "The track of a form item that holds a short sentence.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 26
+          }
+        },
+        "track-term": {
+          "$description": "The track of a form item that holds a word, a date or a status.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 11
+          }
+        }
+      },
+      "space": {
+        "$description": "The steps of space between and inside elements, as multiples of the base. `--space(4)` is 4 times the base.",
+        "0": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.0
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.25
+          }
+        },
+        "12": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 3.0
+          }
+        },
+        "16": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 4.0
+          }
+        },
+        "2": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.5
+          }
+        },
+        "3": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 0.75
+          }
+        },
+        "4": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.0
+          }
+        },
+        "5": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.25
+          }
+        },
+        "6": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 1.5
+          }
+        },
+        "8": {
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 2.0
+          }
+        }
+      },
+      "width": {
+        "$description": "The widths of dialogs, pages, columns of text and lanes. The density mode does not change them.",
+        "code": {
+          "$description": "The track of a code in a form grid, such as a batch number.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 8
+          }
+        },
+        "dialog-lg": {
+          "$description": "A large dialog, such as a form with two columns.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 52
+          }
+        },
+        "dialog-md": {
+          "$description": "The width of a dialog.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 36
+          }
+        },
+        "dialog-sm": {
+          "$description": "A small dialog, such as a confirmation.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 26
+          }
+        },
+        "dialog-xl": {
+          "$description": "The largest dialog, such as a record.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 68
+          }
+        },
+        "drawer": {
+          "$description": "The width of a drawer.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 44
+          }
+        },
+        "lane": {
+          "$description": "The width of a lane of a board.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 18
+          }
+        },
+        "name": {
+          "$description": "The track of a name in a form grid, such as a person or a product.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 16
+          }
+        },
+        "page-form": {
+          "$description": "The width of a form page, so the lines of a form stay short.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 48
+          }
+        },
+        "page-record": {
+          "$description": "The width of a record page.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 72
+          }
+        },
+        "palette": {
+          "$description": "The width of a command palette.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 36
+          }
+        },
+        "panel": {
+          "$description": "The least width of a tile of a dashboard grid that holds a chart.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 22
+          }
+        },
+        "panel-wide": {
+          "$description": "The least width of a wide tile of a dashboard grid, such as a short table.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 30
+          }
+        },
+        "phrase": {
+          "$description": "The track of a phrase in a form grid, such as an address.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 24
+          }
+        },
+        "prose": {
+          "$description": "The width of a text column, for lines that read well.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "ch",
+            "value": 70
+          }
+        },
+        "sidebar": {
+          "$description": "The width of an app's sidebar, with its brand and its menu.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 15
+          }
+        },
+        "term": {
+          "$description": "The track of a term in a form grid, such as a status or a date.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 12
+          }
+        },
+        "tile": {
+          "$description": "The least width of a small tile of a dashboard grid, such as a metric.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 10.5
+          }
+        }
+      },
+      "z": {
+        "$description": "The stacking levels for what DOM order and the top layer do not cover.",
+        "popover": {
+          "$description": "A panel that floats over the page outside the top layer.",
+          "$type": "number",
+          "$value": 1000
+        },
+        "raised": {
+          "$description": "A part over its siblings in the same component, such as a dragged card or a hovered bar.",
+          "$type": "number",
+          "$value": 1
+        },
+        "sticky": {
+          "$description": "A sticky header row or column over the scrolled content.",
+          "$type": "number",
+          "$value": 2
+        },
+        "sticky-top": {
+          "$description": "A sticky part over the other sticky parts, such as the corner cell where a sticky header row and a sticky column meet, or an app's top bar over a sticky header.",
+          "$type": "number",
+          "$value": 3
+        }
+      }
+    }
+  }
+}

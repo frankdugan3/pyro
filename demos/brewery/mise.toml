@@ -1,0 +1,32 @@
+# The tools (Elixir, Erlang, Node, and the `playwright` npm package) are in the
+# mise.toml of the monorepo root. mise merges that file with this one.
+# `{{config_root}}` below is this directory (`demos/brewery/`).
+
+[env]
+# Headless Chromium and the pinned test fonts, in .cache. Playwright uses
+# only this directory.
+PLAYWRIGHT_BROWSERS_PATH = '{{config_root}}/.cache/playwright'
+
+# The browser tests. They always run in the test env, against their own
+# database (pyro_brewery_test_browser, from MIX_TEST_PARTITION), which holds
+# the demo seed (priv/repo/seeds.exs). The normal tests use
+# pyro_brewery_test, which stays empty. The browser tests of the view pages
+# are gone with the pages; these tasks stay for the tests of the new pages.
+[tasks."test:browsers"]
+description = "Download headless Chromium and the pinned test fonts into .cache"
+run = ["playwright install chromium --only-shell", "bin/test-fonts"]
+
+[tasks."test:browser-db"]
+description = "Rebuild the browser test database and load the demo seed into it"
+env = { MIX_ENV = "test", MIX_TEST_PARTITION = "_browser" }
+run = ["mix ash.reset --quiet", "mix run priv/repo/seeds.exs"]
+
+[tasks."test:browser-assets"]
+description = "Generate the design and the RPC client, and build the bundles that the browser tests load (priv/static/test_assets, apart from the dev watcher's priv/static/assets)"
+env = { MIX_ENV = "test" }
+run = ["mix assets.design", "mix ash_typescript.codegen", "npm --prefix assets run build:test"]
+
+[tasks."test:browser"]
+description = "Run the browser tests, 8 modules at a time (pass mix test arguments after --)"
+env = { MIX_ENV = "test", MIX_TEST_PARTITION = "_browser", BREWERY_BROWSER_TESTS = "true" }
+run = "mix test --only browser_test --max-cases 8"

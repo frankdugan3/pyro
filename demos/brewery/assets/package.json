@@ -1,0 +1,33 @@
+{
+  "name": "brewery-assets",
+  "private": true,
+  "description": "The Solid 2 interface of the Brewery demo: the shell and the pages, on the components of the provider of PyroManiac.Solid (usePyro().components, the Pyro components of @pyro/solid). src/design is Brewery's design (mix assets.design).",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "build:test": "vite build --mode test",
+    "watch": "vite build --watch --mode development",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@solidjs/router": "^2.0.1",
+    "@solidjs/web": "^2.0.3",
+    "phoenix": "^1.8.1",
+    "phoenix_html": "^4.2.1",
+    "phoenix_live_view": "^1.2.0",
+    "pyro-maniac-solid": "file:../../../pyro_maniac_solid/assets",
+    "solid-js": "^2.0.3",
+    "@pyro/solid": "file:../../../dist/solid"
+  },
+  "devDependencies": {
+    "@solidjs/testing-library": "^1.0.0-rc.2",
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@testing-library/jest-dom": "^7.0.0",
+    "@types/phoenix": "^1.6.6",
+    "jsdom": "^31.0.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.1.5",
+    "vitest": "^5.0.0"
+  }
+}

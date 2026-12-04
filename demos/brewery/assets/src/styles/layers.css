@@ -1,0 +1,6 @@
+/* The order of the cascade layers. Loaded first, before the Pyro stylesheets.
+   `base` (base.css: the reset, the type, the links) is below `pyro`, so the
+   rules of the Pyro components win over the element rules of the app. The
+   unlayered stylesheets (theme.css, app.css, auth.css, the CSS of the custom
+   pages) win over both. */
+@layer base, pyro;

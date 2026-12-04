@@ -1,0 +1,79 @@
+defmodule PyroManiac.Fixtures.Chart do
+  @moduledoc false
+  # A time axis with groups, as Gantt: `:range` fills its rows and asks for
+  # its days, `:group` its groups, and `run(...)` in `:on-move` runs an
+  # action on the moved row's record.
+  use Pyro.Component, design: "test/support/template/design.json"
+
+  @fields [
+    id: :string,
+    label: :string,
+    start: {:optional, :string},
+    end: {:optional, :string},
+    group: {:optional, :string}
+  ]
+
+  component :fixture_chart do
+    description "A chart."
+    guide("A component with a `range`, groups and moves, for the tests of `:range` and `:group`.")
+
+    prop(:label, :string, text?: true, default: "Chart", doc: "The accessible name.")
+
+    collection :rows do
+      doc("The rows.")
+      shape(@fields)
+      whole(true)
+    end
+
+    prop(:groups, {:list, {:map, [id: :string, label: :string]}}, default: [], doc: "The groups.")
+    prop(:collapsed, {:list, :string}, default: [], doc: "The closed groups.")
+    prop(:zoom, {:enum, [:day, :week]}, default: :week, doc: "The scale.")
+    prop(:range, {:map, [start: :string, end: :string]}, doc: "The loaded days.")
+
+    event(:zoom, detail: [zoom: {:enum, [:day, :week]}], doc: "A scale.")
+    event(:range, detail: [start: :string, end: :string], doc: "Other days.")
+    event(:group_toggle, detail: [id: :string], doc: "A group's toggle.")
+    event(:move, detail: [id: :string, start: :string, end: :string], doc: "A moved row.")
+
+    range(:range, event: :range, period: :zoom)
+
+    template(~PYRO"""
+    <ul aria-label={label} data-zoom={zoom}>
+      <li :for={g <- groups} :key={g.id} data-closed={Enum.any?(collapsed, &(&1 == g.id)) and ""}>{g.label}</li>
+      <li :for={r <- rows} :key={r.id} data-group={r.group}>{r.label}</li>
+    </ul>
+    """)
+  end
+end
+
+defmodule PyroManiac.Fixtures.Agenda do
+  @moduledoc false
+  # A time axis with a day of its own, named `day` (`range ..., date:
+  # :day`): `:range` keeps it.
+  use Pyro.Component, design: "test/support/template/design.json"
+
+  @fields [id: :string, title: :string, start: :string]
+
+  component :fixture_agenda do
+    description "An agenda."
+    guide("A component with a `range` whose day is `day`, for the tests of `:range`.")
+
+    collection :items do
+      doc("The items.")
+      shape(@fields)
+      whole(true)
+    end
+
+    prop(:day, :string, required?: true, doc: "The shown day.")
+    prop(:range, {:map, [start: :string, end: :string]}, doc: "The loaded days.")
+
+    event(:day_change, detail: [day: :string], doc: "Another day.")
+    event(:range, detail: [start: :string, end: :string], doc: "Other days.")
+
+    range(:range, event: :range, date: :day)
+
+    template(~PYRO"""
+    <ul data-day={day}><li :for={i <- items} :key={i.id}>{i.title}</li></ul>
+    """)
+  end
+end

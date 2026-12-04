@@ -1,0 +1,324 @@
+defmodule PyroManiac.Fixtures.Brew.Recipe do
+  @moduledoc false
+  use Ash.Resource,
+    domain: PyroManiac.Fixtures.Brew,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [PyroManiac.Resource, AshTypescript.Resource]
+
+  pyro_maniac do
+    default_label :name
+    expose :read
+    expose :plan
+  end
+
+  resource do
+    plural_name :recipes
+  end
+
+  typescript do
+    type_name("FixtureRecipe")
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :name, :string, allow_nil?: false, public?: true
+    attribute :style, :atom, public?: true, constraints: [one_of: [:ipa, :stout, :lager]]
+  end
+
+  relationships do
+    has_many :batches, PyroManiac.Fixtures.Brew.Batch, public?: true
+  end
+
+  actions do
+    defaults [:create]
+
+    read :read do
+      primary? true
+      pagination offset?: true, countable: true, required?: false
+    end
+
+    # A managed argument: the rows of `:inputs`.
+    update :plan do
+      require_atomic? false
+      accept [:name]
+      argument :batches, {:array, :map}
+      change manage_relationship(:batches, type: :direct_control)
+    end
+
+    # The other types of `manage_relationship`, for the rows that a form sends.
+    update :append_batches do
+      require_atomic? false
+      argument :batches, {:array, :map}
+      change manage_relationship(:batches, type: :append)
+    end
+
+    update :append_and_remove_batches do
+      require_atomic? false
+      argument :batches, {:array, :map}
+      change manage_relationship(:batches, type: :append_and_remove)
+    end
+
+    update :remove_batches do
+      require_atomic? false
+      argument :batches, {:array, :map}
+      change manage_relationship(:batches, type: :remove)
+    end
+
+    update :create_batches do
+      require_atomic? false
+      argument :batches, {:array, :map}
+      change manage_relationship(:batches, type: :create)
+    end
+  end
+end
+
+defmodule PyroManiac.Fixtures.Brew.Staff do
+  @moduledoc false
+  use Ash.Resource,
+    domain: PyroManiac.Fixtures.Brew,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [PyroManiac.Resource, AshTypescript.Resource]
+
+  pyro_maniac do
+    default_label :name
+    expose :read
+  end
+
+  resource do
+    plural_name :staff
+  end
+
+  typescript do
+    type_name("FixtureStaff")
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :name, :string, allow_nil?: false, public?: true
+    attribute :active, :boolean, allow_nil?: false, default: true, public?: true
+  end
+
+  actions do
+    defaults [:read]
+  end
+end
+
+defmodule PyroManiac.Fixtures.Brew.Batch do
+  @moduledoc false
+  use Ash.Resource,
+    domain: PyroManiac.Fixtures.Brew,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [PyroManiac.Resource, AshTypescript.Resource]
+
+  pyro_maniac do
+    default_label :batch_number
+
+    expose [:read, :late] do
+      aggregate? true
+      export? true
+      loads [:*, :recipe, :brewer, :quality_tests]
+
+      filter [
+        :batch_number,
+        :stage,
+        :brew_date,
+        :volume_l,
+        :late?,
+        :tags,
+        :test_count,
+        :recipe,
+        :brewer
+      ]
+
+      sort [:batch_number, :brew_date, :stage, :volume_l]
+    end
+
+    expose :list
+
+    expose :by_recipe do
+      loads [:batch_number]
+    end
+
+    expose [:create, :update, :destroy, :dump]
+    expose :advance, bulk?: true
+    expose [:stats, :late_count, :touch]
+    conflicts version: :version
+  end
+
+  resource do
+    plural_name :batches
+  end
+
+  typescript do
+    type_name("FixtureBatch")
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :batch_number, :string, allow_nil?: false, public?: true
+
+    attribute :stage, :atom,
+      allow_nil?: false,
+      default: :planned,
+      public?: true,
+      constraints: [one_of: [:planned, :brewing, :fermenting, :complete, :dumped]]
+
+    attribute :brew_date, :date, public?: true
+    attribute :package_date, :date, public?: true
+    attribute :volume_l, :integer, public?: true
+    attribute :notes, :string, public?: true
+    attribute :tags, {:array, :string}, public?: true, default: []
+
+    # An enum of more values than a field's groups (`PyroManiac.Aggregate`).
+    attribute :lot, :atom,
+      public?: true,
+      constraints: [one_of: Enum.map(1..60, &:"lot_#{&1}")]
+
+    attribute :version, :integer, public?: true, allow_nil?: false, default: 1
+  end
+
+  relationships do
+    belongs_to :recipe, PyroManiac.Fixtures.Brew.Recipe, allow_nil?: false, public?: true
+    belongs_to :brewer, PyroManiac.Fixtures.Brew.Staff, public?: true
+    has_many :quality_tests, PyroManiac.Fixtures.Brew.QualityTest, public?: true
+  end
+
+  aggregates do
+    count :test_count, :quality_tests, public?: true
+  end
+
+  calculations do
+    calculate :late?, :boolean, expr(package_date < today()), public?: true
+  end
+
+  actions do
+    defaults [:destroy]
+
+    create :create do
+      primary? true
+      accept [:batch_number, :stage, :brew_date, :volume_l, :notes, :recipe_id]
+    end
+
+    update :update do
+      primary? true
+      accept [:batch_number, :stage, :brew_date, :notes, :recipe_id, :brewer_id]
+    end
+
+    update :advance do
+      accept []
+    end
+
+    update :dump do
+      accept [:notes]
+      require_attributes [:notes]
+    end
+
+    read :read do
+      primary? true
+      pagination offset?: true, keyset?: true, countable: true, required?: false
+    end
+
+    read :late do
+      filter expr(late?)
+      pagination offset?: true, keyset?: true, countable: true, required?: false
+    end
+
+    read :list
+
+    read :by_recipe do
+      argument :recipe_id, :uuid, allow_nil?: false
+      filter expr(recipe_id == ^arg(:recipe_id))
+      pagination offset?: true, required?: false
+    end
+
+    read :hidden
+
+    # The generic actions of `:call`.
+    action :stats, :map do
+      constraints fields: [
+                    late: [type: :integer, allow_nil?: false],
+                    volume: [type: :float],
+                    by_stage: [
+                      type: {:array, :map},
+                      constraints: [
+                        items: [fields: [stage: [type: :string], n: [type: :integer]]]
+                      ]
+                    ]
+                  ]
+
+      argument :days, :integer, allow_nil?: false
+      run fn _input, _context -> {:ok, %{late: 1, volume: 2.5, by_stage: []}} end
+    end
+
+    action :late_count, :integer do
+      run fn _input, _context -> {:ok, 1} end
+    end
+
+    action :touch do
+      run fn _input, _context -> :ok end
+    end
+  end
+end
+
+defmodule PyroManiac.Fixtures.Brew.QualityTest do
+  @moduledoc false
+  use Ash.Resource,
+    domain: PyroManiac.Fixtures.Brew,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [PyroManiac.Resource, AshTypescript.Resource]
+
+  pyro_maniac do
+    default_label :kind
+    expose :read
+  end
+
+  resource do
+    plural_name :quality_tests
+  end
+
+  typescript do
+    type_name("FixtureQualityTest")
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :kind, :string, allow_nil?: false, public?: true
+    attribute :passed, :boolean, allow_nil?: false, default: true, public?: true
+  end
+
+  relationships do
+    belongs_to :batch, PyroManiac.Fixtures.Brew.Batch, allow_nil?: false, public?: true
+  end
+
+  actions do
+    defaults [:read, :create]
+  end
+end
+
+defmodule PyroManiac.Fixtures.Brew.FilterPreset do
+  @moduledoc false
+  # The saved filters of `:presets="server ..."`.
+  use Ash.Resource,
+    domain: PyroManiac.Fixtures.Brew,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [PyroManiac.Resource, PyroManiac.FilterPresets, AshTypescript.Resource]
+
+  pyro_maniac do
+    default_label :name
+    expose :for_page
+    expose [:create, :update, :destroy]
+  end
+
+  typescript do
+    type_name("FixtureFilterPreset")
+  end
+end
+
+defmodule PyroManiac.Fixtures.Brew.Unsaved do
+  @moduledoc false
+  # A preset resource without RPC actions.
+  use Ash.Resource,
+    domain: PyroManiac.Fixtures.Brew,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [PyroManiac.FilterPresets]
+end

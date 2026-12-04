@@ -1,0 +1,528 @@
+{
+  "prefix": "brew",
+  "ladder": {
+    "steps": [
+      {
+        "name": "surface",
+        "light": 99,
+        "dark": 14,
+        "description": "The surface step."
+      },
+      {
+        "name": "zebra",
+        "light": 96,
+        "dark": 17,
+        "description": "The zebra step."
+      },
+      {
+        "name": "subtle",
+        "light": 94,
+        "dark": 19,
+        "description": "The subtle step."
+      },
+      {
+        "name": "muted",
+        "light": 91,
+        "dark": 22,
+        "description": "The muted step."
+      },
+      {
+        "name": "hover",
+        "light": 88,
+        "dark": 25,
+        "description": "The hover step."
+      },
+      {
+        "name": "active",
+        "light": 85,
+        "dark": 28,
+        "description": "The active step."
+      },
+      {
+        "name": "selected",
+        "light": 82,
+        "dark": 31,
+        "description": "The selected step."
+      },
+      {
+        "name": "selected_hover",
+        "light": 79,
+        "dark": 34,
+        "description": "The selected hover step."
+      },
+      {
+        "name": "accent",
+        "light": 58,
+        "dark": 62,
+        "description": "The accent step."
+      },
+      {
+        "name": "contrast",
+        "light": 22,
+        "dark": 95,
+        "description": "The contrast step."
+      },
+      {
+        "name": "contrast_muted",
+        "light": 42,
+        "dark": 76,
+        "description": "The contrast muted step."
+      }
+    ],
+    "separate": [
+      {
+        "steps": [
+          "surface",
+          "zebra",
+          "hover",
+          "muted",
+          "selected",
+          "selected_hover"
+        ],
+        "min_delta_l": 2,
+        "description": "Steps that appear together."
+      },
+      {
+        "steps": [
+          "surface",
+          "subtle",
+          "hover",
+          "active"
+        ],
+        "min_delta_l": 2,
+        "description": "Steps that appear together."
+      }
+    ],
+    "tints": [
+      {
+        "steps": [
+          "zebra",
+          "subtle",
+          "muted",
+          "hover",
+          "active",
+          "selected",
+          "selected_hover"
+        ],
+        "of": "accent",
+        "over": "surface",
+        "description": "Fill steps drawn as a tint of the accent."
+      }
+    ]
+  },
+  "roles": [
+    {
+      "name": "neutral",
+      "seed": {
+        "l": 0.6,
+        "c": 0.01,
+        "h": 260
+      },
+      "description": "Gray colors for most surfaces, text and borders.",
+      "guide": "Use neutral for content and chrome. It is the default role of every intent-free part."
+    },
+    {
+      "name": "primary",
+      "seed": {
+        "l": 0.55,
+        "c": 0.16,
+        "h": 262
+      },
+      "description": "The brand color for the main action of a region.",
+      "guide": "Use primary through the `confirm` intent. Do not use it for decoration."
+    },
+    {
+      "name": "danger",
+      "seed": {
+        "l": 0.55,
+        "c": 0.18,
+        "h": 25
+      },
+      "description": "Red colors for destructive actions and errors.",
+      "guide": "Use danger through the `destroy` intent and for error text only."
+    }
+  ],
+  "themes": [
+    {
+      "name": "light",
+      "ladder": "light",
+      "default": true,
+      "description": "The light theme.",
+      "guide": "This is the default theme. It applies on `:root`."
+    },
+    {
+      "name": "dark",
+      "ladder": "dark",
+      "description": "The dark theme.",
+      "guide": "Set `data-pyro-theme=\"dark\"` on a region to use it."
+    }
+  ],
+  "scales": {
+    "space": {
+      "base": "0.25rem",
+      "steps": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        6,
+        8,
+        12,
+        16
+      ],
+      "description": "The space scale."
+    },
+    "radius": {
+      "control": {
+        "value": "0.375rem",
+        "description": "The control value."
+      },
+      "container": {
+        "value": "0.75rem",
+        "description": "The container value."
+      },
+      "pill": {
+        "value": "infinite",
+        "description": "The pill value."
+      },
+      "description": "The radius scale."
+    },
+    "font_size": {
+      "body": {
+        "value": {
+          "fluid": [
+            "0.95rem",
+            "1.05rem"
+          ]
+        },
+        "description": "The body value."
+      },
+      "control": {
+        "value": "0.875rem",
+        "description": "The control value."
+      },
+      "description": "The font size scale."
+    },
+    "line_height": {
+      "body": {
+        "value": 1.5,
+        "description": "The body value."
+      },
+      "control": {
+        "value": 1,
+        "description": "The control value."
+      },
+      "description": "The line height scale."
+    },
+    "duration": {
+      "fast": {
+        "value": "120ms",
+        "description": "The fast value."
+      },
+      "base": {
+        "value": "200ms",
+        "description": "The base value."
+      },
+      "description": "The duration scale."
+    },
+    "easing": {
+      "standard": {
+        "value": {
+          "cubic_bezier": [
+            0.2,
+            0,
+            0,
+            1
+          ]
+        },
+        "description": "The standard value."
+      },
+      "description": "The easing scale."
+    },
+    "size": {
+      "control": {
+        "value": "2.25rem",
+        "description": "The control value."
+      },
+      "icon": {
+        "value": "1.25rem",
+        "description": "The icon value."
+      },
+      "description": "The size scale."
+    },
+    "border_width": {
+      "control": {
+        "value": "1px",
+        "description": "The control value."
+      },
+      "description": "The border width scale."
+    },
+    "inset": {
+      "control": {
+        "value": "0.75rem",
+        "description": "The control value."
+      },
+      "description": "The inset scale."
+    },
+    "shadow": {
+      "floating": {
+        "value": [
+          {
+            "x": 0,
+            "y": "4px",
+            "blur": "16px",
+            "spread": 0,
+            "color": {
+              "role": "neutral",
+              "step": "contrast",
+              "alpha": 18
+            }
+          }
+        ],
+        "description": "The floating value."
+      },
+      "description": "The shadow scale."
+    },
+    "z": {
+      "popover": {
+        "value": 1000,
+        "description": "The popover value."
+      },
+      "description": "The z scale."
+    }
+  },
+  "modes": [
+    {
+      "name": "density",
+      "values": [
+        "comfortable",
+        "compact"
+      ],
+      "scale": {
+        "space": {
+          "compact": 0.75
+        },
+        "size": {
+          "compact": 0.85
+        }
+      },
+      "description": "How much room controls and content take.",
+      "guide": "Use compact for dense tools such as tables. Set `data-pyro-density` on a region."
+    },
+    {
+      "name": "contrast",
+      "values": [
+        "standard",
+        "more"
+      ],
+      "media": "(prefers-contrast: more)",
+      "ladder": {
+        "more": {
+          "contrast": {
+            "light": 10,
+            "dark": 99
+          },
+          "contrast_muted": {
+            "light": 28,
+            "dark": 88
+          }
+        }
+      },
+      "description": "The contrast level of text.",
+      "guide": "It follows the user preference. Set `data-pyro-contrast` to force a value."
+    }
+  ],
+  "intents": [
+    {
+      "name": "neutral",
+      "role": "neutral",
+      "description": "An action with no special meaning.",
+      "guide": "Use it for most actions, such as Cancel or Close."
+    },
+    {
+      "name": "confirm",
+      "role": "primary",
+      "description": "The main action that moves a task forward.",
+      "guide": "Use it for Save, Create or Submit. Use one confirm action for each region."
+    },
+    {
+      "name": "destroy",
+      "role": "danger",
+      "description": "An action that removes data.",
+      "guide": "Use it for Delete. Ask the user to confirm before you run it."
+    }
+  ],
+  "concepts": [
+    {
+      "name": "control",
+      "radius": "control",
+      "padding_inline": "control",
+      "border_width": "control",
+      "font_size": "control",
+      "single_line": true,
+      "focus_ring": true,
+      "states": [
+        {
+          "name": "disabled",
+          "text": {
+            "step": "contrast",
+            "alpha": 40
+          }
+        },
+        {
+          "name": "pressed",
+          "fill": "selected",
+          "text": "contrast"
+        }
+      ],
+      "variants": [
+        {
+          "name": "solid",
+          "fill": "contrast",
+          "text": "surface",
+          "border": "contrast",
+          "states": [
+            {
+              "name": "hover",
+              "fill": {
+                "mix": [
+                  "contrast",
+                  "surface"
+                ],
+                "percent": 15
+              }
+            },
+            {
+              "name": "active",
+              "fill": {
+                "mix": [
+                  "contrast",
+                  "surface"
+                ],
+                "percent": 25
+              }
+            }
+          ],
+          "description": "A filled control.",
+          "guide": "Use it for the most important action of a region."
+        },
+        {
+          "name": "outline",
+          "fill": "surface",
+          "text": "contrast",
+          "border": "accent",
+          "states": [
+            {
+              "name": "hover",
+              "fill": "hover"
+            },
+            {
+              "name": "active",
+              "fill": "active"
+            }
+          ],
+          "description": "A control with a border and no fill.",
+          "guide": "Use it for secondary actions next to a solid control."
+        },
+        {
+          "name": "ghost",
+          "fill": "none",
+          "text": "contrast",
+          "states": [
+            {
+              "name": "hover",
+              "fill": "hover"
+            },
+            {
+              "name": "active",
+              "fill": "active"
+            }
+          ],
+          "description": "A control with no fill and no border.",
+          "guide": "Use it in toolbars and for actions with low importance."
+        }
+      ],
+      "description": "An element that starts an action.",
+      "guide": "Use solid for the main action of a region and ghost for toolbars.",
+      "sizes": [
+        {
+          "name": "md",
+          "block_size": "control",
+          "description": "The size of a control."
+        },
+        {
+          "name": "sm",
+          "block_size": "control",
+          "padding_inline": "control",
+          "description": "A small control."
+        }
+      ]
+    },
+    {
+      "name": "field",
+      "radius": "control",
+      "padding_inline": "control",
+      "border_width": "control",
+      "font_size": "control",
+      "focus_ring": true,
+      "variants": [
+        {
+          "name": "standard",
+          "fill": "surface",
+          "text": "contrast",
+          "border": "accent",
+          "states": [
+            {
+              "name": "hover",
+              "border": "contrast_muted"
+            }
+          ],
+          "description": "A field with a border.",
+          "guide": "This is the only field look."
+        }
+      ],
+      "description": "A box that holds user input.",
+      "guide": "Use it for text inputs and selects."
+    },
+    {
+      "name": "status",
+      "description": "The look of a state: the colors of its role, an icon and a hidden prefix.",
+      "guide": "Use it for badges and notices, so a state is not shown by color only.",
+      "exposes": [
+        "accent"
+      ],
+      "variants": [
+        {
+          "name": "neutral",
+          "description": "No particular state.",
+          "guide": "Use it for a plain label.",
+          "role": "neutral",
+          "fill": "subtle",
+          "text": "contrast",
+          "border": "selected"
+        },
+        {
+          "name": "danger",
+          "description": "Something failed or is at risk.",
+          "guide": "Use it for an error.",
+          "role": "danger",
+          "icon": "x",
+          "prefix": "Danger:",
+          "fill": "subtle",
+          "text": "contrast",
+          "border": "selected"
+        }
+      ]
+    }
+  ],
+  "icons": {
+    "plus": {
+      "path": "M12 5v14M5 12h14",
+      "description": "Adds an item."
+    },
+    "x": {
+      "path": "M18 6 6 18M6 6l12 12"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stands in for `mix test <files>` in tests. It prints its arguments; a file
+# named fail.exs makes it fail.
+echo "cwd=$(pwd)"
+echo "mix_env=$MIX_ENV"
+for f in "$@"; do echo "file=$f"; done
+case "$*" in
+  *fail.exs*) echo "1 test, 1 failure"; exit 2 ;;
+  *) echo "2 tests, 0 failures" ;;
+esac

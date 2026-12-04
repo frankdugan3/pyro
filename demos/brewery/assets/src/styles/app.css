@@ -1,0 +1,115 @@
+/* The styles of the app that are not a core component: the brand of the
+   shell (its parts in BreweryWeb.Shell; a slot's content is outside the
+   scope of the component's style), and the small pieces of the custom
+   implementations. */
+
+.pyro-shell [data-part~='logo'] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--pyro-color-neutral-contrast);
+  text-decoration: none;
+}
+
+.pyro-shell [data-part~='logo']:hover {
+  color: var(--pyro-color-neutral-contrast);
+}
+
+.pyro-shell [data-part~='logo-mark'] {
+  width: var(--control-h-md);
+  height: var(--control-h-md);
+  border-radius: var(--radius-md);
+  background:
+    radial-gradient(circle at 30% 25%, var(--pyro-color-neutral-surface) 0 12%, transparent 13%),
+    radial-gradient(circle at 62% 38%, var(--pyro-color-neutral-surface) 0 8%, transparent 9%),
+    linear-gradient(180deg, var(--pyro-color-primary-contrast-muted), var(--pyro-color-primary-contrast));
+  box-shadow: var(--shadow-1);
+}
+
+.pyro-shell [data-part~='logo-name'] {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+/* The Search button of the header (a Pyro Button): wide, its shortcut at the end. */
+.search-trigger [data-part='base'] {
+  min-width: var(--track-term);
+  justify-content: flex-start;
+}
+
+.search-trigger [data-part='shortcut'] {
+  margin-left: auto;
+}
+
+.find-batch {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.find-batch__empty {
+  color: var(--pyro-color-neutral-contrast-muted);
+  font-size: var(--text-sm);
+}
+
+.find-batch__list {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.find-batch__result {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+}
+
+.find-batch__result:hover,
+.find-batch__result:focus-visible {
+  background: var(--pyro-color-neutral-hover);
+  border-color: var(--pyro-color-neutral-muted);
+}
+
+/* The stage of a batch as a progress of the production: the `~PYRO`
+   template of the stage column (BreweryWeb.BatchesPage). The place of the
+   stage in the line is its `data-stage`. */
+.stage-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.stage-progress__bar {
+  width: var(--space-12);
+  height: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--pyro-color-neutral-muted);
+  overflow: hidden;
+}
+
+.stage-progress__fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--pyro-color-primary-accent);
+  transition: width var(--duration-normal) var(--ease-out);
+}
+
+.stage-progress[data-stage='planned'] .stage-progress__fill { width: calc(100% / 6); }
+.stage-progress[data-stage='brewing'] .stage-progress__fill { width: calc(200% / 6); }
+.stage-progress[data-stage='fermenting'] .stage-progress__fill { width: 50%; }
+.stage-progress[data-stage='conditioning'] .stage-progress__fill { width: calc(400% / 6); }
+.stage-progress[data-stage='packaging'] .stage-progress__fill { width: calc(500% / 6); }
+.stage-progress[data-stage='complete'] .stage-progress__fill { width: 100%; }
+
+/* A tile of a dashboard with nothing to list (Today's Late). */
+.pyro-dashboard-tile [data-part='none'] {
+  color: var(--pyro-color-neutral-contrast-muted);
+  font-size: var(--text-sm);
+}

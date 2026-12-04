@@ -1,0 +1,469 @@
+defmodule PyroManiac.Template.ActionsTest do
+  # The action directives of `~PYRO` (`PyroManiac.Template.Ash.Actions`):
+  # `:run`, `:can`, `:confirm`, `:form`, `:field`, `form_fragment`, `:to`
+  # on an event, their checks, their Solid lowering, and the version check
+  # of `conflicts`.
+  use ExUnit.Case, async: true
+
+  alias Pyro.Template.{Parser, Types}
+  alias PyroManiac.Fixtures.{AppBatchActions, AppBatchFields, AppRecipePlan, Brew, UI}
+  alias PyroManiac.Template.Ash, as: AshExt
+
+  @ext [AshExt]
+  @button "PyroManiac.Fixtures.Button"
+
+  defp component(module),
+    do: if(Pyro.Component.component?(module), do: Pyro.Component.Info.ir(module))
+
+  defp messages(source, props \\ [batch: Brew.Batch]) do
+    case Parser.parse(source, extensions: @ext, env: __ENV__) do
+      {:ok, nodes} -> check_messages(nodes, props)
+      {:error, errors} -> Enum.map(errors, & &1.message)
+    end
+  end
+
+  defp check_messages(nodes, props) do
+    props =
+      Enum.map(props, fn
+        {k, r} when is_atom(r) and r not in [:id, :string] -> {k, AshExt.Schema.record_type(r)}
+        other -> other
+      end)
+
+    {_nodes, errors} =
+      Types.check(
+        nodes,
+        [props: props, extensions: @ext, component: &component/1]
+        |> Types.standalone_env()
+        |> Map.put(
+          :functions,
+          Map.merge(
+            Pyro.Expr.Functions.builtins(),
+            Map.new(
+              AshExt.functions(),
+              &{&1.__pyro_function__().name, Pyro.Expr.Function.spec(&1)}
+            )
+          )
+        )
+      )
+
+    Enum.map(errors, & &1.message)
+  end
+
+  defp files do
+    files = Map.new(Pyro.App.files(UI, [AppBatchActions, AppBatchFields]))
+
+    {files["tmp/fixture_app/solid/app-batch-actions.tsx"],
+     files["tmp/fixture_app/solid/app-batch-fields.tsx"]}
+  end
+
+  defp plan_file,
+    do:
+      Map.new(Pyro.App.files(UI, [AppRecipePlan, AppBatchFields]))[
+        "tmp/fixture_app/solid/app-recipe-plan.tsx"
+      ]
+
+  describe "lowering to Solid" do
+    test "`:run`: the action, its handler, busy, and whether the actor may run it" do
+      {page, _} = files()
+
+      assert page =~ ~S|const runL106C15 = createAction({|
+      assert page =~ ~S|    rpc: "batchAdvance",|
+      assert page =~ ~S|<Show when={runL106C15.allowed(batch)}>|
+
+      assert page =~
+               ~S|onClick={runL106C15.handler(batch, { confirm: pyroManiacT("Move it on?") })}|
+
+      assert page =~ ~S|busy={runL106C15.busy(batch)}|
+
+      # A conditional confirmation: nil asks nothing.
+      assert page =~
+               ~S|confirm: batch.stage === "planned" ? "Dump a planned batch?" : undefined|
+    end
+
+    test "an action with inputs opens its form: the fields, the draft, the fragment" do
+      {page, _} = files()
+
+      assert page =~ ~S|"batchNumber": {"kind":"string","label":"Batch number"|
+      assert page =~ ~S|"recipeId": {"kind":"id","label":"Recipe"|
+
+      assert page =~
+               ~S|"relation":{"label":"name","large":true,"rpc":"listRecipes","search":true}|
+
+      assert page =~ ~S|draft: "recover",|
+      assert page =~ ~S|render: (form) => <AppBatchFields form={form} />,|
+      assert page =~ ~S|import { AppBatchFields } from "./app-batch-fields";|
+
+      # The update of `dump` sends the version it read.
+      assert page =~
+               ~S|fields: { "notes": {"kind":"text","label":"Notes","name":"notes","required":true} },|
+
+      assert page =~ ~S|    version: "version",|
+    end
+
+    test "`:form`: the form's values, its submit, its notice, and its fragments" do
+      {page, fields} = files()
+
+      assert page =~ ~S|const form = lazyForm(formL110C13, () => batch);|
+      assert page =~ ~S|<form onSubmit={pyroField(form, "onSubmit", "")}>|
+      assert page =~ ~S|{pyroField(form, "notice", "")}|
+      assert page =~ ~S|<AppBatchFields form={form} />|
+      assert page =~ ~S|label={pyroManiacT("Brew date")}|
+      assert page =~ ~S|onInput={pyroField(form, "set", "brewDate")}|
+
+      # The fragment's inputs read its `form` prop.
+      assert fields =~ ~S|value={pyroField(props.form, "text", "batchNumber")}|
+      assert fields =~ ~S|required={true}|
+      assert fields =~ ~S|<Show when={props.form.stage !== "planned"}>|
+    end
+
+    test "`:inputs`: the rows of a managed argument, add and remove, and the parent's values" do
+      plan = plan_file()
+
+      # The rows' spec: the destination's create, without the key the parent fills.
+      assert plan =~ ~S|"batches": {"kind":"rows","label":"Batches","load":true,|
+      assert plan =~ ~S|<For each={pyroField(f, "rows", "batches")}>|
+      assert plan =~ ~S|value={pyroField(b, "text", "batchNumber")}|
+      assert plan =~ ~S|<Show when={f.name !== "Pale"}>|
+      assert plan =~ ~S|onClick={pyroField(b, "remove", "")}|
+      assert plan =~ ~S|onClick={pyroField(f, "add", "batches")}|
+    end
+
+    test "a managed argument's rows go as an AshPhoenix form sends them, by the `manage_relationship` type" do
+      alias PyroManiac.Fixtures.Brew.Recipe
+      alias PyroManiac.Template.Ash.Actions
+
+      # direct_control: the update reads the rows; a match is updated with the inputs of the
+      # destination's update; a missing row is destroyed.
+      assert Actions.manage(Recipe, :plan, :batches) ==
+               %{load: true, match: ["batch_number", "stage", "brew_date", "notes", "brewer_id"]}
+
+      # append, append_and_remove, remove: the rows are read; a match sends only its key.
+      for action <- [:append_batches, :append_and_remove_batches, :remove_batches] do
+        assert Actions.manage(Recipe, action, :batches) == %{load: true, match: nil},
+               inspect(action)
+      end
+
+      # create: the form starts with no rows and sends only the new ones.
+      assert Actions.manage(Recipe, :create_batches, :batches) == %{load: false, match: nil}
+
+      [spec] =
+        for s <- Actions.fields(Recipe, Ash.Resource.Info.action(Recipe, :plan)),
+            s["kind"] == "rows",
+            do: s
+
+      assert spec["load"] == true
+      assert "stage" in spec["match"]
+
+      assert plan_file() =~
+               ~S|"load":true,"match":["batch_number","stage","brew_date","notes","brewer_id"]|
+    end
+
+    test "a form in a `:for` is the form of each item; `clone` opens the create with its values" do
+      plan = plan_file()
+
+      assert plan =~ ~r/onSubmit=\{pyroField\(formL\d+C\d+\.at\(b\), "onSubmit", ""\)\}/
+      assert plan =~ ~r/onInput=\{pyroField\(formL\d+C\d+\.at\(b\), "set", "notes"\)\}/
+      assert plan =~ ~S|    clone: true,|
+      assert plan =~ ~S|    read: "listBatches",|
+    end
+
+    test "`:run` and `:confirm` on a menu item run on its `click`; `:to` fills its `href`" do
+      {page, _} = files()
+
+      assert page =~
+               ~r/<Show when=\{(runL\d+C\d+)\.allowed\(batch\)\}>\s*<FixtureMenuItem\s+value="advance"\s+onClick=\{\1\.handler\(batch, \{ confirm: pyroManiacT\("Move it on\?"\) \}\)\}/
+
+      assert page =~ ~r/<FixtureMenuItem\s+value="back"\s+href=\{pyroManiacHref\(/
+    end
+
+    test "`:can` and `:to` on a button's navigation event" do
+      {page, _} = files()
+
+      assert page =~
+               ~S|const canL109C15 = createCan({ resource: "PyroManiac.Fixtures.Brew.Batch", action: "destroy", kind: "destroy" });|
+
+      assert page =~ ~S|onClick={pyroManiacGo(|
+    end
+  end
+
+  describe "checking" do
+    test "the call: the action, its resource, its record and the surface" do
+      cases = [
+        {~s|<#{@button} :run={advanc(batch)}>x</#{@button}>|,
+         "Batch has no action :advanc; did you mean :advance?"},
+        {~s|<#{@button} :run={read(batch)}>x</#{@button}>|,
+         "`read` of Batch is a read; an action runs a create, an update, a destroy or a generic action."},
+        {~s|<#{@button} :run={create(batch)}>x</#{@button}>|,
+         "`create` creates a record: name its resource, `create(Batch)`."},
+        {~s|<#{@button} :run={update(Brew.Batch)}>x</#{@button}>|,
+         "`update` changes a record of Batch: give it the record, `update(record)`."},
+        {~s|<#{@button} :run={advance(1)}>x</#{@button}>|,
+         "`1` is not a record of a resource. An action runs on a record (`advance(b)`) or on a resource (`create(Batch)`)."},
+        {~s|<#{@button} :run={create(Brew.Recipe)}>x</#{@button}>|,
+         "`create` of Recipe is not exposed to the browser. Add `expose :create` to its `pyro_maniac` section."},
+        {~s|<#{@button} :run={create(Brew.Batch, nope: 1)}>x</#{@button}>|,
+         "`create` of Batch takes no input `nope`."},
+        {~s|<#{@button} :run={create(Brew.Batch, volume_l: "x")}>x</#{@button}>|,
+         ~s(`"x"` is string, but `volume_l` is a number.)},
+        {~s|<#{@button} :run="advance">x</#{@button}>|,
+         "`:run` takes an expression: `:run={...}`."},
+        {~s|<#{@button} :confirm="Sure?">x</#{@button}>|, "`:confirm` belongs beside `:run`."},
+        {~s|<#{@button} :run={advance(batch)} :confirm={1}>x</#{@button}>|,
+         "`:confirm` is the question to ask, a text or nil (no question); `1` is integer."},
+        {~s|<#{@button} :run={advance(batch)} :draft={:keep}>x</#{@button}>|,
+         "`:draft` is `{:recover}` (keeps a draft), `{:guard}` (asks before leaving) or `{:discard}`."},
+        {~s|<PyroManiac.Fixtures.Input :field={:notes} />|,
+         "`:field` fills an input of a form: put it inside `<form :form=\"update(record)\">`, or in a component with `form_fragment`."},
+        {~s|<form :form="update(batch)"><PyroManiac.Fixtures.Input :field={:nope} /></form>|,
+         "`:update` of Batch takes no input `nope`; its inputs: batch_number, stage, brew_date, notes, recipe_id, brewer_id."},
+        {~s|<form :form="destroy(batch)"></form>|,
+         "`:form` is a form of a create, an update or a generic action; this is a destroy."},
+        {~s|<form :form={update(batch)}></form>|, "`:form` takes quoted text: `:form=\"...\"`."},
+        {~s|<form :form="update(batch)"><PyroManiac.Fixtures.Input :field={:volume_l} /></form>|,
+         "`:update` of Batch takes no input `volume_l`; its inputs: batch_number, stage, brew_date, notes, recipe_id, brewer_id."}
+      ]
+
+      for {source, message} <- cases do
+        assert message in messages(source), source <> "\n" <> inspect(messages(source))
+      end
+    end
+
+    test "a fragment of several actions shows an input of some under a condition on `action_of(form)`" do
+      props = [form: AshExt.Actions.form_type(Brew.Batch, [:create, :update])]
+      input = ~s|<PyroManiac.Fixtures.Input :field={:brewer_id} />|
+
+      assert [message] = messages("<div>#{input}</div>", props)
+
+      assert message =~
+               "`brewer_id` is an input of :update, but not of :create of Batch. Show it only for that action: `<div :if={action_of(form) == :update}>`"
+
+      assert [] = messages(~s|<div :if={action_of(form) == :update}>#{input}</div>|, props)
+
+      # `form.action` is gone: an input named `action` cannot clash with it.
+      assert [_] = messages(~s|<div :if={form.action == :update}>x</div>|, props)
+
+      assert [] =
+               messages(
+                 ~s|<PyroManiac.Fixtures.Input :if={action_of(form) != :create and form.stage != :planned} :field={:brewer_id} />|,
+                 props
+               )
+    end
+
+    test "`form.<input>` of some actions is read under a condition on `action_of(form)`" do
+      props = [form: AshExt.Actions.form_type(Brew.Batch, [:create, :update])]
+
+      assert [message] = messages(~s|<p>{form.brewer_id}</p>|, props)
+
+      assert message ==
+               "`form.brewer_id` is an input of :update, but not of :create of Batch. Read it only for that action: `:if={action_of(form) == :update}`."
+
+      assert [] = messages(~s|<p :if={action_of(form) == :update}>{form.brewer_id}</p>|, props)
+      assert [] = messages(~s|<p :if={action_of(form) != :create}>{form.brewer_id}</p>|, props)
+      assert [_] = messages(~s|<p :if={action_of(form) == :create}>{form.brewer_id}</p>|, props)
+      # Not an input of any of them: Pyro's own error.
+      assert [m] = messages(~s|<p>{form.nope}</p>|, props)
+      assert m =~ "The map has no field `nope`"
+    end
+
+    test "a checked template has no errors" do
+      assert [] =
+               messages(
+                 ~s|<form :form="update(batch)" :draft={:guard}><PyroManiac.Fixtures.Input :field={:notes} /></form>|
+               )
+
+      assert [] = messages(~s|<#{@button} :run={dump(batch)} :open="modal">x</#{@button}>|)
+    end
+  end
+
+  describe "the syntax of `:form`" do
+    alias PyroManiac.Template.Ash.FormSyntax
+
+    defp form_value(text),
+      do:
+        FormSyntax.parse([{:text, text, %{line: 1, column: 1}}], %{
+          env: __ENV__,
+          text: text,
+          line: 1,
+          column: 1
+        })
+
+    test "an action call, named `form`, or a name before `<-`" do
+      assert {:ok, %{name: :form, named?: false, call: %{quoted: {:update, _, _}}}} =
+               form_value("update(b)")
+
+      assert {:ok, %{name: :f, named?: true, call: %{quoted: {:create, _, [Brew.Batch]}}}} =
+               form_value("f <- create(Brew.Batch)")
+
+      assert {:error, _, _} = form_value("f <- ")
+    end
+
+    test "formats as written" do
+      {:ok, named} = form_value("f  <-  update( b )")
+      assert FormSyntax.format(named, []) == ["f <- update(b)"]
+      {:ok, plain} = form_value("update(b)")
+      assert FormSyntax.format(plain, []) == ["update(b)"]
+    end
+
+    test "highlights the name and the arrow" do
+      assert [{0, 1, "variable"}, {2, 4, "operator"}, {5, 14, :elixir}] =
+               FormSyntax.highlight("f <- update(b)")
+    end
+  end
+
+  describe "conflicts" do
+    setup do
+      recipe = Ash.Seed.seed!(Brew.Recipe, %{name: "Pale"})
+
+      batch =
+        Ash.create!(Brew.Batch, %{batch_number: "B-1", recipe_id: recipe.id}, authorize?: false)
+
+      %{batch: batch}
+    end
+
+    test "each update increases the version", %{batch: batch} do
+      assert batch.version == 1
+      batch = Ash.update!(batch, %{notes: "a"}, authorize?: false)
+      assert batch.version == 2
+      batch = Ash.update!(batch, %{}, action: :advance, authorize?: false)
+      assert batch.version == 3
+    end
+
+    test "an update with an old version fails on `expected_version`", %{batch: batch} do
+      assert {:ok, %{version: 2}} =
+               Ash.update(batch, %{notes: "a", expected_version: 1}, authorize?: false)
+
+      assert {:error, %Ash.Error.Invalid{errors: [%{field: :expected_version}]}} =
+               Ash.update(batch, %{notes: "b", expected_version: 1}, authorize?: false)
+    end
+  end
+
+  test "a bulk selection's filter, in the client's names, takes the server's" do
+    filter = %{
+      "batchNumber" => %{"notEq" => "x"},
+      "isLate" => %{"eq" => true},
+      "and" => [%{"recipe" => %{"name" => %{"eq" => "Pale"}}}]
+    }
+
+    assert PyroManiac.Bulk.Rpc.server_names(filter, Brew.Batch) == %{
+             "batch_number" => %{"not_eq" => "x"},
+             "late?" => %{"eq" => true},
+             "and" => [%{"recipe" => %{"name" => %{"eq" => "Pale"}}}]
+           }
+  end
+end
+
+defmodule PyroManiac.Template.OptionsReadTest do
+  # `:read` on an input with `:field`: the options of a `belongs_to` key
+  # are the records of that read (`PyroManiac.Template.Ash.Actions`).
+  use ExUnit.Case, async: true
+
+  defp compile(input) do
+    name = "PyroManiac.Template.OptionsReadTest.C#{System.unique_integer([:positive])}"
+
+    Code.compile_string(~s'''
+    defmodule #{name} do
+      use PyroManiac.Fixtures.UI, :component
+      alias PyroManiac.Fixtures.Brew.{Batch, Recipe}
+
+      component :options_read_probe do
+        prop :batch, Batch, required?: true
+
+        template ~PYRO"""
+        <form :form="update(batch)">
+          #{input}
+        </form>
+        """
+      end
+    end
+    ''')
+    |> Enum.reverse()
+    |> hd()
+    |> elem(0)
+  end
+
+  defp tsx(module) do
+    files = Map.new(Pyro.App.files(PyroManiac.Fixtures.UI, [module]))
+    {_, tsx} = Enum.find(files, fn {path, _} -> String.ends_with?(path, "probe.tsx") end)
+    tsx
+  end
+
+  test "the read's filter and sort go with the input's calls" do
+    tsx =
+      tsx(
+        compile(
+          ~S|<PyroManiac.Fixtures.Input :field={:recipe_id} :read="rs <- Recipe.read where name != 'Old' sort name" />|
+        )
+      )
+
+    assert tsx =~
+             ~r/const optionsL\d+C\d+ = \{\s+rpc: "listRecipes",\s+filter: \(\) => allOf\(\[\{ name: \{ notEq: "Old" \} \}\]\),\s+sort: \(\) => sortInput\(\["name"\]\),\s+\};/
+
+    assert tsx =~ ~r/pyroField\(form, "name", "recipeId", optionsL\d+C\d+\)/
+    refute tsx =~ "createRead"
+  end
+
+  test "the read is of the key's destination, without pages" do
+    e =
+      assert_raise Spark.Error.DslError, fn ->
+        compile(~S|<PyroManiac.Fixtures.Input :field={:recipe_id} :read="bs <- Batch.read" />|)
+      end
+
+    assert e.message =~ "The options of this input are records of Recipe; this read is of Batch."
+
+    e =
+      assert_raise Spark.Error.DslError, fn ->
+        compile(~S|<PyroManiac.Fixtures.Input :field={:notes} :read="rs <- Recipe.read" />|)
+      end
+
+    assert e.message =~ "`:read` on an input gives the options of a `belongs_to` key"
+  end
+end
+
+defmodule PyroManiac.Template.RowFragmentTest do
+  # A form fragment in the rows of `:inputs`: it takes the row's values as
+  # its form (`PyroManiac.Template.Ash.Actions`).
+  use ExUnit.Case, async: true
+
+  defp compile(rows) do
+    name = "PyroManiac.Template.RowFragmentTest.C#{System.unique_integer([:positive])}"
+
+    Code.compile_string(~s'''
+    defmodule #{name} do
+      use PyroManiac.Fixtures.UI, :component
+      alias PyroManiac.Fixtures.AppBatchFields
+      alias PyroManiac.Fixtures.Brew.Recipe
+
+      component :row_fragment_probe do
+        prop :recipe, Recipe, required?: true
+
+        template ~PYRO"""
+        <form :form="f <- plan(recipe)">
+          <PyroManiac.Fixtures.Input :field={:name} />
+          #{rows}
+        </form>
+        """
+      end
+    end
+    ''')
+    |> Enum.reverse()
+    |> hd()
+    |> elem(0)
+  end
+
+  defp tsx(module) do
+    files = Map.new(Pyro.App.files(PyroManiac.Fixtures.UI, [module]))
+    {_, tsx} = Enum.find(files, fn {path, _} -> String.ends_with?(path, "probe.tsx") end)
+    tsx
+  end
+
+  test "a fragment in a row takes the row's values" do
+    tsx = tsx(compile(~S|<div :inputs={b <- :batches}><AppBatchFields /></div>|))
+    assert tsx =~ "<AppBatchFields form={b} />"
+  end
+
+  test "a fragment with `:inputs` repeats for each row, with the row's values" do
+    tsx = tsx(compile(~S|<AppBatchFields :inputs={b <- :batches} />|))
+    assert tsx =~ "<AppBatchFields form={b} />"
+    assert tsx =~ ~S|pyroField(f, "rows", "batches")|
+  end
+end

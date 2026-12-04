@@ -1,0 +1,24 @@
+#!/bin/sh
+# Stands in for `mix pyro.gen --diagnostics json` in tests.
+# The first argument picks the scenario.
+here="$(cd "$(dirname "$0")/.." && pwd)"
+echo "cwd=$(pwd)"
+echo "mix_env=$MIX_ENV"
+case "$1" in
+  ok)
+    echo "Compiling 2 files (.ex)" >&2
+    cat "$here/gen_ok.json"
+    ;;
+  error)
+    echo "error output" >&2
+    cat "$here/gen_error.json"
+    exit 1
+    ;;
+  garbage)
+    echo "** (Mix) The task \"pyro.gen\" could not be found"
+    exit 1
+    ;;
+  sleep)
+    sleep 5
+    ;;
+esac

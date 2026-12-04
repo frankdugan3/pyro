@@ -1,0 +1,44 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: de\n"
+
+#. The accessible name of the button.
+msgctxt "ex_messages"
+msgid "Close"
+msgstr "Schließen"
+
+#. The label when the caller gives none.
+msgctxt "ex_messages"
+msgid "Untitled"
+msgstr "Ohne Titel"
+
+#. The page.
+msgctxt "ex_messages"
+msgid "Page %{page}"
+msgstr "Seite %{page}"
+
+#. The count. (plural: one)
+msgctxt "ex_messages"
+msgid "%{count} item"
+msgstr "%{count} Element"
+
+#. The count. (plural: other)
+msgctxt "ex_messages"
+msgid "%{count} items"
+msgstr "%{count} Elemente"
+
+#. The results. (plural: 0)
+msgctxt "ex_messages"
+msgid "No results"
+msgstr "Keine Treffer"
+
+#. The results. (plural: one)
+msgctxt "ex_messages"
+msgid "%{count} result"
+msgstr "%{count} Treffer"
+
+#. The results. (plural: other)
+msgctxt "ex_messages"
+msgid "%{count} results"
+msgstr "%{count} Treffer"

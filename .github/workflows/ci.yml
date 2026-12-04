@@ -1,0 +1,61 @@
+name: CI
+on:
+  push:
+    branches: [main]
+    # A release tag also runs Studio's pixel comparison (below).
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  check:
+    name: mix check (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    # The Brewery demo needs Postgres; the other projects ignore it.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [pyro, pyro_solid, pyro_components, pyro_studio, demos/brewery]
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "29"
+          elixir-version: "1.20"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ matrix.project }}/deps
+            ${{ matrix.project }}/_build
+          key: ${{ runner.os }}-${{ matrix.project }}-${{ hashFiles(format('{0}/mix.lock', matrix.project)) }}
+      # The browser tests of Brewery and Studio need Node, Playwright, headless
+      # Chromium and the pinned test fonts, all from mise.toml.
+      - if: matrix.project == 'demos/brewery' || matrix.project == 'pyro_studio'
+        uses: jdx/mise-action@v2
+        with:
+          install_args: node npm:playwright
+      - if: matrix.project == 'demos/brewery' || matrix.project == 'pyro_studio'
+        working-directory: .
+        run: |
+          playwright install --with-deps chromium --only-shell
+          bin/test-fonts
+      - run: mix deps.get
+      - run: mix check
+      # The targets' screenshots are pixel-identical (excluded from
+      # `mix test`; plans/dsl.md 4.1).
+      - if: matrix.project == 'pyro_studio' && startsWith(github.ref, 'refs/tags/v')
+        run: mix test.pixels

@@ -1,0 +1,376 @@
+defmodule PyroManiac.Template.GroupedTest do
+  # Grouped numbers, export and import (`PyroManiac.Template.Ash.Grouped`),
+  # with their Solid lowering.
+  use ExUnit.Case, async: true
+
+  alias Pyro.Template.{Parser, Types}
+  alias PyroManiac.Template.Ash
+  # The templates name `Brew.Batch`: `parse/1` takes this module's aliases.
+  alias PyroManiac.Fixtures.Brew, warn: false
+
+  @ext [Ash]
+
+  defp check(source) do
+    {:ok, nodes} = Parser.parse(source, extensions: @ext, env: __ENV__)
+    component = &if(Pyro.Component.component?(&1), do: Pyro.Component.Info.ir(&1))
+    Types.check(nodes, Types.standalone_env(extensions: @ext, component: component))
+  end
+
+  defp messages(source) do
+    {_nodes, errors} = check(source)
+    Enum.map(errors, & &1.message)
+  end
+
+  defp tsx(source) do
+    {nodes, errors} = check(source)
+    assert Enum.map(errors, & &1.message) == []
+    out = Pyro.Emitter.Solid.template_tsx(nodes, extensions: @ext)
+    Enum.join(out.imports ++ out.setup ++ [out.jsx], "\n")
+  end
+
+  test "`:aggregate` fills a metric's measure with one call of the aggregate action" do
+    tsx =
+      tsx(~S"""
+      <PyroManiac.Fixtures.Number label="Volume" :aggregate="v <- sum volume_l of Brew.Batch.read where stage == :brewing" />
+      """)
+
+    assert tsx =~ ~r/import \{ createAggregate, allOf \} from "pyro-maniac-solid";/
+    assert tsx =~ ~r/const aggregateL1C\d+ = createAggregate\(\{/
+    assert tsx =~ ~s|action: "aggregateReadBatches"|
+    assert tsx =~ ~s|"kind":"sum"|
+    assert tsx =~ ~s|"field":"volume_l"|
+    assert tsx =~ ~s|filter: () => allOf([{ stage: { eq: "brewing" } }])|
+    assert tsx =~ "realtime: true"
+    assert tsx =~ ~r/value=\{aggregateL1C\d+\.value\("value"\)\}/
+    assert tsx =~ ~r/loading=\{aggregateL1C\d+\.busy\(\)\}/
+  end
+
+  test "`count of` needs no field; a sum needs a number that the read loads" do
+    assert tsx(~S"""
+           <PyroManiac.Fixtures.Number label="Late" :aggregate="n <- count of Brew.Batch.late" />
+           """) =~ ~s|"kind":"count"|
+
+    assert [msg] =
+             messages(~S"""
+             <PyroManiac.Fixtures.Number label="V" :aggregate="v <- sum notes of Brew.Batch.read" />
+             """)
+
+    assert msg =~ "`sum` takes a number; `notes` is a string."
+
+    assert [msg] =
+             messages(~S"""
+             <PyroManiac.Fixtures.Bars label="V" :aggregate="v <- count of Brew.Batch.read" />
+             """)
+
+    assert msg =~ "Bars shows a measure by groups"
+  end
+
+  test "a chart's `:read` is a measure by a field" do
+    tsx =
+      tsx(~S"""
+      <PyroManiac.Fixtures.Bars label="By stage" :read="b <- Brew.Batch.read" by={:stage} measure={sum(:volume_l)} />
+      """)
+
+    assert tsx =~ ~r/const groupedL1C\d+ = createAggregate\(\{/
+    assert tsx =~ ~s|"rows":"stage"|
+    assert tsx =~ ~r/data=\{groupedL1C\d+\.series\("value"\)\}/
+    refute tsx =~ "createRead"
+
+    assert [msg | _] =
+             messages(~S"""
+             <PyroManiac.Fixtures.Bars label="By" :read="b <- Brew.Batch.read" by={:notes} measure={count()} />
+             """)
+
+    assert msg =~ "`notes` of Batch cannot group"
+  end
+
+  test "a pivot's `:read` groups by rows and columns" do
+    tsx =
+      tsx(~S"""
+      <PyroManiac.Fixtures.Pivot label="Volume" :read="b <- Brew.Batch.read" rows={:brewer} columns={:stage} measure={count()} />
+      """)
+
+    assert tsx =~ ~s|"columns":"stage"|
+    assert tsx =~ ~s|"rows":"brewer"|
+    assert tsx =~ ~r/rowHeaders=\{groupedL1C\d+\.rowHeaders\("value"\)\}/
+    assert tsx =~ ~r/cells=\{groupedL1C\d+\.cells\("value"\)\}/
+    assert tsx =~ ~r/total=\{groupedL1C\d+\.value\("value"\)\}/
+  end
+
+  test "a chart's rows may be the weeks or months of a date, which fill its `period`" do
+    tsx =
+      tsx(~S"""
+      <PyroManiac.Fixtures.Lines label="Volume" :read="b <- Brew.Batch.read" by={week(:brew_date, 8)} series={:stage} measure={sum(:volume_l)} />
+      """)
+
+    assert tsx =~ ~s|"period":"week","periods":8|
+    assert tsx =~ ~s|"rows":"brew_date"|
+    assert tsx =~ ~s|"columns":"stage"|
+    assert tsx =~ ~s|period={"week"}|
+    assert tsx =~ ~r/columnHeaders=\{groupedL1C\d+\.columnHeaders\("value"\)\}/
+
+    assert tsx(~S"""
+           <PyroManiac.Fixtures.Bars label="V" :read="b <- Brew.Batch.read" by={month(:brew_date)} measure={count()} />
+           """) =~ ~s|"period":"month","periods":12|
+
+    assert [msg | _] =
+             messages(~S"""
+             <PyroManiac.Fixtures.Bars label="V" :read="b <- Brew.Batch.read" by={week(:stage)} measure={count()} />
+             """)
+
+    assert msg =~ "`stage` of Batch is not a date or a date-time"
+
+    assert [msg | _] =
+             messages(~S"""
+             <PyroManiac.Fixtures.Bars label="V" :read="b <- Brew.Batch.read" by={week(:brew_date, 99)} measure={count()} />
+             """)
+
+    assert msg =~ "takes 1 to 50 periods"
+  end
+
+  test "a chart of series without `series` takes a list of measures, one series each" do
+    tsx =
+      tsx(~S"""
+      <PyroManiac.Fixtures.Lines label="Volume" :read="b <- Brew.Batch.read" by={week(:brew_date)} measure={[min(:volume_l), max(:volume_l)]} />
+      """)
+
+    assert tsx =~ ~s|"kind":"min","name":"value_0"|
+    assert tsx =~ ~s|"kind":"max","name":"value_1"|
+
+    assert tsx =~
+             ~r/columnHeaders=\{groupedL1C\d+\.measureHeaders\(\["value_0", "value_1"\], \[pyroManiacT\("Lowest"\), pyroManiacT\("Highest"\)\]\)\}/
+
+    assert tsx =~ ~r/cells=\{groupedL1C\d+\.measureCells\(\["value_0", "value_1"\]\)\}/
+
+    assert [msg | _] =
+             messages(~S"""
+             <PyroManiac.Fixtures.Bars label="V" :read="b <- Brew.Batch.read" by={:stage} measure={[min(:volume_l)]} />
+             """)
+
+    assert msg =~ "A list of measures is for a chart of series"
+  end
+
+  test "a chart's `:to` links each point to the list filtered by its group" do
+    tsx =
+      tsx(~S"""
+      <PyroManiac.Fixtures.Bars label="By stage" :read="b <- Brew.Batch.read" by={:stage} measure={count()} :to="PyroManiac.Fixtures.AppBatchList with f" />
+      """)
+
+    assert [_, link] = Regex.run(~r/data=\{groupedL1C\d+\.series\("value", (".*")\)\}$/m, tsx)
+    link = link |> Jason.decode!() |> Jason.decode!()
+    assert link["skip"] == [[""], []]
+    spec = Jason.decode!(link["href"])
+    assert spec["route"] == "/batch-list"
+    assert spec["with"] == [["f", "stage", "eq", %{"$" => 0}]]
+
+    assert [msg | _] =
+             messages(~S"""
+             <PyroManiac.Fixtures.Bars label="V" :read="b <- Brew.Batch.read" by={:stage} measure={count()} :to="PyroManiac.Fixtures.AppBatchList" />
+             """)
+
+    assert msg =~ "A chart's `:to` names the target and the `:as` name of its FilterBar"
+
+    assert [msg | _] =
+             messages(~S"""
+             <PyroManiac.Fixtures.Bars label="V" :read="b <- Brew.Batch.read" by={:stage} measure={count()} :to="PyroManiac.Fixtures.AppBatchList with g" />
+             """)
+
+    assert msg =~ "`g` is not one"
+  end
+
+  test "`:facets` counts each quick search of a FilterBar over the read that takes it" do
+    tsx =
+      tsx(~S"""
+      <PyroManiac.Fixtures.Filter :as="f" :facets>
+        <:search name="late" label="Late" :where="late? == true" />
+        <:search name="number" label="Number" :where="contains(batch_number, {input})" />
+      </PyroManiac.Fixtures.Filter>
+      <PyroManiac.Fixtures.Table :read="batches <- Brew.Batch.read where {f}">
+        <:row :let={b}>{b.batch_number}</:row>
+      </PyroManiac.Fixtures.Table>
+      """)
+
+    assert tsx =~ ~r/const facetsL1C\d+ = createAggregate\(\{/
+
+    assert tsx =~
+             ~s|measures: () => [{ name: "late", kind: "count", filter: f.searchFilter("late") ?? null }]|
+
+    assert tsx =~ "filter: () => f.filter()"
+    assert tsx =~ ~r/count: facetsL1C\d+\.value\("late"\)/
+    refute tsx =~ ~s|name: "number", kind|
+
+    error =
+      assert_raise Spark.Error.DslError, fn ->
+        tsx(~S"""
+        <PyroManiac.Fixtures.Filter :as="f" :facets>
+          <:search name="late" label="Late" :where="late? == true" />
+        </PyroManiac.Fixtures.Filter>
+        <PyroManiac.Fixtures.Table :read="batches <- Brew.Batch.list where {f}">
+          <:row :let={b}>{b.batch_number}</:row>
+        </PyroManiac.Fixtures.Table>
+        """)
+      end
+
+    assert Exception.message(error) =~ "add `aggregate? true`"
+  end
+
+  test "a column's `summary` and the table's `:group` read the aggregate of the read" do
+    tsx =
+      tsx(~S"""
+      <PyroManiac.Fixtures.GroupTable :read="b <- Brew.Batch.read" :group={:stage}>
+        <:col :field={:batch_number} />
+        <:col :field={:volume_l} summary={:sum} />
+      </PyroManiac.Fixtures.GroupTable>
+      """)
+
+    assert tsx =~ ~s|group: {"dynamic":false,"field":"stage"|
+    assert tsx =~ ~s|sort: () => sortInput(["stage"])|
+    assert tsx =~ ~r/const groupedL1C\d+ = createAggregate\(\{/
+    assert tsx =~ ~r/filter: \(\) => readL1C\d+\.filter\(\)/
+    assert tsx =~ ~s|"name":"summary_volume_l"|
+    assert tsx =~ ~s|"name":"group_count"|
+    assert tsx =~ ~s|"name":"group_volume_l"|
+    assert tsx =~ ~r/summary: groupedL1C\d+\.text\("summary_volume_l"\)/
+    assert tsx =~ ~r/groups=\{groupedL1C\d+\.tableGroups\(readL1C\d+\)\}/
+    assert tsx =~ ~r/collapsed=\{readL1C\d+\.collapsed\(\)\}/
+  end
+
+  test "a summary takes a measure of a number" do
+    assert [msg] =
+             messages(~S"""
+             <PyroManiac.Fixtures.GroupTable :read="b <- Brew.Batch.read">
+               <:col :field={:batch_number} summary={:avg} />
+             </PyroManiac.Fixtures.GroupTable>
+             """)
+
+    assert msg =~ "`avg` takes a number"
+  end
+
+  test "`export(read, format)` downloads the read's records with its columns" do
+    tsx =
+      tsx(~S"""
+      <PyroManiac.Fixtures.GroupTable :read="batches <- Brew.Batch.read">
+        <:col :field={:batch_number} label="Batch" />
+      </PyroManiac.Fixtures.GroupTable>
+      <PyroManiac.Fixtures.Button :run={export(batches, :csv)}>CSV</PyroManiac.Fixtures.Button>
+      """)
+
+    assert tsx =~ ~r/const runL4C\d+ = createExport\(\{/
+    assert tsx =~ ~s|action: "exportReadBatches"|
+    assert tsx =~ ~s|format: "csv"|
+    assert tsx =~ ~s|columns: [{"field":"batch_number","label":"Batch"}]|
+    assert tsx =~ ~r/onClick=\{runL4C\d+\.handler\(\)\}/
+    assert tsx =~ ~r/busy=\{runL4C\d+\.busy\(\)\}/
+  end
+
+  test "`:aggregate` binds its name as a number in the whole template" do
+    tsx =
+      tsx(~S"""
+      <p :aggregate="n <- count of Brew.Batch.late">{n}</p>
+      <p :if={n > 0}>Late</p>
+      <PyroManiac.Fixtures.Number label="Late" :aggregate="late <- count of Brew.Batch.late" />
+      <p>{late}</p>
+      """)
+
+    assert tsx =~
+             ~r/const aggregateL1C\d+Value = \(\) => Math\.round\(aggregateL1C\d+\.value\("value"\) \?\? 0\);/
+
+    assert tsx =~ ~r/\{aggregateL1C\d+Value\(\)\}/
+    assert tsx =~ ~r/aggregateL1C\d+Value\(\) > 0/
+    assert tsx =~ ~r/\{aggregateL3C\d+Value\(\)\}/
+
+    assert [msg] = messages(~S|<p :aggregate="n <- count of Brew.Batch.late">{n.x}</p>|)
+    assert msg =~ "n"
+  end
+
+  test "`:previous` measures another read in the same call and fills `previous`" do
+    tsx =
+      tsx(~S"""
+      <PyroManiac.Fixtures.Number label="Late" :aggregate="n <- count of Brew.Batch.read" :previous="Brew.Batch.late" />
+      """)
+
+    assert tsx =~
+             ~s|{"columns":null,"field":null,"kind":"count","name":"previous","read":"late","rows":null}|
+
+    assert tsx =~ ~r/previous=\{aggregateL1C\d+\.value\("previous"\)\}/
+
+    assert [msg] =
+             messages(~S"""
+             <PyroManiac.Fixtures.Number label="L" :aggregate="n <- count of Brew.Batch.read" :previous="Brew.Batch.list" />
+             """)
+
+    assert msg =~ "`list` of Batch is not open to grouped numbers. Add `aggregate? true`"
+
+    assert [msg] =
+             messages(~S"""
+             <PyroManiac.Fixtures.Bars label="L" :previous="Brew.Batch.late" />
+             """)
+
+    assert msg =~ "`:previous` names the previous period of an `:aggregate`"
+  end
+
+  test "grouped numbers need a read exposed with `aggregate? true`" do
+    assert [msg] =
+             messages(~S"""
+             <PyroManiac.Fixtures.Number label="N" :aggregate="n <- count of Brew.Batch.list" />
+             """)
+
+    assert msg =~ "`list` of Batch is not open to grouped numbers"
+    assert msg =~ "`expose :list, aggregate?: true`"
+
+    assert [msg | _] =
+             messages(~S"""
+             <PyroManiac.Fixtures.Bars label="By" :read="b <- Brew.Batch.list" by={:stage} measure={count()} />
+             """)
+
+    assert msg =~ "`list` of Batch is not open to grouped numbers"
+  end
+
+  test "the caps of grouped numbers are compile errors that point to a generic action" do
+    assert [msg | _] =
+             messages(~S"""
+             <PyroManiac.Fixtures.Bars label="By" :read="b <- Brew.Batch.read" by={:lot} measure={count()} />
+             """)
+
+    assert msg =~ "`lot` of Batch has 60 values, more than the 50 groups of a field"
+    assert msg =~ "a generic action of the app instead, bound with `:call`"
+
+    assert [msg | _] =
+             messages(~S"""
+             <PyroManiac.Fixtures.Pivot label="P" :read="b <- Brew.Batch.read" rows={:brewer} columns={:recipe} measure={count()} />
+             """)
+
+    assert msg =~ "take up to 2809 values in one call, more than the 500"
+  end
+
+  test "an export needs a read exposed with `export? true`" do
+    error =
+      assert_raise Spark.Error.DslError, fn ->
+        tsx(~S"""
+        <PyroManiac.Fixtures.GroupTable :read="batches <- Brew.Batch.list">
+          <:col :field={:batch_number} label="Batch" />
+        </PyroManiac.Fixtures.GroupTable>
+        <PyroManiac.Fixtures.Button :run={export(batches, :csv)}>CSV</PyroManiac.Fixtures.Button>
+        """)
+      end
+
+    assert Exception.message(error) =~ "add `export? true` to its `expose`"
+  end
+
+  test "`import(action, read)` needs a create open to imports" do
+    assert [msg] =
+             messages(~S"""
+             <PyroManiac.Fixtures.GroupTable :read="batches <- Brew.Batch.read" />
+             <PyroManiac.Fixtures.Button :run={import(create, batches)}>Import</PyroManiac.Fixtures.Button>
+             """)
+
+    assert msg =~ "is not open to imports. Add `expose :create, import?: true`."
+
+    assert [msg] =
+             messages(~S"""
+             <PyroManiac.Fixtures.Button :run={export(nope, :csv)}>CSV</PyroManiac.Fixtures.Button>
+             """)
+
+    assert msg =~ "`nope` is not a read of the template"
+  end
+end

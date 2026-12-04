@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs `mix check` in every project of the workspace.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+status=0
+for project in pyro pyro_solid pyro_components pyro_studio demos/brewery; do
+  printf '\n==> %s\n' "$project"
+  (cd "$root/$project" && mix check) || status=1
+done
+exit "$status"

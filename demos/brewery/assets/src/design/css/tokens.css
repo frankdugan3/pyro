@@ -1,0 +1,658 @@
+@layer pyro.reset, pyro.tokens, pyro.theme, pyro.components, pyro.utilities, pyro.overrides;
+
+@property --pyro-border-width-control {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 1px;
+}
+@property --pyro-border-width-strong {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 2px;
+}
+@property --pyro-duration-fast {
+  syntax: "<time>";
+  inherits: true;
+  initial-value: 120ms;
+}
+@property --pyro-duration-base {
+  syntax: "<time>";
+  inherits: true;
+  initial-value: 200ms;
+}
+@property --pyro-duration-slow {
+  syntax: "<time>";
+  inherits: true;
+  initial-value: 320ms;
+}
+@property --pyro-font-weight-regular {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 400;
+}
+@property --pyro-font-weight-medium {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 500;
+}
+@property --pyro-font-weight-strong {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 600;
+}
+@property --pyro-font-weight-heading {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 650;
+}
+@property --pyro-line-height-body {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1.5;
+}
+@property --pyro-line-height-control {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+@property --pyro-radius-pill {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: calc(infinity * 1px);
+}
+@property --pyro-z-raised {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+@property --pyro-z-sticky {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 2;
+}
+@property --pyro-z-sticky-top {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 3;
+}
+@property --pyro-z-popover {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1000;
+}
+
+@layer pyro.tokens {
+  :root {
+    color-scheme: light dark;
+    /* neutral surface: The page and the default background of every region. */
+    --pyro-color-neutral-surface: light-dark(oklch(99% 0.0003 260), oklch(14% 0.0043 260));
+    /* neutral zebra: The fill of every other row of a table or a list. */
+    --pyro-color-neutral-zebra: light-dark(oklch(96% 0.0007 259.99), oklch(17% 0.0006 260));
+    /* neutral subtle: A quiet fill behind content, such as a badge, a code block or the current item of a menu. */
+    --pyro-color-neutral-subtle: light-dark(oklch(94% 0.0011 259.99), oklch(19% 0.0011 260));
+    /* neutral muted: A fill that sets a region apart, such as a header row, a track or a well. */
+    --pyro-color-neutral-muted: light-dark(oklch(91% 0.0018 259.99), oklch(22% 0.0017 260));
+    /* neutral hover: The fill of an item under the pointer. */
+    --pyro-color-neutral-hover: light-dark(oklch(88% 0.0024 259.99), oklch(25% 0.0023 260));
+    /* neutral active: The fill of an item while the pointer presses it. */
+    --pyro-color-neutral-active: light-dark(oklch(85% 0.0031 259.99), oklch(28% 0.0029 260));
+    /* neutral selected: The fill of a selected, pressed or expanded item. */
+    --pyro-color-neutral-selected: light-dark(oklch(82% 0.0038 259.99), oklch(31% 0.0035 260));
+    /* neutral selected-hover: The fill of a selected item under the pointer. */
+    --pyro-color-neutral-selected-hover: light-dark(oklch(79% 0.0045 259.99), oklch(34% 0.004 260));
+    /* neutral accent: Borders, focus rings and strong marks, such as a dot or a progress bar. */
+    --pyro-color-neutral-accent: light-dark(oklch(58% 0.0097 260), oklch(62% 0.0093 260));
+    /* neutral contrast: Body text, and the fill of a solid control. */
+    --pyro-color-neutral-contrast: light-dark(oklch(22% 0.0064 260), oklch(95% 0.0016 260));
+    /* neutral contrast-muted: Secondary text, such as a description, a caption or a placeholder. */
+    --pyro-color-neutral-contrast-muted: light-dark(oklch(42% 0.0097 260), oklch(76% 0.0068 260));
+    /* primary surface: The page and the default background of every region. */
+    --pyro-color-primary-surface: light-dark(oklch(99% 0.005 65), oklch(14.02% 0.0324 61.66));
+    /* primary zebra: The fill of every other row of a table or a list. */
+    --pyro-color-primary-zebra: light-dark(oklch(96% 0.0113 76.32), oklch(17% 0.014 77.45));
+    /* primary subtle: A quiet fill behind content, such as a badge, a code block or the current item of a menu. */
+    --pyro-color-primary-subtle: light-dark(oklch(94% 0.0188 76.27), oklch(19% 0.0222 76.69));
+    /* primary muted: A fill that sets a region apart, such as a header row, a track or a well. */
+    --pyro-color-primary-muted: light-dark(oklch(91% 0.0302 76.17), oklch(22% 0.0332 75.41));
+    /* primary hover: The fill of an item under the pointer. */
+    --pyro-color-primary-hover: light-dark(oklch(88% 0.0417 76.05), oklch(25% 0.0431 74.09));
+    /* primary active: The fill of an item while the pointer presses it. */
+    --pyro-color-primary-active: light-dark(oklch(85% 0.0532 75.88), oklch(28% 0.0521 72.83));
+    /* primary selected: The fill of a selected, pressed or expanded item. */
+    --pyro-color-primary-selected: light-dark(oklch(82% 0.0646 75.64), oklch(31% 0.0607 71.66));
+    /* primary selected-hover: The fill of a selected item under the pointer. */
+    --pyro-color-primary-selected-hover: light-dark(oklch(79% 0.076 75.32), oklch(34% 0.0689 70.61));
+    /* primary accent: Borders, focus rings and strong marks, such as a dot or a progress bar. */
+    --pyro-color-primary-accent: light-dark(oklch(58.05% 0.132 63.31), oklch(62% 0.1392 64.88));
+    /* primary contrast: Body text, and the fill of a solid control. */
+    --pyro-color-primary-contrast: light-dark(oklch(22.02% 0.0499 63.66), oklch(95% 0.025 65));
+    /* primary contrast-muted: Secondary text, such as a description, a caption or a placeholder. */
+    --pyro-color-primary-contrast-muted: light-dark(oklch(42.03% 0.0951 63.87), oklch(76% 0.1095 65));
+    /* danger surface: The page and the default background of every region. */
+    --pyro-color-danger-surface: light-dark(oklch(98.99% 0.0048 25.22), oklch(14.05% 0.057 25.38));
+    /* danger zebra: The fill of every other row of a table or a list. */
+    --pyro-color-danger-zebra: light-dark(oklch(96% 0.01 18.21), oklch(17% 0.0128 20.54));
+    /* danger subtle: A quiet fill behind content, such as a badge, a code block or the current item of a menu. */
+    --pyro-color-danger-subtle: light-dark(oklch(94% 0.0169 18.33), oklch(19% 0.021 21.19));
+    /* danger muted: A fill that sets a region apart, such as a header row, a track or a well. */
+    --pyro-color-danger-muted: light-dark(oklch(91% 0.0275 18.53), oklch(22% 0.0327 21.97));
+    /* danger hover: The fill of an item under the pointer. */
+    --pyro-color-danger-hover: light-dark(oklch(88% 0.0385 18.76), oklch(25% 0.0439 22.56));
+    /* danger active: The fill of an item while the pointer presses it. */
+    --pyro-color-danger-active: light-dark(oklch(85% 0.05 19.02), oklch(28% 0.0548 23.03));
+    /* danger selected: The fill of a selected, pressed or expanded item. */
+    --pyro-color-danger-selected: light-dark(oklch(82% 0.0618 19.32), oklch(31% 0.0653 23.4));
+    /* danger selected-hover: The fill of a selected item under the pointer. */
+    --pyro-color-danger-selected-hover: light-dark(oklch(79% 0.0742 19.67), oklch(34% 0.0756 23.7));
+    /* danger accent: Borders, focus rings and strong marks, such as a dot or a progress bar. */
+    --pyro-color-danger-accent: light-dark(oklch(58% 0.1743 25), oklch(62% 0.1674 25));
+    /* danger contrast: Body text, and the fill of a solid control. */
+    --pyro-color-danger-contrast: light-dark(oklch(22.73% 0.093 28.34), oklch(94.91% 0.0253 25.32));
+    /* danger contrast-muted: Secondary text, such as a description, a caption or a placeholder. */
+    --pyro-color-danger-contrast-muted: light-dark(oklch(42.09% 0.1707 25.24), oklch(76% 0.1232 25));
+    /* success surface: The page and the default background of every region. */
+    --pyro-color-success-surface: light-dark(oklch(99% 0.0047 150), oklch(14.27% 0.0438 145.86));
+    /* success zebra: The fill of every other row of a table or a list. */
+    --pyro-color-success-zebra: light-dark(oklch(96% 0.0108 157.43), oklch(17% 0.0114 154.33));
+    /* success subtle: A quiet fill behind content, such as a badge, a code block or the current item of a menu. */
+    --pyro-color-success-subtle: light-dark(oklch(94% 0.018 157.26), oklch(19% 0.0183 153.67));
+    /* success muted: A fill that sets a region apart, such as a header row, a track or a well. */
+    --pyro-color-success-muted: light-dark(oklch(91% 0.0289 156.99), oklch(22% 0.0282 152.92));
+    /* success hover: The fill of an item under the pointer. */
+    --pyro-color-success-hover: light-dark(oklch(88% 0.0399 156.69), oklch(25% 0.0375 152.35));
+    /* success active: The fill of an item while the pointer presses it. */
+    --pyro-color-success-active: light-dark(oklch(85% 0.051 156.35), oklch(28% 0.0465 151.91));
+    /* success selected: The fill of a selected, pressed or expanded item. */
+    --pyro-color-success-selected: light-dark(oklch(82% 0.0622 155.98), oklch(31% 0.0553 151.55));
+    /* success selected-hover: The fill of a selected item under the pointer. */
+    --pyro-color-success-selected-hover: light-dark(oklch(79% 0.0734 155.56), oklch(34% 0.0638 151.27));
+    /* success accent: Borders, focus rings and strong marks, such as a dot or a progress bar. */
+    --pyro-color-success-accent: light-dark(oklch(58% 0.1453 150), oklch(62% 0.1395 150));
+    /* success contrast: Body text, and the fill of a solid control. */
+    --pyro-color-success-contrast: light-dark(oklch(22.32% 0.0668 146.75), oklch(95% 0.0235 150));
+    /* success contrast-muted: Secondary text, such as a description, a caption or a placeholder. */
+    --pyro-color-success-contrast-muted: light-dark(oklch(42.33% 0.1221 148.15), oklch(76% 0.1027 150));
+    /* warning surface: The page and the default background of every region. */
+    --pyro-color-warning-surface: light-dark(oklch(99% 0.0047 75), oklch(14.02% 0.03 72.13));
+    /* warning zebra: The fill of every other row of a table or a list. */
+    --pyro-color-warning-zebra: light-dark(oklch(96% 0.0114 83.97), oklch(17% 0.0138 85.17));
+    /* warning subtle: A quiet fill behind content, such as a badge, a code block or the current item of a menu. */
+    --pyro-color-warning-subtle: light-dark(oklch(94% 0.019 83.98), oklch(19% 0.0218 84.71));
+    /* warning muted: A fill that sets a region apart, such as a header row, a track or a well. */
+    --pyro-color-warning-muted: light-dark(oklch(91% 0.0305 83.98), oklch(22% 0.0324 83.79));
+    /* warning hover: The fill of an item under the pointer. */
+    --pyro-color-warning-hover: light-dark(oklch(88% 0.042 83.94), oklch(25% 0.0418 82.78));
+    /* warning active: The fill of an item while the pointer presses it. */
+    --pyro-color-warning-active: light-dark(oklch(85% 0.0534 83.87), oklch(28% 0.0504 81.77));
+    /* warning selected: The fill of a selected, pressed or expanded item. */
+    --pyro-color-warning-selected: light-dark(oklch(82% 0.0648 83.75), oklch(31% 0.0585 80.82));
+    /* warning selected-hover: The fill of a selected item under the pointer. */
+    --pyro-color-warning-selected-hover: light-dark(oklch(79% 0.0759 83.56), oklch(34% 0.0662 79.95));
+    /* warning accent: Borders, focus rings and strong marks, such as a dot or a progress bar. */
+    --pyro-color-warning-accent: light-dark(oklch(58.05% 0.1232 73.61), oklch(62% 0.1307 75));
+    /* warning contrast: Body text, and the fill of a solid control. */
+    --pyro-color-warning-contrast: light-dark(oklch(22.01% 0.0467 73.92), oklch(95% 0.0235 75));
+    /* warning contrast-muted: Secondary text, such as a description, a caption or a placeholder. */
+    --pyro-color-warning-contrast-muted: light-dark(oklch(42.02% 0.089 74.11), oklch(76% 0.1027 75));
+    /* info surface: The page and the default background of every region. */
+    --pyro-color-info-surface: light-dark(oklch(99% 0.0044 245), oklch(14.26% 0.0415 251.02));
+    /* info zebra: The fill of every other row of a table or a list. */
+    --pyro-color-info-zebra: light-dark(oklch(96% 0.0099 237.25), oklch(17% 0.0106 240.54));
+    /* info subtle: A quiet fill behind content, such as a badge, a code block or the current item of a menu. */
+    --pyro-color-info-subtle: light-dark(oklch(94% 0.0166 237.36), oklch(19% 0.0171 241.05));
+    /* info muted: A fill that sets a region apart, such as a header row, a track or a well. */
+    --pyro-color-info-muted: light-dark(oklch(91% 0.0267 237.54), oklch(22% 0.0262 241.71));
+    /* info hover: The fill of an item under the pointer. */
+    --pyro-color-info-hover: light-dark(oklch(88% 0.0369 237.74), oklch(25% 0.0349 242.25));
+    /* info active: The fill of an item while the pointer presses it. */
+    --pyro-color-info-active: light-dark(oklch(85% 0.0471 237.97), oklch(28% 0.0433 242.71));
+    /* info selected: The fill of a selected, pressed or expanded item. */
+    --pyro-color-info-selected: light-dark(oklch(82% 0.0574 238.24), oklch(31% 0.0514 243.09));
+    /* info selected-hover: The fill of a selected item under the pointer. */
+    --pyro-color-info-selected-hover: light-dark(oklch(79% 0.0677 238.57), oklch(34% 0.0594 243.41));
+    /* info accent: Borders, focus rings and strong marks, such as a dot or a progress bar. */
+    --pyro-color-info-accent: light-dark(oklch(58% 0.1356 245), oklch(62% 0.1302 245));
+    /* info contrast: Body text, and the fill of a solid control. */
+    --pyro-color-info-contrast: light-dark(oklch(22.32% 0.0629 249.84), oklch(95% 0.0219 245));
+    /* info contrast-muted: Secondary text, such as a description, a caption or a placeholder. */
+    --pyro-color-info-contrast-muted: light-dark(oklch(42.37% 0.1141 247.99), oklch(76% 0.0958 245));
+    /* chart-1 surface: The page and the default background of every region. */
+    --pyro-color-chart-1-surface: light-dark(oklch(99% 0.0047 255), oklch(14.03% 0.0475 255.79));
+    /* chart-1 zebra: The fill of every other row of a table or a list. */
+    --pyro-color-chart-1-zebra: light-dark(oklch(96% 0.0097 253.08), oklch(17% 0.0105 253.9));
+    /* chart-1 subtle: A quiet fill behind content, such as a badge, a code block or the current item of a menu. */
+    --pyro-color-chart-1-subtle: light-dark(oklch(94% 0.0162 253.13), oklch(19% 0.0171 254.03));
+    /* chart-1 muted: A fill that sets a region apart, such as a header row, a track or a well. */
+    --pyro-color-chart-1-muted: light-dark(oklch(91% 0.0261 253.2), oklch(22% 0.0267 254.17));
+    /* chart-1 hover: The fill of an item under the pointer. */
+    --pyro-color-chart-1-hover: light-dark(oklch(88% 0.0362 253.27), oklch(25% 0.0359 254.3));
+    /* chart-1 active: The fill of an item while the pointer presses it. */
+    --pyro-color-chart-1-active: light-dark(oklch(85% 0.0465 253.34), oklch(28% 0.0448 254.4));
+    /* chart-1 selected: The fill of a selected, pressed or expanded item. */
+    --pyro-color-chart-1-selected: light-dark(oklch(82% 0.0569 253.41), oklch(31% 0.0536 254.49));
+    /* chart-1 selected-hover: The fill of a selected item under the pointer. */
+    --pyro-color-chart-1-selected-hover: light-dark(oklch(79% 0.0675 253.49), oklch(34% 0.0622 254.57));
+    /* chart-1 accent: Borders, focus rings and strong marks, such as a dot or a progress bar. */
+    --pyro-color-chart-1-accent: light-dark(oklch(58% 0.1453 255), oklch(62% 0.1395 255));
+    /* chart-1 contrast: Body text, and the fill of a solid control. */
+    --pyro-color-chart-1-contrast: light-dark(oklch(22.21% 0.0816 257.82), oklch(95% 0.0235 255));
+    /* chart-1 contrast-muted: Secondary text, such as a description, a caption or a placeholder. */
+    --pyro-color-chart-1-contrast-muted: light-dark(oklch(42.05% 0.1403 255.36), oklch(76% 0.1027 255));
+    /* chart-2 surface: The page and the default background of every region. */
+    --pyro-color-chart-2-surface: light-dark(oklch(99% 0.0047 50), oklch(14.08% 0.0444 39.73));
+    /* chart-2 zebra: The fill of every other row of a table or a list. */
+    --pyro-color-chart-2-zebra: light-dark(oklch(96% 0.01 58.98), oklch(17% 0.0109 54.67));
+    /* chart-2 subtle: A quiet fill behind content, such as a badge, a code block or the current item of a menu. */
+    --pyro-color-chart-2-subtle: light-dark(oklch(94% 0.0167 58.88), oklch(19% 0.0177 54.22));
+    /* chart-2 muted: A fill that sets a region apart, such as a header row, a track or a well. */
+    --pyro-color-chart-2-muted: light-dark(oklch(91% 0.027 58.71), oklch(22% 0.0275 53.63));
+    /* chart-2 hover: The fill of an item under the pointer. */
+    --pyro-color-chart-2-hover: light-dark(oklch(88% 0.0374 58.53), oklch(25% 0.0369 53.12));
+    /* chart-2 active: The fill of an item while the pointer presses it. */
+    --pyro-color-chart-2-active: light-dark(oklch(85% 0.0481 58.32), oklch(28% 0.0459 52.66));
+    /* chart-2 selected: The fill of a selected, pressed or expanded item. */
+    --pyro-color-chart-2-selected: light-dark(oklch(82% 0.0589 58.08), oklch(31% 0.0547 52.26));
+    /* chart-2 selected-hover: The fill of a selected item under the pointer. */
+    --pyro-color-chart-2-selected-hover: light-dark(oklch(79% 0.07 57.79), oklch(34% 0.0633 51.91));
+    /* chart-2 accent: Borders, focus rings and strong marks, such as a dot or a progress bar. */
+    --pyro-color-chart-2-accent: light-dark(oklch(58% 0.1453 50), oklch(62% 0.1395 50));
+    /* chart-2 contrast: Body text, and the fill of a solid control. */
+    --pyro-color-chart-2-contrast: light-dark(oklch(22.1% 0.0672 41.58), oklch(95% 0.0235 50));
+    /* chart-2 contrast-muted: Secondary text, such as a description, a caption or a placeholder. */
+    --pyro-color-chart-2-contrast-muted: light-dark(oklch(42.12% 0.1214 44.5), oklch(76% 0.1027 50));
+    /* chart-3 surface: The page and the default background of every region. */
+    --pyro-color-chart-3-surface: light-dark(oklch(99% 0.0038 185), oklch(14.04% 0.0248 184.78));
+    /* chart-3 zebra: The fill of every other row of a table or a list. */
+    --pyro-color-chart-3-zebra: light-dark(oklch(96% 0.0105 191.01), oklch(17% 0.0135 189.78));
+    /* chart-3 subtle: A quiet fill behind content, such as a badge, a code block or the current item of a menu. */
+    --pyro-color-chart-3-subtle: light-dark(oklch(94% 0.0174 190.84), oklch(19% 0.0205 189.02));
+    /* chart-3 muted: A fill that sets a region apart, such as a header row, a track or a well. */
+    --pyro-color-chart-3-muted: light-dark(oklch(91% 0.0278 190.57), oklch(22% 0.0295 188.2));
+    /* chart-3 hover: The fill of an item under the pointer. */
+    --pyro-color-chart-3-hover: light-dark(oklch(88% 0.0381 190.29), oklch(25% 0.0372 187.6));
+    /* chart-3 active: The fill of an item while the pointer presses it. */
+    --pyro-color-chart-3-active: light-dark(oklch(85% 0.0482 189.98), oklch(28% 0.0441 187.13));
+    /* chart-3 selected: The fill of a selected, pressed or expanded item. */
+    --pyro-color-chart-3-selected: light-dark(oklch(82% 0.0581 189.64), oklch(31% 0.0506 186.75));
+    /* chart-3 selected-hover: The fill of a selected item under the pointer. */
+    --pyro-color-chart-3-selected-hover: light-dark(oklch(79% 0.0677 189.27), oklch(34% 0.0568 186.44));
+    /* chart-3 accent: Borders, focus rings and strong marks, such as a dot or a progress bar. */
+    --pyro-color-chart-3-accent: light-dark(oklch(58.31% 0.103 184.59), oklch(62.02% 0.1094 184.97));
+    /* chart-3 contrast: Body text, and the fill of a solid control. */
+    --pyro-color-chart-3-contrast: light-dark(oklch(22.82% 0.0408 182.46), oklch(95% 0.0188 185));
+    /* chart-3 contrast-muted: Secondary text, such as a description, a caption or a placeholder. */
+    --pyro-color-chart-3-contrast-muted: light-dark(oklch(42.6% 0.0755 183.95), oklch(76% 0.0821 185));
+    /* chart-4 surface: The page and the default background of every region. */
+    --pyro-color-chart-4-surface: light-dark(oklch(99% 0.0047 340), oklch(14.06% 0.0611 340.08));
+    /* chart-4 zebra: The fill of every other row of a table or a list. */
+    --pyro-color-chart-4-zebra: light-dark(oklch(96% 0.0096 335.86), oklch(17% 0.0105 337.17));
+    /* chart-4 subtle: A quiet fill behind content, such as a badge, a code block or the current item of a menu. */
+    --pyro-color-chart-4-subtle: light-dark(oklch(94% 0.0161 335.99), oklch(19% 0.0171 337.67));
+    /* chart-4 muted: A fill that sets a region apart, such as a header row, a track or a well. */
+    --pyro-color-chart-4-muted: light-dark(oklch(91% 0.0259 336.19), oklch(22% 0.0267 338.21));
+    /* chart-4 hover: The fill of an item under the pointer. */
+    --pyro-color-chart-4-hover: light-dark(oklch(88% 0.0359 336.41), oklch(25% 0.0359 338.59));
+    /* chart-4 active: The fill of an item while the pointer presses it. */
+    --pyro-color-chart-4-active: light-dark(oklch(85% 0.0461 336.65), oklch(28% 0.0448 338.87));
+    /* chart-4 selected: The fill of a selected, pressed or expanded item. */
+    --pyro-color-chart-4-selected: light-dark(oklch(82% 0.0565 336.9), oklch(31% 0.0536 339.09));
+    /* chart-4 selected-hover: The fill of a selected item under the pointer. */
+    --pyro-color-chart-4-selected-hover: light-dark(oklch(79% 0.0671 337.18), oklch(34% 0.0623 339.26));
+    /* chart-4 accent: Borders, focus rings and strong marks, such as a dot or a progress bar. */
+    --pyro-color-chart-4-accent: light-dark(oklch(58% 0.1453 340), oklch(62% 0.1395 340));
+    /* chart-4 contrast: Body text, and the fill of a solid control. */
+    --pyro-color-chart-4-contrast: light-dark(oklch(22% 0.0956 340), oklch(95% 0.0235 340));
+    /* chart-4 contrast-muted: Secondary text, such as a description, a caption or a placeholder. */
+    --pyro-color-chart-4-contrast-muted: light-dark(oklch(42% 0.1453 340), oklch(76% 0.1027 340));
+    /* chart-5 surface: The page and the default background of every region. */
+    --pyro-color-chart-5-surface: light-dark(oklch(99% 0.0047 125), oklch(14.1% 0.037 128.3));
+    /* chart-5 zebra: The fill of every other row of a table or a list. */
+    --pyro-color-chart-5-zebra: light-dark(oklch(96% 0.0133 117.93), oklch(17% 0.0118 121.11));
+    /* chart-5 subtle: A quiet fill behind content, such as a badge, a code block or the current item of a menu. */
+    --pyro-color-chart-5-subtle: light-dark(oklch(94% 0.0223 118.11), oklch(19% 0.0191 121.68));
+    /* chart-5 muted: A fill that sets a region apart, such as a header row, a track or a well. */
+    --pyro-color-chart-5-muted: light-dark(oklch(91% 0.0357 118.38), oklch(22% 0.0294 122.33));
+    /* chart-5 hover: The fill of an item under the pointer. */
+    --pyro-color-chart-5-hover: light-dark(oklch(88% 0.0492 118.68), oklch(25% 0.039 122.82));
+    /* chart-5 active: The fill of an item while the pointer presses it. */
+    --pyro-color-chart-5-active: light-dark(oklch(85% 0.0627 119.01), oklch(28% 0.0481 123.21));
+    /* chart-5 selected: The fill of a selected, pressed or expanded item. */
+    --pyro-color-chart-5-selected: light-dark(oklch(82% 0.076 119.37), oklch(31% 0.0569 123.53));
+    /* chart-5 selected-hover: The fill of a selected item under the pointer. */
+    --pyro-color-chart-5-selected-hover: light-dark(oklch(79% 0.0891 119.76), oklch(34% 0.0654 123.79));
+    /* chart-5 accent: Borders, focus rings and strong marks, such as a dot or a progress bar. */
+    --pyro-color-chart-5-accent: light-dark(oklch(58% 0.1453 125), oklch(62% 0.1395 125));
+    /* chart-5 contrast: Body text, and the fill of a solid control. */
+    --pyro-color-chart-5-contrast: light-dark(oklch(22.13% 0.0577 127.77), oklch(95% 0.0235 125));
+    /* chart-5 contrast-muted: Secondary text, such as a description, a caption or a placeholder. */
+    --pyro-color-chart-5-contrast-muted: light-dark(oklch(42.03% 0.106 125.33), oklch(76% 0.1027 125));
+    /* chart-6 surface: The page and the default background of every region. */
+    --pyro-color-chart-6-surface: light-dark(oklch(99% 0.0047 295), oklch(14% 0.0639 295));
+    /* chart-6 zebra: The fill of every other row of a table or a list. */
+    --pyro-color-chart-6-zebra: light-dark(oklch(96% 0.0099 299.57), oklch(17% 0.0102 298.2));
+    /* chart-6 subtle: A quiet fill behind content, such as a badge, a code block or the current item of a menu. */
+    --pyro-color-chart-6-subtle: light-dark(oklch(94% 0.0165 299.45), oklch(19% 0.0167 297.7));
+    /* chart-6 muted: A fill that sets a region apart, such as a header row, a track or a well. */
+    --pyro-color-chart-6-muted: light-dark(oklch(91% 0.0266 299.25), oklch(22% 0.0262 297.14));
+    /* chart-6 hover: The fill of an item under the pointer. */
+    --pyro-color-chart-6-hover: light-dark(oklch(88% 0.0368 299.03), oklch(25% 0.0353 296.71));
+    /* chart-6 active: The fill of an item while the pointer presses it. */
+    --pyro-color-chart-6-active: light-dark(oklch(85% 0.0472 298.8), oklch(28% 0.0443 296.39));
+    /* chart-6 selected: The fill of a selected, pressed or expanded item. */
+    --pyro-color-chart-6-selected: light-dark(oklch(82% 0.0577 298.54), oklch(31% 0.0531 296.13));
+    /* chart-6 selected-hover: The fill of a selected item under the pointer. */
+    --pyro-color-chart-6-selected-hover: light-dark(oklch(79% 0.0683 298.26), oklch(34% 0.0617 295.92));
+    /* chart-6 accent: Borders, focus rings and strong marks, such as a dot or a progress bar. */
+    --pyro-color-chart-6-accent: light-dark(oklch(58% 0.1453 295), oklch(62% 0.1395 295));
+    /* chart-6 contrast: Body text, and the fill of a solid control. */
+    --pyro-color-chart-6-contrast: light-dark(oklch(22% 0.0956 295), oklch(95% 0.0235 295));
+    /* chart-6 contrast-muted: Secondary text, such as a description, a caption or a placeholder. */
+    --pyro-color-chart-6-contrast-muted: light-dark(oklch(42% 0.1453 295), oklch(76% 0.1027 295));
+    /* chart-7 surface: The page and the default background of every region. */
+    --pyro-color-chart-7-surface: light-dark(oklch(98.99% 0.0048 20.04), oklch(14.22% 0.0572 21.64));
+    /* chart-7 zebra: The fill of every other row of a table or a list. */
+    --pyro-color-chart-7-zebra: light-dark(oklch(96% 0.0091 13.32), oklch(17% 0.011 15.54));
+    /* chart-7 subtle: A quiet fill behind content, such as a badge, a code block or the current item of a menu. */
+    --pyro-color-chart-7-subtle: light-dark(oklch(94% 0.0154 13.46), oklch(19% 0.0181 16.19));
+    /* chart-7 muted: A fill that sets a region apart, such as a header row, a track or a well. */
+    --pyro-color-chart-7-muted: light-dark(oklch(91% 0.025 13.69), oklch(22% 0.0284 16.96));
+    /* chart-7 hover: The fill of an item under the pointer. */
+    --pyro-color-chart-7-hover: light-dark(oklch(88% 0.0349 13.94), oklch(25% 0.0382 17.54));
+    /* chart-7 active: The fill of an item while the pointer presses it. */
+    --pyro-color-chart-7-active: light-dark(oklch(85% 0.0452 14.22), oklch(28% 0.0479 18));
+    /* chart-7 selected: The fill of a selected, pressed or expanded item. */
+    --pyro-color-chart-7-selected: light-dark(oklch(82% 0.0558 14.54), oklch(31% 0.0573 18.37));
+    /* chart-7 selected-hover: The fill of a selected item under the pointer. */
+    --pyro-color-chart-7-selected-hover: light-dark(oklch(79% 0.0668 14.91), oklch(34% 0.0665 18.67));
+    /* chart-7 accent: Borders, focus rings and strong marks, such as a dot or a progress bar. */
+    --pyro-color-chart-7-accent: light-dark(oklch(58% 0.155 20), oklch(62% 0.1488 20));
+    /* chart-7 contrast: Body text, and the fill of a solid control. */
+    --pyro-color-chart-7-contrast: light-dark(oklch(22.06% 0.0886 20.29), oklch(95% 0.0248 20));
+    /* chart-7 contrast-muted: Secondary text, such as a description, a caption or a placeholder. */
+    --pyro-color-chart-7-contrast-muted: light-dark(oklch(42% 0.155 20), oklch(76% 0.1095 20));
+    /* chart-8 surface: The page and the default background of every region. */
+    --pyro-color-chart-8-surface: light-dark(oklch(99% 0.0038 220), oklch(14.52% 0.029 230.1));
+    /* chart-8 zebra: The fill of every other row of a table or a list. */
+    --pyro-color-chart-8-zebra: light-dark(oklch(96% 0.0103 212.46), oklch(17% 0.0126 212.95));
+    /* chart-8 subtle: A quiet fill behind content, such as a badge, a code block or the current item of a menu. */
+    --pyro-color-chart-8-subtle: light-dark(oklch(94% 0.0172 212.48), oklch(19% 0.0194 213.48));
+    /* chart-8 muted: A fill that sets a region apart, such as a header row, a track or a well. */
+    --pyro-color-chart-8-muted: light-dark(oklch(91% 0.0275 212.52), oklch(22% 0.0282 214.33));
+    /* chart-8 hover: The fill of an item under the pointer. */
+    --pyro-color-chart-8-hover: light-dark(oklch(88% 0.0377 212.58), oklch(25% 0.036 215.14));
+    /* chart-8 active: The fill of an item while the pointer presses it. */
+    --pyro-color-chart-8-active: light-dark(oklch(85% 0.0477 212.68), oklch(28% 0.0431 215.87));
+    /* chart-8 selected: The fill of a selected, pressed or expanded item. */
+    --pyro-color-chart-8-selected: light-dark(oklch(82% 0.0576 212.83), oklch(31% 0.0498 216.51));
+    /* chart-8 selected-hover: The fill of a selected item under the pointer. */
+    --pyro-color-chart-8-selected-hover: light-dark(oklch(79% 0.0671 213.05), oklch(34% 0.0563 217.08));
+    /* chart-8 accent: Borders, focus rings and strong marks, such as a dot or a progress bar. */
+    --pyro-color-chart-8-accent: light-dark(oklch(58.15% 0.1064 220.69), oklch(62% 0.1116 220));
+    /* chart-8 contrast: Body text, and the fill of a solid control. */
+    --pyro-color-chart-8-contrast: light-dark(oklch(22.71% 0.0447 228.8), oklch(95% 0.0188 220));
+    /* chart-8 contrast-muted: Secondary text, such as a description, a caption or a placeholder. */
+    --pyro-color-chart-8-contrast-muted: light-dark(oklch(42.46% 0.0791 223.01), oklch(76% 0.0821 220));
+    /* border-width: The widths of borders and outlines. */
+    /* The border of controls, fields and containers. */
+    --pyro-border-width-control: 1px;
+    /* A strong border or mark, such as a current tab or a drop line. */
+    --pyro-border-width-strong: 2px;
+    /* duration: The durations of transitions and animations. */
+    /* Small changes, such as a hover fill. */
+    --pyro-duration-fast: 120ms;
+    /* Most transitions, such as a panel that opens. */
+    --pyro-duration-base: 200ms;
+    /* Large movements, such as a drawer or a toast that slides in. */
+    --pyro-duration-slow: 320ms;
+    /* easing: The easing curves of transitions and animations. */
+    /* The easing of every transition: a quick start and a soft end. */
+    --pyro-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+    /* font-size: The font sizes of text, controls and headings. */
+    /* The size of body text. It grows with the viewport. */
+    --pyro-font-size-body: clamp(0.95rem, calc(0.9167rem + 0.1667vw), 1.05rem);
+    /* The text of controls and fields. */
+    --pyro-font-size-control: 0.875rem;
+    /* Small text, such as a small control, a badge or a table cell. */
+    --pyro-font-size-small: 0.8125rem;
+    /* The smallest text, such as a caption, a count or a key. */
+    --pyro-font-size-caption: 0.75rem;
+    /* The title of a page. */
+    --pyro-font-size-title: 1.625rem;
+    /* The heading of a section, and the title of a page on a phone. */
+    --pyro-font-size-heading: 1.25rem;
+    /* A small heading, such as the title of a card, a dialog or an empty state. */
+    --pyro-font-size-heading-sm: 1.125rem;
+    /* The smallest heading, such as a nested section. */
+    --pyro-font-size-heading-xs: 1rem;
+    /* font-weight: The font weights. Use these four steps, not numbers. */
+    /* Body text. */
+    --pyro-font-weight-regular: 400;
+    /* Text that stands out a little, such as a control label or a selected option. */
+    --pyro-font-weight-medium: 500;
+    /* Labels and emphasis, such as a table header or a current item. */
+    --pyro-font-weight-strong: 600;
+    /* Headings and titles. */
+    --pyro-font-weight-heading: 650;
+    /* inset: The inline padding of controls and fields. */
+    /* The inline padding of a control or a field. */
+    --pyro-inset-control: 0.75rem;
+    /* The inline padding of a small control or field. */
+    --pyro-inset-control-sm: 0.5rem;
+    /* line-height: The line heights. */
+    /* The line height of body text. */
+    --pyro-line-height-body: 1.5;
+    /* The line height of single-line controls. */
+    --pyro-line-height-control: 1;
+    /* radius: The corner radii. */
+    /* The radius of small parts, such as a chip, a key or a tag. */
+    --pyro-radius-small: 0.1875rem;
+    /* The radius of controls and fields. */
+    --pyro-radius-control: 0.375rem;
+    /* The radius of containers, such as a card, a dialog or a menu. */
+    --pyro-radius-container: 0.75rem;
+    /* A fully round end, for pills, avatars and toggles. */
+    --pyro-radius-pill: calc(infinity * 1px);
+    /* shadow: The shadows of elements that float over the page. */
+    /* The shadow of a menu, a popover, a dialog or a toast. */
+    --pyro-shadow-floating: 0 4px 16px 0 oklab(from var(--pyro-color-neutral-contrast) l a b / 0.18);
+    /* size: The sizes of controls, icons, avatars, floating panels and form tracks. The density mode scales them. */
+    /* The block size of a control or a field. */
+    --pyro-size-control: 2.25rem;
+    /* The block size of a small control, in a dense row such as a table or a toolbar. */
+    --pyro-size-control-sm: 1.875rem;
+    /* The block size of a large control, for touch-first layouts. */
+    --pyro-size-control-lg: 2.75rem;
+    /* A small icon, in small controls and badges. */
+    --pyro-size-icon-sm: 0.875rem;
+    /* The size of an icon next to text. */
+    --pyro-size-icon: 1.125rem;
+    /* A large icon, such as the art of an empty state. */
+    --pyro-size-icon-lg: 1.5rem;
+    /* A small avatar, in a list or a table row. */
+    --pyro-size-avatar-sm: 1.5rem;
+    /* The size of an avatar. */
+    --pyro-size-avatar: 2rem;
+    /* The width of a floating menu. */
+    --pyro-size-menu: 14rem;
+    /* The width of a popover. */
+    --pyro-size-popover: 22rem;
+    /* The track of a form item that holds a code or a number. */
+    --pyro-size-track-code: 8rem;
+    /* The track of a form item that holds a word, a date or a status. */
+    --pyro-size-track-term: 11rem;
+    /* The track of a form item that holds a name or a title. */
+    --pyro-size-track-name: 16rem;
+    /* The track of a form item that holds a short sentence. */
+    --pyro-size-track-phrase: 26rem;
+    /* The block size of an app's header bar, and of its top bar. */
+    --pyro-size-app-header: 3.5rem;
+    /* The most block size of a command palette, which scrolls its results beyond it. */
+    --pyro-size-palette: 36rem;
+    /* space: The steps of space between and inside elements, as multiples of the base. `--space(4)` is 4 times the base. */
+    --pyro-space-0: 0rem;
+    --pyro-space-1: 0.25rem;
+    --pyro-space-2: 0.5rem;
+    --pyro-space-3: 0.75rem;
+    --pyro-space-4: 1rem;
+    --pyro-space-5: 1.25rem;
+    --pyro-space-6: 1.5rem;
+    --pyro-space-8: 2rem;
+    --pyro-space-12: 3rem;
+    --pyro-space-16: 4rem;
+    /* width: The widths of dialogs, pages, columns of text and lanes. The density mode does not change them. */
+    /* The least width of a small tile of a dashboard grid, such as a metric. */
+    --pyro-width-tile: 10.5rem;
+    /* The least width of a tile of a dashboard grid that holds a chart. */
+    --pyro-width-panel: 22rem;
+    /* The least width of a wide tile of a dashboard grid, such as a short table. */
+    --pyro-width-panel-wide: 30rem;
+    /* The track of a code in a form grid, such as a batch number. */
+    --pyro-width-code: 8rem;
+    /* The track of a term in a form grid, such as a status or a date. */
+    --pyro-width-term: 12rem;
+    /* The track of a name in a form grid, such as a person or a product. */
+    --pyro-width-name: 16rem;
+    /* The track of a phrase in a form grid, such as an address. */
+    --pyro-width-phrase: 24rem;
+    /* A small dialog, such as a confirmation. */
+    --pyro-width-dialog-sm: 26rem;
+    /* The width of a dialog. */
+    --pyro-width-dialog-md: 36rem;
+    /* A large dialog, such as a form with two columns. */
+    --pyro-width-dialog-lg: 52rem;
+    /* The largest dialog, such as a record. */
+    --pyro-width-dialog-xl: 68rem;
+    /* The width of a drawer. */
+    --pyro-width-drawer: 44rem;
+    /* The width of a command palette. */
+    --pyro-width-palette: 36rem;
+    /* The width of a record page. */
+    --pyro-width-page-record: 72rem;
+    /* The width of a form page, so the lines of a form stay short. */
+    --pyro-width-page-form: 48rem;
+    /* The width of a text column, for lines that read well. */
+    --pyro-width-prose: 70ch;
+    /* The width of a lane of a board. */
+    --pyro-width-lane: 18rem;
+    /* The width of an app's sidebar, with its brand and its menu. */
+    --pyro-width-sidebar: 15rem;
+    /* z: The stacking levels for what DOM order and the top layer do not cover. */
+    /* A part over its siblings in the same component, such as a dragged card or a hovered bar. */
+    --pyro-z-raised: 1;
+    /* A sticky header row or column over the scrolled content. */
+    --pyro-z-sticky: 2;
+    /* A sticky part over the other sticky parts, such as the corner cell where a sticky header row and a sticky column meet, or an app's top bar over a sticky header. */
+    --pyro-z-sticky-top: 3;
+    /* A panel that floats over the page outside the top layer. */
+    --pyro-z-popover: 1000;
+    /* motion: --pyro-motion-flash, --pyro-motion-flash-duration, --pyro-motion-slide-duration, --pyro-motion-slide-easing. Every component's motion reads them; unset, each component's own choice applies. */
+  }
+
+}
+
+@layer pyro.theme {
+  [data-pyro-theme="light"] {
+    color-scheme: light;
+  }
+
+  [data-pyro-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  [data-pyro-theme="system"] {
+    color-scheme: light dark;
+  }
+
+  [data-pyro-density="compact"] {
+    --pyro-space-0: 0rem;
+    --pyro-space-1: 0.1875rem;
+    --pyro-space-2: 0.375rem;
+    --pyro-space-3: 0.5625rem;
+    --pyro-space-4: 0.75rem;
+    --pyro-space-5: 0.9375rem;
+    --pyro-space-6: 1.125rem;
+    --pyro-space-8: 1.5rem;
+    --pyro-space-12: 2.25rem;
+    --pyro-space-16: 3rem;
+    --pyro-size-control: 1.9125rem;
+    --pyro-size-control-sm: 1.5938rem;
+    --pyro-size-control-lg: 2.3375rem;
+    --pyro-size-icon-sm: 0.7438rem;
+    --pyro-size-icon: 0.9562rem;
+    --pyro-size-icon-lg: 1.275rem;
+    --pyro-size-avatar-sm: 1.275rem;
+    --pyro-size-avatar: 1.7rem;
+    --pyro-size-menu: 11.9rem;
+    --pyro-size-popover: 18.7rem;
+    --pyro-size-track-code: 6.8rem;
+    --pyro-size-track-term: 9.35rem;
+    --pyro-size-track-name: 13.6rem;
+    --pyro-size-track-phrase: 22.1rem;
+    --pyro-size-app-header: 2.975rem;
+    --pyro-size-palette: 30.6rem;
+  }
+
+  [data-pyro-contrast="more"] {
+    --pyro-color-neutral-contrast: light-dark(oklch(10% 0.0031 260), oklch(99% 0.0003 260));
+    --pyro-color-neutral-contrast-muted: light-dark(oklch(28% 0.0077 260), oklch(88% 0.0037 260));
+    --pyro-color-primary-contrast: light-dark(oklch(10.02% 0.0233 61), oklch(99% 0.005 65));
+    --pyro-color-primary-contrast-muted: light-dark(oklch(28.13% 0.0684 56.47), oklch(88% 0.0589 65));
+    --pyro-color-danger-contrast: light-dark(oklch(10.08% 0.0409 25.84), oklch(98.99% 0.0048 25.22));
+    --pyro-color-danger-contrast-muted: light-dark(oklch(28.51% 0.1162 26.92), oklch(87.96% 0.0637 25.04));
+    --pyro-color-success-contrast: light-dark(oklch(10.21% 0.0316 145.57), oklch(99% 0.0047 150));
+    --pyro-color-success-contrast-muted: light-dark(oklch(28.28% 0.0825 147.72), oklch(88% 0.0552 150));
+    --pyro-color-warning-contrast: light-dark(oklch(10.02% 0.0215 71.53), oklch(99% 0.0047 75));
+    --pyro-color-warning-contrast-muted: light-dark(oklch(28.12% 0.062 67.32), oklch(88% 0.0552 75));
+    --pyro-color-info-contrast: light-dark(oklch(10.2% 0.03 251.4), oklch(99% 0.0044 245));
+    --pyro-color-info-contrast-muted: light-dark(oklch(28.29% 0.0772 248.56), oklch(88% 0.0515 245));
+    --pyro-color-chart-1-contrast: light-dark(oklch(10.04% 0.0344 256.11), oklch(99% 0.0047 255));
+    --pyro-color-chart-1-contrast-muted: light-dark(oklch(28.17% 0.0994 256.86), oklch(88% 0.0552 255));
+    --pyro-color-chart-2-contrast: light-dark(oklch(10.06% 0.0321 39.12), oklch(99% 0.0047 50));
+    --pyro-color-chart-2-contrast-muted: light-dark(oklch(28.1% 0.0823 43.6), oklch(88% 0.0552 50));
+    --pyro-color-chart-3-contrast: light-dark(oklch(10.04% 0.0177 184.68), oklch(99% 0.0038 185));
+    --pyro-color-chart-3-contrast-muted: light-dark(oklch(28.39% 0.0503 183.99), oklch(88% 0.0442 185));
+    --pyro-color-chart-4-contrast: light-dark(oklch(10.08% 0.0438 340.15), oklch(99% 0.0047 340));
+    --pyro-color-chart-4-contrast-muted: light-dark(oklch(28% 0.1156 340), oklch(88% 0.0552 340));
+    --pyro-color-chart-5-contrast: light-dark(oklch(10.07% 0.0265 128.48), oklch(99% 0.0047 125));
+    --pyro-color-chart-5-contrast-muted: light-dark(oklch(28.13% 0.0727 127.21), oklch(88% 0.0552 125));
+    --pyro-color-chart-6-contrast: light-dark(oklch(10% 0.0464 295), oklch(99% 0.0047 295));
+    --pyro-color-chart-6-contrast-muted: light-dark(oklch(28% 0.1156 295), oklch(88% 0.0552 295));
+    --pyro-color-chart-7-contrast: light-dark(oklch(10.2% 0.0411 22.08), oklch(98.99% 0.0048 20.04));
+    --pyro-color-chart-7-contrast-muted: light-dark(oklch(28.2% 0.1134 20.78), oklch(88% 0.0589 20));
+    --pyro-color-chart-8-contrast: light-dark(oklch(10.01% 0.0183 220.4), oklch(99% 0.0038 220));
+    --pyro-color-chart-8-contrast-muted: light-dark(oklch(28.76% 0.0558 227.43), oklch(88% 0.0442 220));
+  }
+
+  @media (prefers-contrast: more) {
+    :root:not([data-pyro-contrast]) {
+      --pyro-color-neutral-contrast: light-dark(oklch(10% 0.0031 260), oklch(99% 0.0003 260));
+      --pyro-color-neutral-contrast-muted: light-dark(oklch(28% 0.0077 260), oklch(88% 0.0037 260));
+      --pyro-color-primary-contrast: light-dark(oklch(10.02% 0.0233 61), oklch(99% 0.005 65));
+      --pyro-color-primary-contrast-muted: light-dark(oklch(28.13% 0.0684 56.47), oklch(88% 0.0589 65));
+      --pyro-color-danger-contrast: light-dark(oklch(10.08% 0.0409 25.84), oklch(98.99% 0.0048 25.22));
+      --pyro-color-danger-contrast-muted: light-dark(oklch(28.51% 0.1162 26.92), oklch(87.96% 0.0637 25.04));
+      --pyro-color-success-contrast: light-dark(oklch(10.21% 0.0316 145.57), oklch(99% 0.0047 150));
+      --pyro-color-success-contrast-muted: light-dark(oklch(28.28% 0.0825 147.72), oklch(88% 0.0552 150));
+      --pyro-color-warning-contrast: light-dark(oklch(10.02% 0.0215 71.53), oklch(99% 0.0047 75));
+      --pyro-color-warning-contrast-muted: light-dark(oklch(28.12% 0.062 67.32), oklch(88% 0.0552 75));
+      --pyro-color-info-contrast: light-dark(oklch(10.2% 0.03 251.4), oklch(99% 0.0044 245));
+      --pyro-color-info-contrast-muted: light-dark(oklch(28.29% 0.0772 248.56), oklch(88% 0.0515 245));
+      --pyro-color-chart-1-contrast: light-dark(oklch(10.04% 0.0344 256.11), oklch(99% 0.0047 255));
+      --pyro-color-chart-1-contrast-muted: light-dark(oklch(28.17% 0.0994 256.86), oklch(88% 0.0552 255));
+      --pyro-color-chart-2-contrast: light-dark(oklch(10.06% 0.0321 39.12), oklch(99% 0.0047 50));
+      --pyro-color-chart-2-contrast-muted: light-dark(oklch(28.1% 0.0823 43.6), oklch(88% 0.0552 50));
+      --pyro-color-chart-3-contrast: light-dark(oklch(10.04% 0.0177 184.68), oklch(99% 0.0038 185));
+      --pyro-color-chart-3-contrast-muted: light-dark(oklch(28.39% 0.0503 183.99), oklch(88% 0.0442 185));
+      --pyro-color-chart-4-contrast: light-dark(oklch(10.08% 0.0438 340.15), oklch(99% 0.0047 340));
+      --pyro-color-chart-4-contrast-muted: light-dark(oklch(28% 0.1156 340), oklch(88% 0.0552 340));
+      --pyro-color-chart-5-contrast: light-dark(oklch(10.07% 0.0265 128.48), oklch(99% 0.0047 125));
+      --pyro-color-chart-5-contrast-muted: light-dark(oklch(28.13% 0.0727 127.21), oklch(88% 0.0552 125));
+      --pyro-color-chart-6-contrast: light-dark(oklch(10% 0.0464 295), oklch(99% 0.0047 295));
+      --pyro-color-chart-6-contrast-muted: light-dark(oklch(28% 0.1156 295), oklch(88% 0.0552 295));
+      --pyro-color-chart-7-contrast: light-dark(oklch(10.2% 0.0411 22.08), oklch(98.99% 0.0048 20.04));
+      --pyro-color-chart-7-contrast-muted: light-dark(oklch(28.2% 0.1134 20.78), oklch(88% 0.0589 20));
+      --pyro-color-chart-8-contrast: light-dark(oklch(10.01% 0.0183 220.4), oklch(99% 0.0038 220));
+      --pyro-color-chart-8-contrast-muted: light-dark(oklch(28.76% 0.0558 227.43), oklch(88% 0.0442 220));
+    }
+  }
+}

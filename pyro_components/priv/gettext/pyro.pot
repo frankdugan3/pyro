@@ -1,0 +1,1978 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#. The hidden note of an external link, for assistive technology.
+msgctxt "link"
+msgid "(opens in a new tab)"
+msgstr ""
+
+#. The accessible name of the Dismiss button.
+msgctxt "notice"
+msgid "Dismiss"
+msgstr ""
+
+#. The text that assistive technology reads for an empty value.
+msgctxt "value"
+msgid "None"
+msgstr ""
+
+#. The text that assistive technology reads for a masked value.
+msgctxt "value"
+msgid "Hidden value"
+msgstr ""
+
+#. The text of the button that reveals a masked value.
+msgctxt "value"
+msgid "Show"
+msgstr ""
+
+#. The text of the link back, when the page gives none.
+msgctxt "page_header"
+msgid "Back"
+msgstr ""
+
+#. The status text for assistive technology.
+msgctxt "skeleton"
+msgid "Loading"
+msgstr ""
+
+#. The accessible name of the navigation.
+msgctxt "pagination"
+msgid "Pagination"
+msgstr ""
+
+#. The accessible name of the Previous button.
+msgctxt "pagination"
+msgid "Previous page"
+msgstr ""
+
+#. The accessible name of the Next button.
+msgctxt "pagination"
+msgid "Next page"
+msgstr ""
+
+#. The text of the Load more button.
+msgctxt "pagination"
+msgid "Load more"
+msgstr ""
+
+#. The label of the page size choice.
+msgctxt "pagination"
+msgid "Per page"
+msgstr ""
+
+#. The accessible name of a numbered page.
+msgctxt "pagination"
+msgid "Page %{page}"
+msgstr ""
+
+#. The current page and the number of pages, on a narrow screen.
+msgctxt "pagination"
+msgid "Page %{page} of %{count}"
+msgstr ""
+
+#. The text of the button, when the page gives none.
+msgctxt "preferences"
+msgid "Preferences"
+msgstr ""
+
+#. The label of the theme choice.
+msgctxt "preferences"
+msgid "Theme"
+msgstr ""
+
+#. The light theme.
+msgctxt "preferences"
+msgid "Light"
+msgstr ""
+
+#. The dark theme.
+msgctxt "preferences"
+msgid "Dark"
+msgstr ""
+
+#. The platform's setting: the system's for the theme and the contrast, the browser's for the language and the time zone.
+msgctxt "preferences"
+msgid "System"
+msgstr ""
+
+#. The label of the density choice.
+msgctxt "preferences"
+msgid "Density"
+msgstr ""
+
+#. The roomy density.
+msgctxt "preferences"
+msgid "Comfortable"
+msgstr ""
+
+#. The dense density.
+msgctxt "preferences"
+msgid "Compact"
+msgstr ""
+
+#. The label of the contrast choice.
+msgctxt "preferences"
+msgid "Contrast"
+msgstr ""
+
+#. The standard contrast.
+msgctxt "preferences"
+msgid "Standard"
+msgstr ""
+
+#. More contrast.
+msgctxt "preferences"
+msgid "More"
+msgstr ""
+
+#. The label of the language choice.
+msgctxt "preferences"
+msgid "Language"
+msgstr ""
+
+#. The label of the time zone choice.
+msgctxt "preferences"
+msgid "Time zone"
+msgstr ""
+
+#. The label of the keyboard shortcuts.
+msgctxt "preferences"
+msgid "Shortcuts"
+msgstr ""
+
+#. The button that opens the list of the shortcuts.
+msgctxt "preferences"
+msgid "Keyboard shortcuts"
+msgstr ""
+
+#. The hidden text of the error marker. (plural: one)
+msgctxt "tab"
+msgid "%{count} error"
+msgstr ""
+
+#. The hidden text of the error marker. (plural: other)
+msgctxt "tab"
+msgid "%{count} errors"
+msgstr ""
+
+#. The hidden status of a complete step.
+msgctxt "step"
+msgid "completed"
+msgstr ""
+
+#. The hidden status of the current step.
+msgctxt "step"
+msgid "current step"
+msgstr ""
+
+#. The hidden status of an upcoming step.
+msgctxt "step"
+msgid "not started"
+msgstr ""
+
+#. The hidden status of a step with errors.
+msgctxt "step"
+msgid "has errors"
+msgstr ""
+
+#. The hidden status of a skipped step.
+msgctxt "step"
+msgid "skipped"
+msgstr ""
+
+#. The note under the label of an optional step.
+msgctxt "step"
+msgid "Optional"
+msgstr ""
+
+#. The hidden text of an external link.
+msgctxt "nav_item"
+msgid "opens in a new tab"
+msgstr ""
+
+#. The accessible name of the close button.
+msgctxt "dialog"
+msgid "Close"
+msgstr ""
+
+#. The accessible name of the Back button on a narrow screen. The label is `back_label`.
+msgctxt "dialog"
+msgid "Back to %{label}"
+msgstr ""
+
+#. The accessible name of the close button.
+msgctxt "drawer"
+msgid "Close"
+msgstr ""
+
+#. The accessible name of the Back button on a narrow screen. The label is `back_label`.
+msgctxt "drawer"
+msgid "Back to %{label}"
+msgstr ""
+
+#. The link that moves the focus to the main content.
+msgctxt "app_shell"
+msgid "Skip to content"
+msgstr ""
+
+#. The accessible name of the menu button on a phone.
+msgctxt "app_shell"
+msgid "Open the menu"
+msgstr ""
+
+#. The title of the drawer of the menu on a phone.
+msgctxt "app_shell"
+msgid "Menu"
+msgstr ""
+
+#. The text of the cancel button.
+msgctxt "confirm_dialog"
+msgid "Cancel"
+msgstr ""
+
+#. The accessible name of the close button.
+msgctxt "confirm_dialog"
+msgid "Close"
+msgstr ""
+
+#. The hidden prefix of the error, for assistive technology.
+msgctxt "confirm_dialog"
+msgid "Error:"
+msgstr ""
+
+#. The note of an external item, for assistive technology.
+msgctxt "command_item"
+msgid "(opens in a new tab)"
+msgstr ""
+
+#. The status: the number of results. (plural: 0)
+msgctxt "command_palette"
+msgid "No results"
+msgstr ""
+
+#. The status: the number of results. (plural: one)
+msgctxt "command_palette"
+msgid "%{count} result"
+msgstr ""
+
+#. The status: the number of results. (plural: other)
+msgctxt "command_palette"
+msgid "%{count} results"
+msgstr ""
+
+#. The text when nothing matches the query.
+msgctxt "command_palette"
+msgid "No results for “%{query}”"
+msgstr ""
+
+#. The name of the Escape key on its key cap.
+msgctxt "command_palette"
+msgid "Esc"
+msgstr ""
+
+#. After the arrow keys in the footer.
+msgctxt "command_palette"
+msgid "to move"
+msgstr ""
+
+#. After the Enter key in the footer.
+msgctxt "command_palette"
+msgid "to run"
+msgstr ""
+
+#. After the Escape key in the footer.
+msgctxt "command_palette"
+msgid "to close"
+msgstr ""
+
+#. The heading of the list.
+msgctxt "keyboard_help"
+msgid "Keyboard shortcuts"
+msgstr ""
+
+#. The accessible name of the close button.
+msgctxt "keyboard_help"
+msgid "Close"
+msgstr ""
+
+#. The group of the commands of the page.
+msgctxt "keyboard_help"
+msgid "This page"
+msgstr ""
+
+#. The group of the keys of the focused control.
+msgctxt "keyboard_help"
+msgid "Keys here"
+msgstr ""
+
+#. The button that records new keys for a command.
+msgctxt "keyboard_help"
+msgid "Change"
+msgstr ""
+
+#. The button that turns a command off.
+msgctxt "keyboard_help"
+msgid "Turn off"
+msgstr ""
+
+#. The button that gives a command its default keys back.
+msgctxt "keyboard_help"
+msgid "Reset"
+msgstr ""
+
+#. The keys of a command that the user turned off.
+msgctxt "keyboard_help"
+msgid "Off"
+msgstr ""
+
+#. The status while the list records new keys.
+msgctxt "keyboard_help"
+msgid "Press the new keys, or Escape to keep the old ones."
+msgstr ""
+
+#. The status when the new keys are another command's.
+msgctxt "keyboard_help"
+msgid "Those keys belong to another command."
+msgstr ""
+
+#. The status after a change.
+msgctxt "keyboard_help"
+msgid "Saved."
+msgstr ""
+
+#. The list when the page has no command.
+msgctxt "keyboard_help"
+msgid "This page has no shortcuts."
+msgstr ""
+
+#. The note at the end of the list.
+msgctxt "keyboard_help"
+msgid "Press ? to open this list."
+msgstr ""
+
+#. The accessible name of the Dismiss button.
+msgctxt "toast"
+msgid "Dismiss"
+msgstr ""
+
+#. The accessible name of the list of toasts.
+msgctxt "toaster"
+msgid "Notifications"
+msgstr ""
+
+#. The name of the button that shows the password; it is pressed while it shows.
+msgctxt "text_input"
+msgid "Show the password"
+msgstr ""
+
+#. The choice for true.
+msgctxt "tri_state"
+msgid "Yes"
+msgstr ""
+
+#. The choice for false.
+msgctxt "tri_state"
+msgid "No"
+msgstr ""
+
+#. The choice for no value, such as a filter that does not care.
+msgctxt "tri_state"
+msgid "Any"
+msgstr ""
+
+#. The text of a group with no options.
+msgctxt "checkbox_group"
+msgid "No options"
+msgstr ""
+
+#. The count under the list.
+msgctxt "listbox"
+msgid "%{selected} of %{total} selected"
+msgstr ""
+
+#. The name of the icon that opens the picker.
+msgctxt "date_input"
+msgid "Choose a date"
+msgstr ""
+
+#. The name of the icon that opens the picker.
+msgctxt "time_input"
+msgid "Choose a time"
+msgstr ""
+
+#. The name of the icon that opens the picker.
+msgctxt "datetime_input"
+msgid "Choose a date and time"
+msgstr ""
+
+#. The name of the button that opens the list.
+msgctxt "combobox"
+msgid "Show the options"
+msgstr ""
+
+#. The name of the button that clears a single choice.
+msgctxt "combobox"
+msgid "Clear the choice"
+msgstr ""
+
+#. The name of a chip's Remove button.
+msgctxt "combobox"
+msgid "Remove %{name}"
+msgstr ""
+
+#. The status while a search runs.
+msgctxt "combobox"
+msgid "Searching…"
+msgstr ""
+
+#. The status of a failed search.
+msgctxt "combobox"
+msgid "The search failed."
+msgstr ""
+
+#. The status of a search with no results.
+msgctxt "combobox"
+msgid "No suggestions"
+msgstr ""
+
+#. The hint of free text.
+msgctxt "combobox"
+msgid "Press Enter to add the text."
+msgstr ""
+
+#. The status of a search: the number of results. (plural: one)
+msgctxt "combobox"
+msgid "%{count} suggestion"
+msgstr ""
+
+#. The status of a search: the number of results. (plural: other)
+msgctxt "combobox"
+msgid "%{count} suggestions"
+msgstr ""
+
+#. The name of the Remove button.
+msgctxt "attachment"
+msgid "Remove %{name}"
+msgstr ""
+
+#. The hidden text after the name of a link.
+msgctxt "attachment"
+msgid "(opens in a new tab)"
+msgstr ""
+
+#. The text of an empty list.
+msgctxt "attachment_list"
+msgid "No files."
+msgstr ""
+
+#. The text before the button.
+msgctxt "file_input"
+msgid "Drop files here, or"
+msgstr ""
+
+#. The button that opens the file dialog.
+msgctxt "file_input"
+msgid "Choose files"
+msgstr ""
+
+#. The hint of the types it takes.
+msgctxt "file_input"
+msgid "Allowed: %{types}"
+msgstr ""
+
+#. The text after a refused drop.
+msgctxt "file_input"
+msgid "A file of another type was left out."
+msgstr ""
+
+#. The empty option of the select of an enum.
+msgctxt "value_input"
+msgid "Choose…"
+msgstr ""
+
+#. The tooltip of the text of an editable chip.
+msgctxt "filter_chip"
+msgid "Edit filter %{label}"
+msgstr ""
+
+#. The accessible name of the link of a chip.
+msgctxt "filter_chip"
+msgid "Open %{label}"
+msgstr ""
+
+#. The accessible name of the button that removes a chip.
+msgctxt "filter_chip"
+msgid "Remove filter %{label}"
+msgstr ""
+
+#. The name of the search landmark of the bar.
+msgctxt "filter_bar"
+msgid "Filters"
+msgstr ""
+
+#. The name of the list of chips.
+msgctxt "filter_bar"
+msgid "Active filters"
+msgstr ""
+
+#. The name of the list of quick chips.
+msgctxt "filter_bar"
+msgid "Searches"
+msgstr ""
+
+#. The button that adds a filter.
+msgctxt "filter_bar"
+msgid "Filter"
+msgstr ""
+
+#. The button that opens the advanced filter.
+msgctxt "filter_bar"
+msgid "Advanced"
+msgstr ""
+
+#. The button that removes every filter.
+msgctxt "filter_bar"
+msgid "Clear all"
+msgstr ""
+
+#. The label of the field of the condition.
+msgctxt "filter_editor"
+msgid "Field"
+msgstr ""
+
+#. The placeholder of the search of the fields.
+msgctxt "filter_editor"
+msgid "Search the fields"
+msgstr ""
+
+#. The name of the list of fields.
+msgctxt "filter_editor"
+msgid "Fields"
+msgstr ""
+
+#. The text when the search finds no field.
+msgctxt "filter_editor"
+msgid "No fields match."
+msgstr ""
+
+#. The name of the button that changes the field, with the label of the field.
+msgctxt "filter_editor"
+msgid "Change the field (%{label})"
+msgstr ""
+
+#. The button that changes the field.
+msgctxt "filter_editor"
+msgid "Change"
+msgstr ""
+
+#. The label of the operator select.
+msgctxt "filter_editor"
+msgid "Operator"
+msgstr ""
+
+#. The empty option of the operator select.
+msgctxt "filter_editor"
+msgid "Choose an operator…"
+msgstr ""
+
+#. The caption over the value input.
+msgctxt "filter_editor"
+msgid "Value"
+msgstr ""
+
+#. The hidden name of the value input, with the label of the field.
+msgctxt "filter_editor"
+msgid "Value of %{label}"
+msgstr ""
+
+#. The button that closes the editor without a change.
+msgctxt "filter_editor"
+msgid "Cancel"
+msgstr ""
+
+#. The button that applies the condition.
+msgctxt "filter_editor"
+msgid "Apply"
+msgstr ""
+
+#. The problem when Apply finds no field.
+msgctxt "filter_editor"
+msgid "Choose a field."
+msgstr ""
+
+#. The problem when Apply finds no operator.
+msgctxt "filter_editor"
+msgid "Choose an operator."
+msgstr ""
+
+#. The problem when Apply finds no value.
+msgctxt "filter_editor"
+msgid "Enter a value."
+msgstr ""
+
+#. A mode of a group, in its select.
+msgctxt "filter_builder"
+msgid "All of"
+msgstr ""
+
+#. A mode of a group, in its select.
+msgctxt "filter_builder"
+msgid "Any of"
+msgstr ""
+
+#. A mode of a group, in its select.
+msgctxt "filter_builder"
+msgid "None of"
+msgstr ""
+
+#. A mode of a group, in its select.
+msgctxt "filter_builder"
+msgid "Not all of"
+msgstr ""
+
+#. The name of the root group: its mode (All of, Any of, ...) and the text after it.
+msgctxt "filter_builder"
+msgid "%{mode} the conditions below"
+msgstr ""
+
+#. The name of a nested group, with its path such as 2.1 and its mode (All of, ...).
+msgctxt "filter_builder"
+msgid "Group %{path}: %{mode} the conditions below"
+msgstr ""
+
+#. The text after the mode select of a group.
+msgctxt "filter_builder"
+msgid "the conditions below"
+msgstr ""
+
+#. The name of the root group, inside a sentence.
+msgctxt "filter_builder"
+msgid "the filter"
+msgstr ""
+
+#. The name of a nested group inside a sentence, with its path such as 2.1.
+msgctxt "filter_builder"
+msgid "group %{path}"
+msgstr ""
+
+#. The hidden label of the mode select of a group (the filter, or group 2).
+msgctxt "filter_builder"
+msgid "Match of %{name}"
+msgstr ""
+
+#. The name of the button that removes a group, with its path.
+msgctxt "filter_builder"
+msgid "Remove group %{path}"
+msgstr ""
+
+#. The text of an empty filter.
+msgctxt "filter_builder"
+msgid "No conditions yet: the list is not filtered."
+msgstr ""
+
+#. The text of an empty nested group.
+msgctxt "filter_builder"
+msgid "This group has no conditions."
+msgstr ""
+
+#. The button that adds a condition, after a plus.
+msgctxt "filter_builder"
+msgid "Condition"
+msgstr ""
+
+#. The name of the button that adds a condition (to the filter, or to group 2).
+msgctxt "filter_builder"
+msgid "Condition in %{name}"
+msgstr ""
+
+#. The button that adds a group, after a plus.
+msgctxt "filter_builder"
+msgid "Group"
+msgstr ""
+
+#. The name of the button that adds a group (to the filter, or to group 2).
+msgctxt "filter_builder"
+msgid "Group in %{name}"
+msgstr ""
+
+#. The hidden label of the field select of a condition, with its path.
+msgctxt "filter_builder"
+msgid "Field of condition %{path}"
+msgstr ""
+
+#. The empty option of the field select.
+msgctxt "filter_builder"
+msgid "Choose a field…"
+msgstr ""
+
+#. The hidden label of the operator select of a condition, with its path.
+msgctxt "filter_builder"
+msgid "Operator of condition %{path}"
+msgstr ""
+
+#. The empty option of the operator select.
+msgctxt "filter_builder"
+msgid "Operator"
+msgstr ""
+
+#. The hidden name of the value input of a condition, with its path.
+msgctxt "filter_builder"
+msgid "Value of condition %{path}"
+msgstr ""
+
+#. The name of the button that removes a condition, with its path.
+msgctxt "filter_builder"
+msgid "Remove condition %{path}"
+msgstr ""
+
+#. The word before the first condition of a group.
+msgctxt "filter_builder"
+msgid "where"
+msgstr ""
+
+#. The word before a later condition of a group of All of or Not all of.
+msgctxt "filter_builder"
+msgid "and"
+msgstr ""
+
+#. The word before a later condition of a group of Any of or None of.
+msgctxt "filter_builder"
+msgid "or"
+msgstr ""
+
+#. The word before the first condition of a group of None of or Not all of.
+msgctxt "filter_builder"
+msgid "not"
+msgstr ""
+
+#. The button that closes the builder without a change.
+msgctxt "filter_builder"
+msgid "Cancel"
+msgstr ""
+
+#. The button that applies the filter.
+msgctxt "filter_builder"
+msgid "Apply"
+msgstr ""
+
+#. The text of the button and the name of the panel.
+msgctxt "sort_menu"
+msgid "Sort"
+msgstr ""
+
+#. The current sort, after Sort on the button: the first field, ascending, and the number of the other fields. (plural: 0)
+msgctxt "sort_menu"
+msgid "%{label}, ascending"
+msgstr ""
+
+#. The current sort, after Sort on the button: the first field, ascending, and the number of the other fields. (plural: other)
+msgctxt "sort_menu"
+msgid "%{label}, ascending, then %{more} more"
+msgstr ""
+
+#. The current sort, after Sort on the button: the first field, descending, and the number of the other fields. (plural: 0)
+msgctxt "sort_menu"
+msgid "%{label}, descending"
+msgstr ""
+
+#. The current sort, after Sort on the button: the first field, descending, and the number of the other fields. (plural: other)
+msgctxt "sort_menu"
+msgid "%{label}, descending, then %{more} more"
+msgstr ""
+
+#. The short summary of the manual order on the button.
+msgctxt "sort_menu"
+msgid "Manual"
+msgstr ""
+
+#. The button that puts the list in its manual order.
+msgctxt "sort_menu"
+msgid "Manual order"
+msgstr ""
+
+#. The text of the panel without a sort, in the manual order.
+msgctxt "sort_menu"
+msgid "In the manual order."
+msgstr ""
+
+#. The text of the panel without a sort.
+msgctxt "sort_menu"
+msgid "Not sorted."
+msgstr ""
+
+#. The label of the first field of the sort, and of the add button without a sort.
+msgctxt "sort_menu"
+msgid "Sort by"
+msgstr ""
+
+#. The label of a later field, and of the add button.
+msgctxt "sort_menu"
+msgid "Then by"
+msgstr ""
+
+#. The hidden label of the select of a later field, with its position.
+msgctxt "sort_menu"
+msgid "Then by (sort %{number})"
+msgstr ""
+
+#. The name of the direction buttons of a field.
+msgctxt "sort_menu"
+msgid "Direction of %{label}"
+msgstr ""
+
+#. The direction up.
+msgctxt "sort_menu"
+msgid "Ascending"
+msgstr ""
+
+#. The direction down.
+msgctxt "sort_menu"
+msgid "Descending"
+msgstr ""
+
+#. The tooltip of the button that moves a field up.
+msgctxt "sort_menu"
+msgid "Move up"
+msgstr ""
+
+#. The name of the button that moves a field up.
+msgctxt "sort_menu"
+msgid "Move %{label} up"
+msgstr ""
+
+#. The tooltip of the button that moves a field down.
+msgctxt "sort_menu"
+msgid "Move down"
+msgstr ""
+
+#. The name of the button that moves a field down.
+msgctxt "sort_menu"
+msgid "Move %{label} down"
+msgstr ""
+
+#. The tooltip of the button that removes a field.
+msgctxt "sort_menu"
+msgid "Remove"
+msgstr ""
+
+#. The name of the button that removes a field.
+msgctxt "sort_menu"
+msgid "Remove sort by %{label}"
+msgstr ""
+
+#. The text of the button and the name of the panel.
+msgctxt "preset_menu"
+msgid "Presets"
+msgstr ""
+
+#. After the name of the active preset, when the filter changed since it was applied.
+msgctxt "preset_menu"
+msgid "(changed)"
+msgstr ""
+
+#. The heading of the user's own presets.
+msgctxt "preset_menu"
+msgid "My presets"
+msgstr ""
+
+#. The heading of the presets that others share, and the badge of a shared own preset.
+msgctxt "preset_menu"
+msgid "Shared"
+msgstr ""
+
+#. The text when the user has no presets.
+msgctxt "preset_menu"
+msgid "No saved presets yet."
+msgstr ""
+
+#. The text when nobody shares a preset.
+msgctxt "preset_menu"
+msgid "No shared presets."
+msgstr ""
+
+#. The owner of another user's shared preset.
+msgctxt "preset_menu"
+msgid "by %{owner}"
+msgstr ""
+
+#. The button that shows a preset's actions.
+msgctxt "preset_menu"
+msgid "Manage %{name}"
+msgstr ""
+
+#. The name of the group of a preset's actions.
+msgctxt "preset_menu"
+msgid "Actions of %{name}"
+msgstr ""
+
+#. The button that saves the current filter into a preset.
+msgctxt "preset_menu"
+msgid "Update"
+msgstr ""
+
+#. The tooltip of Update.
+msgctxt "preset_menu"
+msgid "Save the current filter and sort into this preset"
+msgstr ""
+
+#. The button that renames a preset.
+msgctxt "preset_menu"
+msgid "Rename"
+msgstr ""
+
+#. The label of the rename input.
+msgctxt "preset_menu"
+msgid "New name of %{name}"
+msgstr ""
+
+#. The button and the option that share a preset.
+msgctxt "preset_menu"
+msgid "Share"
+msgstr ""
+
+#. The button that stops sharing a preset.
+msgctxt "preset_menu"
+msgid "Unshare"
+msgstr ""
+
+#. The button that deletes a preset.
+msgctxt "preset_menu"
+msgid "Delete"
+msgstr ""
+
+#. The button that closes a form without a change.
+msgctxt "preset_menu"
+msgid "Cancel"
+msgstr ""
+
+#. The problem of an empty name.
+msgctxt "preset_menu"
+msgid "Enter a name."
+msgstr ""
+
+#. The problem of a new name that one of the user's presets has.
+msgctxt "preset_menu"
+msgid "A preset with this name exists. Choose another name, or Update it."
+msgstr ""
+
+#. The button that opens the save form.
+msgctxt "preset_menu"
+msgid "Save…"
+msgstr ""
+
+#. The title of the save form.
+msgctxt "preset_menu"
+msgid "Save the current filter"
+msgstr ""
+
+#. The label of the name of a new preset.
+msgctxt "preset_menu"
+msgid "Name"
+msgstr ""
+
+#. The placeholder of the name of a new preset: an example name.
+msgctxt "preset_menu"
+msgid "Fermenting IPAs"
+msgstr ""
+
+#. The option that makes a preset interactive.
+msgctxt "preset_menu"
+msgid "Interactive"
+msgstr ""
+
+#. What an interactive preset does.
+msgctxt "preset_menu"
+msgid "Applying it opens its search inputs first."
+msgstr ""
+
+#. What sharing a preset does.
+msgctxt "preset_menu"
+msgid "Other users see it in Shared."
+msgstr ""
+
+#. The button that saves a new preset.
+msgctxt "preset_menu"
+msgid "Save"
+msgstr ""
+
+#. The status after an item is picked up.
+msgctxt "list"
+msgid "%{name}, position %{position} of %{count}. Picked up. Use the arrow keys to move, Space or Enter to drop, Escape to cancel."
+msgstr ""
+
+#. The status after a move.
+msgctxt "list"
+msgid "%{name}, position %{position} of %{count}. Moved."
+msgstr ""
+
+#. The status after a drop at the same place.
+msgctxt "list"
+msgid "%{name}. Dropped, not moved."
+msgstr ""
+
+#. The status after a move is cancelled.
+msgctxt "list"
+msgid "%{name}. Move cancelled."
+msgstr ""
+
+#. The checkbox that selects every item.
+msgctxt "list"
+msgid "Select all"
+msgstr ""
+
+#. The button that selects every matching record, when their number is unknown.
+msgctxt "list"
+msgid "Select all matching"
+msgstr ""
+
+#. The button that selects every matching record, with their number.
+msgctxt "list"
+msgid "Select all %{count} matching"
+msgstr ""
+
+#. The bar, when every matching record is selected and their number is unknown.
+msgctxt "list"
+msgid "All matching selected"
+msgstr ""
+
+#. The bar, when every matching record is selected, with their number.
+msgctxt "list"
+msgid "All %{count} matching selected"
+msgstr ""
+
+#. The number of selected items, next to the select-all checkbox.
+msgctxt "list"
+msgid "%{count} selected"
+msgstr ""
+
+#. Why the order cannot change, when the app gives no reason.
+msgctxt "list"
+msgid "Reordering is off."
+msgstr ""
+
+#. The button that turns on the reorder.
+msgctxt "list"
+msgid "Turn on reorder"
+msgstr ""
+
+#. How to move an item, for assistive technology.
+msgctxt "list"
+msgid "Drag, or press Space or Enter to pick up, the arrow keys to move, Space or Enter to drop, Escape to cancel."
+msgstr ""
+
+#. The accessible name of the checkbox of an item.
+msgctxt "list"
+msgid "Select %{label}"
+msgstr ""
+
+#. The accessible name of the menu of an item.
+msgctxt "list"
+msgid "Actions for %{label}"
+msgstr ""
+
+#. The accessible name of the handle of an item.
+msgctxt "list"
+msgid "Move %{label}"
+msgstr ""
+
+#. The tooltip of the handle of an item.
+msgctxt "list"
+msgid "Drag to move"
+msgstr ""
+
+#. The status after an item is picked up.
+msgctxt "card_grid"
+msgid "%{name}, position %{position} of %{count}. Picked up. Use the arrow keys to move, Space or Enter to drop, Escape to cancel."
+msgstr ""
+
+#. The status after a move.
+msgctxt "card_grid"
+msgid "%{name}, position %{position} of %{count}. Moved."
+msgstr ""
+
+#. The status after a drop at the same place.
+msgctxt "card_grid"
+msgid "%{name}. Dropped, not moved."
+msgstr ""
+
+#. The status after a move is cancelled.
+msgctxt "card_grid"
+msgid "%{name}. Move cancelled."
+msgstr ""
+
+#. The checkbox that selects every item.
+msgctxt "card_grid"
+msgid "Select all"
+msgstr ""
+
+#. The button that selects every matching record, when their number is unknown.
+msgctxt "card_grid"
+msgid "Select all matching"
+msgstr ""
+
+#. The button that selects every matching record, with their number.
+msgctxt "card_grid"
+msgid "Select all %{count} matching"
+msgstr ""
+
+#. The bar, when every matching record is selected and their number is unknown.
+msgctxt "card_grid"
+msgid "All matching selected"
+msgstr ""
+
+#. The bar, when every matching record is selected, with their number.
+msgctxt "card_grid"
+msgid "All %{count} matching selected"
+msgstr ""
+
+#. The number of selected items, next to the select-all checkbox.
+msgctxt "card_grid"
+msgid "%{count} selected"
+msgstr ""
+
+#. Why the order cannot change, when the app gives no reason.
+msgctxt "card_grid"
+msgid "Reordering is off."
+msgstr ""
+
+#. The button that turns on the reorder.
+msgctxt "card_grid"
+msgid "Turn on reorder"
+msgstr ""
+
+#. How to move an item, for assistive technology.
+msgctxt "card_grid"
+msgid "Drag, or press Space or Enter to pick up, the arrow keys to move, Space or Enter to drop, Escape to cancel."
+msgstr ""
+
+#. The accessible name of the checkbox of an item.
+msgctxt "card_grid"
+msgid "Select %{label}"
+msgstr ""
+
+#. The accessible name of the menu of an item.
+msgctxt "card_grid"
+msgid "Actions for %{label}"
+msgstr ""
+
+#. The accessible name of the handle of an item.
+msgctxt "card_grid"
+msgid "Move %{label}"
+msgstr ""
+
+#. The tooltip of the handle of an item.
+msgctxt "card_grid"
+msgid "Drag to move"
+msgstr ""
+
+#. The button that loads again.
+msgctxt "error_state"
+msgid "Try again"
+msgstr ""
+
+#. The tooltip of the toggle of an open item.
+msgctxt "tree_view"
+msgid "Collapse"
+msgstr ""
+
+#. The tooltip of the toggle of a closed item.
+msgctxt "tree_view"
+msgid "Expand"
+msgstr ""
+
+#. The accessible name of the menu of an item.
+msgctxt "tree_view"
+msgid "Actions for %{label}"
+msgstr ""
+
+#. The text of the button that loads more items.
+msgctxt "tree_view"
+msgid "Load more"
+msgstr ""
+
+#. The text of an item whose children load.
+msgctxt "tree_view"
+msgid "Loading…"
+msgstr ""
+
+#. The accessible name of the handle of an item.
+msgctxt "tree_view"
+msgid "Move %{label}"
+msgstr ""
+
+#. The tooltip of the handle of an item.
+msgctxt "tree_view"
+msgid "Drag to move"
+msgstr ""
+
+#. Why the items cannot move, when the app gives no reason.
+msgctxt "tree_view"
+msgid "Moving is off."
+msgstr ""
+
+#. How to move an item, for assistive technology.
+msgctxt "tree_view"
+msgid "Drag, or press Space or Enter to pick up, Up and Down to move, Right and Left to change the level, Space or Enter to drop, Escape to cancel."
+msgstr ""
+
+#. The status after an item is picked up.
+msgctxt "tree_view"
+msgid "%{name}, position %{position} of %{count}. Picked up. Use Up and Down to move, Right and Left to change the level, Space or Enter to drop, Escape to cancel."
+msgstr ""
+
+#. The status after the drop place of a picked-up item changed, under a parent.
+msgctxt "tree_view"
+msgid "%{name}, position %{position} of %{count} in %{parent}."
+msgstr ""
+
+#. The status after the drop place of a picked-up item changed, at the top level.
+msgctxt "tree_view"
+msgid "%{name}, position %{position} of %{count} at the top level."
+msgstr ""
+
+#. The status after a move.
+msgctxt "tree_view"
+msgid "%{name}, position %{position} of %{count}. Moved."
+msgstr ""
+
+#. The status after a drop at the same place.
+msgctxt "tree_view"
+msgid "%{name}. Dropped, not moved."
+msgstr ""
+
+#. The status after a move is cancelled.
+msgctxt "tree_view"
+msgid "%{name}. Move cancelled."
+msgstr ""
+
+#. The status after a row is picked up.
+msgctxt "data_table"
+msgid "%{name}, position %{position} of %{count}. Picked up. Use the arrow keys to move, Space or Enter to drop, Escape to cancel."
+msgstr ""
+
+#. The status after a move.
+msgctxt "data_table"
+msgid "%{name}, position %{position} of %{count}. Moved."
+msgstr ""
+
+#. The status after a drop at the same place.
+msgctxt "data_table"
+msgid "%{name}. Dropped, not moved."
+msgstr ""
+
+#. The status after a move is cancelled.
+msgctxt "data_table"
+msgid "%{name}. Move cancelled."
+msgstr ""
+
+#. Why the order cannot change, when the app gives no reason.
+msgctxt "data_table"
+msgid "Reordering is off."
+msgstr ""
+
+#. The button that turns on the reorder.
+msgctxt "data_table"
+msgid "Turn on reorder"
+msgstr ""
+
+#. How to move a row or a column, for assistive technology.
+msgctxt "data_table"
+msgid "Drag, or press Space or Enter to pick up, the arrow keys to move, Space or Enter to drop, Escape to cancel."
+msgstr ""
+
+#. The hidden header of the column of handles.
+msgctxt "data_table"
+msgid "Reorder"
+msgstr ""
+
+#. The checkbox that selects every row.
+msgctxt "data_table"
+msgid "Select all rows"
+msgstr ""
+
+#. The hidden header of the column of checkboxes.
+msgctxt "data_table"
+msgid "Select"
+msgstr ""
+
+#. The hidden header of the column of row actions.
+msgctxt "data_table"
+msgid "Actions"
+msgstr ""
+
+#. The tooltip of a sort button.
+msgctxt "data_table"
+msgid "Shift+click to add to the sort, Ctrl+click for the empty values"
+msgstr ""
+
+#. The hidden state of a column sorted up.
+msgctxt "data_table"
+msgid "sorted ascending"
+msgstr ""
+
+#. The hidden state of a column sorted down.
+msgctxt "data_table"
+msgid "sorted descending"
+msgstr ""
+
+#. The hidden place of a column in a sort by several columns.
+msgctxt "data_table"
+msgid "sort %{position}"
+msgstr ""
+
+#. The hidden state of a column that sorts the empty values first.
+msgctxt "data_table"
+msgid "empty values first"
+msgstr ""
+
+#. The hidden state of a column that sorts the empty values last.
+msgctxt "data_table"
+msgid "empty values last"
+msgstr ""
+
+#. The accessible name of the handle of a row.
+msgctxt "data_table"
+msgid "Move %{label}"
+msgstr ""
+
+#. The tooltip of the handle of a row.
+msgctxt "data_table"
+msgid "Drag to move"
+msgstr ""
+
+#. The accessible name of the checkbox of a row.
+msgctxt "data_table"
+msgid "Select %{label}"
+msgstr ""
+
+#. The button and the panel of the shown columns.
+msgctxt "data_table"
+msgid "Columns"
+msgstr ""
+
+#. The accessible name of the grip of a column.
+msgctxt "data_table"
+msgid "Move the column %{label}"
+msgstr ""
+
+#. The tooltip of the grip of a column.
+msgctxt "data_table"
+msgid "Drag to move the column"
+msgstr ""
+
+#. The text that assistive technology reads for a masked cell.
+msgctxt "data_table"
+msgid "Hidden value"
+msgstr ""
+
+#. The text of the button that reveals a masked cell.
+msgctxt "data_table"
+msgid "Show"
+msgstr ""
+
+#. The head of a group of rows: its label and the number of its rows.
+msgctxt "data_table"
+msgid "%{label} (%{count})"
+msgstr ""
+
+#. The label of the row of the column summaries, when the first column has none.
+msgctxt "data_table"
+msgid "Total"
+msgstr ""
+
+#. The accessible name of the toggle that opens or closes the details of a row.
+msgctxt "data_table"
+msgid "Details of %{label}"
+msgstr ""
+
+#. The button that selects every matching record, when their number is unknown.
+msgctxt "data_table"
+msgid "Select all matching"
+msgstr ""
+
+#. The button that selects every matching record, with their number.
+msgctxt "data_table"
+msgid "Select all %{count} matching"
+msgstr ""
+
+#. The bar, when every matching record is selected and their number is unknown.
+msgctxt "data_table"
+msgid "All matching selected"
+msgstr ""
+
+#. The bar, when every matching record is selected, with their number.
+msgctxt "data_table"
+msgid "All %{count} matching selected"
+msgstr ""
+
+#. The status after a card or a lane is picked up.
+msgctxt "kanban_board"
+msgid "%{name}, position %{position} of %{count}. Picked up. Use the arrow keys to move, Space or Enter to drop, Escape to cancel."
+msgstr ""
+
+#. The status after a move.
+msgctxt "kanban_board"
+msgid "%{name}, position %{position} of %{count}. Moved."
+msgstr ""
+
+#. The status after a drop at the same place.
+msgctxt "kanban_board"
+msgid "%{name}. Dropped, not moved."
+msgstr ""
+
+#. The status after a move is cancelled.
+msgctxt "kanban_board"
+msgid "%{name}. Move cancelled."
+msgstr ""
+
+#. How to move a card, for assistive technology.
+msgctxt "kanban_board"
+msgid "Drag, or press Space or Enter to pick up, the arrow keys to move, Space or Enter to drop, Escape to cancel."
+msgstr ""
+
+#. The number of cards of a lane, for assistive technology. (plural: one)
+msgctxt "kanban_board"
+msgid "%{count} card"
+msgstr ""
+
+#. The number of cards of a lane, for assistive technology. (plural: other)
+msgctxt "kanban_board"
+msgid "%{count} cards"
+msgstr ""
+
+#. The number of cards of a lane with a limit, against it, for assistive technology. (plural: one)
+msgctxt "kanban_board"
+msgid "%{count} of %{limit} card"
+msgstr ""
+
+#. The number of cards of a lane with a limit, against it, for assistive technology. (plural: other)
+msgctxt "kanban_board"
+msgid "%{count} of %{limit} cards"
+msgstr ""
+
+#. The text of an empty lane.
+msgctxt "kanban_board"
+msgid "No cards"
+msgstr ""
+
+#. The accessible name of a lane in a swimlane: the lane's label and the row's.
+msgctxt "kanban_board"
+msgid "%{lane}, %{row}"
+msgstr ""
+
+#. The button that loads more cards of a lane.
+msgctxt "kanban_board"
+msgid "Load more"
+msgstr ""
+
+#. The button that adds a lane.
+msgctxt "kanban_board"
+msgid "Add lane"
+msgstr ""
+
+#. The label of the search that adds a row.
+msgctxt "kanban_board"
+msgid "Add row"
+msgstr ""
+
+#. The placeholder of that search.
+msgctxt "kanban_board"
+msgid "Search"
+msgstr ""
+
+#. The placeholder of the name of a new lane.
+msgctxt "kanban_board"
+msgid "Lane name"
+msgstr ""
+
+#. The accessible name of that input.
+msgctxt "kanban_board"
+msgid "Name of the new lane"
+msgstr ""
+
+#. The button that adds the new lane.
+msgctxt "kanban_board"
+msgid "Add"
+msgstr ""
+
+#. The button that closes the new lane form.
+msgctxt "kanban_board"
+msgid "Cancel"
+msgstr ""
+
+#. The accessible name of a lane's name input.
+msgctxt "kanban_board"
+msgid "Rename %{label}"
+msgstr ""
+
+#. The accessible name of the handle of a card.
+msgctxt "kanban_board"
+msgid "Move %{label}"
+msgstr ""
+
+#. The accessible name of the grip of a lane.
+msgctxt "kanban_board"
+msgid "Move lane %{label}"
+msgstr ""
+
+#. The tooltip of the handle of a card.
+msgctxt "kanban_board"
+msgid "Drag to move"
+msgstr ""
+
+#. The menu of a card.
+msgctxt "kanban_board"
+msgid "Actions for %{label}"
+msgstr ""
+
+#. The menu of a lane.
+msgctxt "kanban_board"
+msgid "Actions for lane %{label}"
+msgstr ""
+
+#. The lane menu's item that moves the lane earlier.
+msgctxt "kanban_board"
+msgid "Move left"
+msgstr ""
+
+#. The lane menu's item that moves the lane later.
+msgctxt "kanban_board"
+msgid "Move right"
+msgstr ""
+
+#. The button that goes one period back.
+msgctxt "calendar"
+msgid "Previous"
+msgstr ""
+
+#. The button that goes one period on.
+msgctxt "calendar"
+msgid "Next"
+msgstr ""
+
+#. The button that goes to today.
+msgctxt "calendar"
+msgid "Today"
+msgstr ""
+
+#. The accessible name of the choice of the period.
+msgctxt "calendar"
+msgid "Period"
+msgstr ""
+
+#. The day period.
+msgctxt "calendar"
+msgid "Day"
+msgstr ""
+
+#. The week period.
+msgctxt "calendar"
+msgid "Week"
+msgstr ""
+
+#. The month period.
+msgctxt "calendar"
+msgid "Month"
+msgstr ""
+
+#. The popover of a day without events.
+msgctxt "calendar"
+msgid "No events"
+msgstr ""
+
+#. The accessible name of a day of the month. (plural: 0)
+msgctxt "calendar"
+msgid "%{day}, no events"
+msgstr ""
+
+#. The accessible name of a day of the month. (plural: one)
+msgctxt "calendar"
+msgid "%{day}, %{n} event"
+msgstr ""
+
+#. The accessible name of a day of the month. (plural: other)
+msgctxt "calendar"
+msgid "%{day}, %{n} events"
+msgstr ""
+
+#. The button of a day with more events than show.
+msgctxt "calendar"
+msgid "+%{n} more"
+msgstr ""
+
+#. The accessible name of the popover of a day.
+msgctxt "calendar"
+msgid "Events of %{day}"
+msgstr ""
+
+#. The accessible name of the zoom choice.
+msgctxt "timeline"
+msgid "Zoom"
+msgstr ""
+
+#. The day zoom.
+msgctxt "timeline"
+msgid "Days"
+msgstr ""
+
+#. The week zoom.
+msgctxt "timeline"
+msgid "Weeks"
+msgstr ""
+
+#. The month zoom.
+msgctxt "timeline"
+msgid "Months"
+msgstr ""
+
+#. The timeline without events.
+msgctxt "timeline"
+msgid "No events."
+msgstr ""
+
+#. The button that loads older events.
+msgctxt "timeline"
+msgid "Load more"
+msgstr ""
+
+#. The accessible name of the horizontal axis.
+msgctxt "timeline"
+msgid "%{label}, time axis"
+msgstr ""
+
+#. The accessible name of the menu of an event.
+msgctxt "timeline"
+msgid "Actions for %{name}"
+msgstr ""
+
+#. The dates of an event that spans days.
+msgctxt "timeline"
+msgid "%{from} → %{to}"
+msgstr ""
+
+#. The accessible name of the zoom choice.
+msgctxt "gantt"
+msgid "Zoom"
+msgstr ""
+
+#. The day zoom.
+msgctxt "gantt"
+msgid "Days"
+msgstr ""
+
+#. The week zoom.
+msgctxt "gantt"
+msgid "Weeks"
+msgstr ""
+
+#. The month zoom.
+msgctxt "gantt"
+msgid "Months"
+msgstr ""
+
+#. The header of the bars.
+msgctxt "gantt"
+msgid "Dates"
+msgstr ""
+
+#. The title of the empty state of a chart without rows.
+msgctxt "gantt"
+msgid "No rows"
+msgstr ""
+
+#. The accessible name of the menu of a row.
+msgctxt "gantt"
+msgid "Actions for %{name}"
+msgstr ""
+
+#. The text of a group with no options.
+msgctxt "radio_group"
+msgid "No options"
+msgstr ""
+
+#. The accessible name of the info icon trigger.
+msgctxt "tooltip"
+msgid "More information"
+msgstr ""
+
+#. The accessible name of the unit's select.
+msgctxt "duration_input"
+msgid "Unit"
+msgstr ""
+
+#. The unit minutes, in the unit's select.
+msgctxt "duration_input"
+msgid "minutes"
+msgstr ""
+
+#. The unit hours, in the unit's select.
+msgctxt "duration_input"
+msgid "hours"
+msgstr ""
+
+#. The unit days, in the unit's select.
+msgctxt "duration_input"
+msgid "days"
+msgstr ""
+
+#. The unit weeks, in the unit's select.
+msgctxt "duration_input"
+msgid "weeks"
+msgstr ""
+
+#. The unit months, in the unit's select.
+msgctxt "duration_input"
+msgid "months"
+msgstr ""
+
+#. The unit years, in the unit's select.
+msgctxt "duration_input"
+msgid "years"
+msgstr ""
+
+#. The hidden text after the name of a link.
+msgctxt "attachment_badge"
+msgid "(opens in a new tab)"
+msgstr ""
+
+#. The hidden text after a download link.
+msgctxt "attachment_badge"
+msgid "(downloads the file)"
+msgstr ""
+
+#. The text that assistive technology reads for no value.
+msgctxt "metric"
+msgid "None"
+msgstr ""
+
+#. The trend of a rising value: the change in percent.
+msgctxt "metric"
+msgid "Up %{change}"
+msgstr ""
+
+#. The trend of a falling value: the change in percent.
+msgctxt "metric"
+msgid "Down %{change}"
+msgstr ""
+
+#. The trend of a value that stayed the same.
+msgctxt "metric"
+msgid "No change"
+msgstr ""
+
+#. The previous period of the trend, when the page names none.
+msgctxt "metric"
+msgid "from the previous period"
+msgstr ""
+
+#. The value to reach.
+msgctxt "metric"
+msgid "Target: %{target}"
+msgstr ""
+
+#. The hidden prefix of the value once it reaches `warning_at`.
+msgctxt "metric"
+msgid "Warning:"
+msgstr ""
+
+#. The hidden prefix of the value once it reaches `danger_at`.
+msgctxt "metric"
+msgid "Danger:"
+msgstr ""
+
+#. The note of a chart without bars.
+msgctxt "bar_chart"
+msgid "No data"
+msgstr ""
+
+#. The header of the totals of the rows and of the columns.
+msgctxt "pivot_table"
+msgid "Total"
+msgstr ""
+
+#. The note of a table without rows or columns.
+msgctxt "pivot_table"
+msgid "No data"
+msgstr ""
+
+#. The note of a chart without data.
+msgctxt "line_chart"
+msgid "No data"
+msgstr ""
+
+#. The summary that opens the table of the data.
+msgctxt "line_chart"
+msgid "Show data"
+msgstr ""
+
+#. The note of a chart without data.
+msgctxt "area_chart"
+msgid "No data"
+msgstr ""
+
+#. The summary that opens the table of the data.
+msgctxt "area_chart"
+msgid "Show data"
+msgstr ""
+
+#. The note of a chart without data.
+msgctxt "stacked_bar_chart"
+msgid "No data"
+msgstr ""
+
+#. The summary that opens the table of the data.
+msgctxt "stacked_bar_chart"
+msgid "Show data"
+msgstr ""
+
+#. The header of the totals of the groups.
+msgctxt "stacked_bar_chart"
+msgid "Total"
+msgstr ""
+
+#. The note of a chart without parts.
+msgctxt "donut_chart"
+msgid "No data"
+msgstr ""
+
+#. The label of the total, under the parts.
+msgctxt "donut_chart"
+msgid "Total"
+msgstr ""
+
+#. The hidden text of the trend: its name, the first and the last value.
+msgctxt "sparkline"
+msgid "%{label}: from %{first} to %{last}"
+msgstr ""
+
+#. The hidden text of a trend over dates: the first and the last value, each with its date.
+msgctxt "sparkline"
+msgid "%{label}: from %{first} (%{from}) to %{last} (%{to})"
+msgstr ""
+
+#. The hidden text of a trend without values.
+msgctxt "sparkline"
+msgid "%{label}: no data"
+msgstr ""
+
+#. The text of a thread without comments.
+msgctxt "comments"
+msgid "No comments yet."
+msgstr ""
+
+#. After the time of a comment that changed.
+msgctxt "comments"
+msgid "edited"
+msgstr ""
+
+#. The text of a deleted comment.
+msgctxt "comments"
+msgid "This comment was deleted."
+msgstr ""
+
+#. The button that answers a comment.
+msgctxt "comments"
+msgid "Reply"
+msgstr ""
+
+#. The button that changes the user's own comment.
+msgctxt "comments"
+msgid "Edit"
+msgstr ""
+
+#. The button that deletes the user's own comment.
+msgctxt "comments"
+msgid "Delete"
+msgstr ""
+
+#. The label of the composer.
+msgctxt "comments"
+msgid "Comment"
+msgstr ""
+
+#. The placeholder of the composer.
+msgctxt "comments"
+msgid "Write a comment. Type @ to mention someone."
+msgstr ""
+
+#. The button that posts the comment.
+msgctxt "comments"
+msgid "Post"
+msgstr ""
+
+#. The button that saves an edited comment.
+msgctxt "comments"
+msgid "Save"
+msgstr ""
+
+#. The button that leaves a reply or an edit.
+msgctxt "comments"
+msgid "Cancel"
+msgstr ""
+
+#. Before the name of the author a reply answers.
+msgctxt "comments"
+msgid "Replying to"
+msgstr ""
+
+#. Above the composer while it edits.
+msgctxt "comments"
+msgid "Editing your comment"
+msgstr ""
+
+#. The accessible name of the list of people to mention.
+msgctxt "comments"
+msgid "People"
+msgstr ""
+
+#. The name of the button and of the panel.
+msgctxt "notifications"
+msgid "Notifications"
+msgstr ""
+
+#. After the count of unread notifications, for screen readers.
+msgctxt "notifications"
+msgid "unread"
+msgstr ""
+
+#. The button that marks all notifications as read.
+msgctxt "notifications"
+msgid "Mark all read"
+msgstr ""
+
+#. The text of an empty list.
+msgctxt "notifications"
+msgid "No notifications."
+msgstr ""
+
+#. The name of the panel, when the page gives none.
+msgctxt "account_menu"
+msgid "Account: %{name}"
+msgstr ""
+
+#. Before the name in the button, for assistive technology only.
+msgctxt "account_menu"
+msgid "Account:"
+msgstr ""
+
+#. The hidden prefix of the info status, before its text.
+msgctxt "status"
+msgid "Note:"
+msgstr ""
+
+#. The hidden prefix of the success status, before its text.
+msgctxt "status"
+msgid "Success:"
+msgstr ""
+
+#. The hidden prefix of the warning status, before its text.
+msgctxt "status"
+msgid "Warning:"
+msgstr ""
+
+#. The hidden prefix of the danger status, before its text.
+msgctxt "status"
+msgid "Danger:"
+msgstr ""

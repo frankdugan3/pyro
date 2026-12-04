@@ -1,0 +1,1246 @@
+{
+  "prefix": "pyro",
+  "default_theme": "system",
+  "ladder": {
+    "steps": [
+      {
+        "name": "surface",
+        "light": 99,
+        "dark": 14,
+        "description": "The page and the default background of every region.",
+        "guide": "Text in `contrast` and `contrast_muted` is readable on it."
+      },
+      {
+        "name": "zebra",
+        "light": 96,
+        "dark": 17,
+        "description": "The fill of every other row of a table or a list.",
+        "guide": "Keep it close to `surface`: it groups rows, it does not mark them."
+      },
+      {
+        "name": "subtle",
+        "light": 94,
+        "dark": 19,
+        "description": "A quiet fill behind content, such as a badge, a code block or the current item of a menu."
+      },
+      {
+        "name": "muted",
+        "light": 91,
+        "dark": 22,
+        "description": "A fill that sets a region apart, such as a header row, a track or a well."
+      },
+      {
+        "name": "hover",
+        "light": 88,
+        "dark": 25,
+        "description": "The fill of an item under the pointer."
+      },
+      {
+        "name": "active",
+        "light": 85,
+        "dark": 28,
+        "description": "The fill of an item while the pointer presses it."
+      },
+      {
+        "name": "selected",
+        "light": 82,
+        "dark": 31,
+        "description": "The fill of a selected, pressed or expanded item.",
+        "guide": "The concept states `pressed`, `selected` and `expanded` use it."
+      },
+      {
+        "name": "selected_hover",
+        "light": 79,
+        "dark": 34,
+        "description": "The fill of a selected item under the pointer."
+      },
+      {
+        "name": "accent",
+        "light": 58,
+        "dark": 62,
+        "description": "Borders, focus rings and strong marks, such as a dot or a progress bar.",
+        "guide": "It meets 3:1 on `surface`, the minimum for a mark that is not text."
+      },
+      {
+        "name": "contrast",
+        "light": 22,
+        "dark": 95,
+        "description": "Body text, and the fill of a solid control.",
+        "guide": "It meets 4.5:1 on every fill step."
+      },
+      {
+        "name": "contrast_muted",
+        "light": 42,
+        "dark": 76,
+        "description": "Secondary text, such as a description, a caption or a placeholder.",
+        "guide": "It meets 4.5:1 on `surface`. Do not put it on a dark fill."
+      }
+    ],
+    "separate": [
+      {
+        "steps": [
+          "surface",
+          "zebra",
+          "hover",
+          "muted",
+          "selected",
+          "selected_hover"
+        ],
+        "min_delta_l": 2,
+        "description": "The fills of rows and items, which show together in a table or a list."
+      },
+      {
+        "steps": [
+          "surface",
+          "subtle",
+          "hover",
+          "active"
+        ],
+        "min_delta_l": 2,
+        "description": "The fills of controls, which show together in a toolbar or a menu."
+      }
+    ],
+    "tints": [
+      {
+        "steps": [
+          "zebra",
+          "subtle",
+          "muted",
+          "hover",
+          "active",
+          "selected",
+          "selected_hover"
+        ],
+        "of": "accent",
+        "over": "surface",
+        "description": "The fill steps of every role, drawn as its accent over the surface, so a colored fill keeps the lightness of the gray one."
+      }
+    ]
+  },
+  "roles": [
+    {
+      "name": "neutral",
+      "seed": {
+        "l": 0.6,
+        "c": 0.01,
+        "h": 260
+      },
+      "description": "Gray colors for most surfaces, text and borders.",
+      "guide": "Use neutral for content and chrome. It is the default role of every intent-free part."
+    },
+    {
+      "name": "primary",
+      "seed": {
+        "l": 0.55,
+        "c": 0.16,
+        "h": 262
+      },
+      "description": "The brand color for the main action of a region.",
+      "guide": "Use primary through the `confirm` intent. Do not use it for decoration."
+    },
+    {
+      "name": "danger",
+      "seed": {
+        "l": 0.55,
+        "c": 0.18,
+        "h": 25
+      },
+      "description": "Red colors for destructive actions and errors.",
+      "guide": "Use danger through the `destroy` intent and for error text only."
+    },
+    {
+      "name": "success",
+      "seed": {
+        "l": 0.58,
+        "c": 0.15,
+        "h": 150
+      },
+      "description": "Green colors for a task that is done or a value that is good.",
+      "guide": "Use success as a decoration, for a saved record or a passed check."
+    },
+    {
+      "name": "warning",
+      "seed": {
+        "l": 0.72,
+        "c": 0.15,
+        "h": 75
+      },
+      "description": "Amber colors for a value that needs attention.",
+      "guide": "Use warning as a decoration. Do not use it for errors; use danger."
+    },
+    {
+      "name": "info",
+      "seed": {
+        "l": 0.58,
+        "c": 0.14,
+        "h": 245
+      },
+      "description": "Blue colors for a neutral note.",
+      "guide": "Use info as a decoration, for a hint or a status with no risk."
+    },
+    {
+      "name": "chart_1",
+      "seed": {
+        "l": 0.6,
+        "c": 0.15,
+        "h": 255
+      },
+      "description": "The 1st color of a chart's categories.",
+      "guide": "Use the chart roles only in charts, in order, one for each series or group: `accent` for the odd ones and `contrast_muted` for the even ones, so neighbors differ in lightness as well as hue."
+    },
+    {
+      "name": "chart_2",
+      "seed": {
+        "l": 0.6,
+        "c": 0.15,
+        "h": 50
+      },
+      "description": "The 2nd color of a chart's categories.",
+      "guide": "Use the chart roles only in charts, in order, one for each series or group: `accent` for the odd ones and `contrast_muted` for the even ones, so neighbors differ in lightness as well as hue."
+    },
+    {
+      "name": "chart_3",
+      "seed": {
+        "l": 0.6,
+        "c": 0.12,
+        "h": 185
+      },
+      "description": "The 3rd color of a chart's categories.",
+      "guide": "Use the chart roles only in charts, in order, one for each series or group: `accent` for the odd ones and `contrast_muted` for the even ones, so neighbors differ in lightness as well as hue."
+    },
+    {
+      "name": "chart_4",
+      "seed": {
+        "l": 0.6,
+        "c": 0.15,
+        "h": 340
+      },
+      "description": "The 4th color of a chart's categories.",
+      "guide": "Use the chart roles only in charts, in order, one for each series or group: `accent` for the odd ones and `contrast_muted` for the even ones, so neighbors differ in lightness as well as hue."
+    },
+    {
+      "name": "chart_5",
+      "seed": {
+        "l": 0.6,
+        "c": 0.15,
+        "h": 125
+      },
+      "description": "The 5th color of a chart's categories.",
+      "guide": "Use the chart roles only in charts, in order, one for each series or group: `accent` for the odd ones and `contrast_muted` for the even ones, so neighbors differ in lightness as well as hue."
+    },
+    {
+      "name": "chart_6",
+      "seed": {
+        "l": 0.6,
+        "c": 0.15,
+        "h": 295
+      },
+      "description": "The 6th color of a chart's categories.",
+      "guide": "Use the chart roles only in charts, in order, one for each series or group: `accent` for the odd ones and `contrast_muted` for the even ones, so neighbors differ in lightness as well as hue."
+    },
+    {
+      "name": "chart_7",
+      "seed": {
+        "l": 0.6,
+        "c": 0.16,
+        "h": 20
+      },
+      "description": "The 7th color of a chart's categories.",
+      "guide": "Use the chart roles only in charts, in order, one for each series or group: `accent` for the odd ones and `contrast_muted` for the even ones, so neighbors differ in lightness as well as hue."
+    },
+    {
+      "name": "chart_8",
+      "seed": {
+        "l": 0.6,
+        "c": 0.12,
+        "h": 220
+      },
+      "description": "The 8th color of a chart's categories.",
+      "guide": "Use the chart roles only in charts, in order, one for each series or group: `accent` for the odd ones and `contrast_muted` for the even ones, so neighbors differ in lightness as well as hue."
+    }
+  ],
+  "themes": [
+    {
+      "name": "light",
+      "ladder": "light",
+      "description": "The light theme.",
+      "guide": "Set `data-pyro-theme=\"light\"` on a region to use it. With no attribute, the platform's color scheme picks light or dark."
+    },
+    {
+      "name": "dark",
+      "ladder": "dark",
+      "description": "The dark theme.",
+      "guide": "Set `data-pyro-theme=\"dark\"` on a region to use it. With no attribute, the platform's color scheme picks light or dark."
+    }
+  ],
+  "scales": {
+    "space": {
+      "base": "0.25rem",
+      "steps": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        12,
+        16
+      ],
+      "description": "The steps of space between and inside elements, as multiples of the base. `--space(4)` is 4 times the base."
+    },
+    "radius": {
+      "small": {
+        "value": "0.1875rem",
+        "description": "The radius of small parts, such as a chip, a key or a tag."
+      },
+      "control": {
+        "value": "0.375rem",
+        "description": "The radius of controls and fields."
+      },
+      "container": {
+        "value": "0.75rem",
+        "description": "The radius of containers, such as a card, a dialog or a menu."
+      },
+      "pill": {
+        "value": "infinite",
+        "description": "A fully round end, for pills, avatars and toggles."
+      },
+      "description": "The corner radii."
+    },
+    "font_size": {
+      "body": {
+        "value": {
+          "fluid": [
+            "0.95rem",
+            "1.05rem"
+          ]
+        },
+        "description": "The size of body text. It grows with the viewport."
+      },
+      "control": {
+        "value": "0.875rem",
+        "description": "The text of controls and fields."
+      },
+      "small": {
+        "value": "0.8125rem",
+        "description": "Small text, such as a small control, a badge or a table cell."
+      },
+      "caption": {
+        "value": "0.75rem",
+        "description": "The smallest text, such as a caption, a count or a key."
+      },
+      "description": "The font sizes of text, controls and headings.",
+      "title": {
+        "value": "1.625rem",
+        "description": "The title of a page."
+      },
+      "heading": {
+        "value": "1.25rem",
+        "description": "The heading of a section, and the title of a page on a phone."
+      },
+      "heading_sm": {
+        "value": "1.125rem",
+        "description": "A small heading, such as the title of a card, a dialog or an empty state."
+      },
+      "heading_xs": {
+        "value": "1rem",
+        "description": "The smallest heading, such as a nested section."
+      }
+    },
+    "font_weight": {
+      "regular": {
+        "value": 400,
+        "description": "Body text."
+      },
+      "medium": {
+        "value": 500,
+        "description": "Text that stands out a little, such as a control label or a selected option."
+      },
+      "strong": {
+        "value": 600,
+        "description": "Labels and emphasis, such as a table header or a current item."
+      },
+      "heading": {
+        "value": 650,
+        "description": "Headings and titles."
+      },
+      "description": "The font weights. Use these four steps, not numbers."
+    },
+    "line_height": {
+      "body": {
+        "value": 1.5,
+        "description": "The line height of body text."
+      },
+      "control": {
+        "value": 1,
+        "description": "The line height of single-line controls."
+      },
+      "description": "The line heights."
+    },
+    "duration": {
+      "fast": {
+        "value": "120ms",
+        "description": "Small changes, such as a hover fill."
+      },
+      "base": {
+        "value": "200ms",
+        "description": "Most transitions, such as a panel that opens."
+      },
+      "slow": {
+        "value": "320ms",
+        "description": "Large movements, such as a drawer or a toast that slides in."
+      },
+      "description": "The durations of transitions and animations."
+    },
+    "easing": {
+      "standard": {
+        "value": {
+          "cubic_bezier": [
+            0.2,
+            0,
+            0,
+            1
+          ]
+        },
+        "description": "The easing of every transition: a quick start and a soft end."
+      },
+      "description": "The easing curves of transitions and animations."
+    },
+    "size": {
+      "control": {
+        "value": "2.25rem",
+        "description": "The block size of a control or a field."
+      },
+      "control_sm": {
+        "value": "1.875rem",
+        "description": "The block size of a small control, in a dense row such as a table or a toolbar."
+      },
+      "control_lg": {
+        "value": "2.75rem",
+        "description": "The block size of a large control, for touch-first layouts."
+      },
+      "icon_sm": {
+        "value": "0.875rem",
+        "description": "A small icon, in small controls and badges."
+      },
+      "icon": {
+        "value": "1.125rem",
+        "description": "The size of an icon next to text."
+      },
+      "icon_lg": {
+        "value": "1.5rem",
+        "description": "A large icon, such as the art of an empty state."
+      },
+      "avatar_sm": {
+        "value": "1.5rem",
+        "description": "A small avatar, in a list or a table row."
+      },
+      "avatar": {
+        "value": "2rem",
+        "description": "The size of an avatar."
+      },
+      "menu": {
+        "value": "14rem",
+        "description": "The width of a floating menu."
+      },
+      "popover": {
+        "value": "22rem",
+        "description": "The width of a popover."
+      },
+      "track_code": {
+        "value": "8rem",
+        "description": "The track of a form item that holds a code or a number."
+      },
+      "track_term": {
+        "value": "11rem",
+        "description": "The track of a form item that holds a word, a date or a status."
+      },
+      "track_name": {
+        "value": "16rem",
+        "description": "The track of a form item that holds a name or a title."
+      },
+      "track_phrase": {
+        "value": "26rem",
+        "description": "The track of a form item that holds a short sentence."
+      },
+      "app_header": {
+        "value": "3.5rem",
+        "description": "The block size of an app's header bar, and of its top bar."
+      },
+      "palette": {
+        "value": "36rem",
+        "description": "The most block size of a command palette, which scrolls its results beyond it."
+      },
+      "description": "The sizes of controls, icons, avatars, floating panels and form tracks. The density mode scales them."
+    },
+    "width": {
+      "tile": {
+        "value": "10.5rem",
+        "description": "The least width of a small tile of a dashboard grid, such as a metric."
+      },
+      "panel": {
+        "value": "22rem",
+        "description": "The least width of a tile of a dashboard grid that holds a chart."
+      },
+      "panel_wide": {
+        "value": "30rem",
+        "description": "The least width of a wide tile of a dashboard grid, such as a short table."
+      },
+      "code": {
+        "value": "8rem",
+        "description": "The track of a code in a form grid, such as a batch number."
+      },
+      "term": {
+        "value": "12rem",
+        "description": "The track of a term in a form grid, such as a status or a date."
+      },
+      "name": {
+        "value": "16rem",
+        "description": "The track of a name in a form grid, such as a person or a product."
+      },
+      "phrase": {
+        "value": "24rem",
+        "description": "The track of a phrase in a form grid, such as an address."
+      },
+      "dialog_sm": {
+        "value": "26rem",
+        "description": "A small dialog, such as a confirmation."
+      },
+      "dialog_md": {
+        "value": "36rem",
+        "description": "The width of a dialog."
+      },
+      "dialog_lg": {
+        "value": "52rem",
+        "description": "A large dialog, such as a form with two columns."
+      },
+      "dialog_xl": {
+        "value": "68rem",
+        "description": "The largest dialog, such as a record."
+      },
+      "drawer": {
+        "value": "44rem",
+        "description": "The width of a drawer."
+      },
+      "palette": {
+        "value": "36rem",
+        "description": "The width of a command palette."
+      },
+      "page_record": {
+        "value": "72rem",
+        "description": "The width of a record page."
+      },
+      "page_form": {
+        "value": "48rem",
+        "description": "The width of a form page, so the lines of a form stay short."
+      },
+      "prose": {
+        "value": "70ch",
+        "description": "The width of a text column, for lines that read well."
+      },
+      "lane": {
+        "value": "18rem",
+        "description": "The width of a lane of a board."
+      },
+      "sidebar": {
+        "value": "15rem",
+        "description": "The width of an app's sidebar, with its brand and its menu."
+      },
+      "description": "The widths of dialogs, pages, columns of text and lanes. The density mode does not change them."
+    },
+    "border_width": {
+      "control": {
+        "value": "1px",
+        "description": "The border of controls, fields and containers."
+      },
+      "strong": {
+        "value": "2px",
+        "description": "A strong border or mark, such as a current tab or a drop line."
+      },
+      "description": "The widths of borders and outlines."
+    },
+    "inset": {
+      "control": {
+        "value": "0.75rem",
+        "description": "The inline padding of a control or a field."
+      },
+      "control_sm": {
+        "value": "0.5rem",
+        "description": "The inline padding of a small control or field."
+      },
+      "description": "The inline padding of controls and fields."
+    },
+    "shadow": {
+      "floating": {
+        "value": [
+          {
+            "x": 0,
+            "y": "4px",
+            "blur": "16px",
+            "spread": 0,
+            "color": {
+              "role": "neutral",
+              "step": "contrast",
+              "alpha": 18
+            }
+          }
+        ],
+        "description": "The shadow of a menu, a popover, a dialog or a toast."
+      },
+      "description": "The shadows of elements that float over the page."
+    },
+    "z": {
+      "raised": {
+        "value": 1,
+        "description": "A part over its siblings in the same component, such as a dragged card or a hovered bar."
+      },
+      "sticky": {
+        "value": 2,
+        "description": "A sticky header row or column over the scrolled content."
+      },
+      "sticky_top": {
+        "value": 3,
+        "description": "A sticky part over the other sticky parts, such as the corner cell where a sticky header row and a sticky column meet, or an app's top bar over a sticky header."
+      },
+      "popover": {
+        "value": 1000,
+        "description": "A panel that floats over the page outside the top layer."
+      },
+      "description": "The stacking levels for what DOM order and the top layer do not cover."
+    }
+  },
+  "modes": [
+    {
+      "name": "density",
+      "values": [
+        "comfortable",
+        "compact"
+      ],
+      "scale": {
+        "space": {
+          "compact": 0.75
+        },
+        "size": {
+          "compact": 0.85
+        }
+      },
+      "description": "How much room controls and content take.",
+      "guide": "Use compact for dense tools such as tables. Set `data-pyro-density` on a region."
+    },
+    {
+      "name": "contrast",
+      "values": [
+        "standard",
+        "more"
+      ],
+      "media": "(prefers-contrast: more)",
+      "ladder": {
+        "more": {
+          "contrast": {
+            "light": 10,
+            "dark": 99
+          },
+          "contrast_muted": {
+            "light": 28,
+            "dark": 88
+          }
+        }
+      },
+      "description": "The contrast level of text.",
+      "guide": "It follows the user preference. Set `data-pyro-contrast` to force a value."
+    }
+  ],
+  "intents": [
+    {
+      "name": "neutral",
+      "role": "neutral",
+      "description": "An action with no special meaning.",
+      "guide": "Use it for most actions, such as Cancel or Close."
+    },
+    {
+      "name": "confirm",
+      "role": "primary",
+      "description": "The main action that moves a task forward.",
+      "guide": "Use it for Save, Create or Submit. Use one confirm action for each region."
+    },
+    {
+      "name": "destroy",
+      "role": "danger",
+      "description": "An action that removes data.",
+      "guide": "Use it for Delete. Ask the user to confirm before you run it."
+    }
+  ],
+  "concepts": [
+    {
+      "name": "control",
+      "radius": "control",
+      "border_width": "control",
+      "single_line": true,
+      "focus_ring": true,
+      "layout": {
+        "display": "inline-flex",
+        "align_items": "center",
+        "justify_content": "center",
+        "text_decoration": "none",
+        "cursor": "pointer",
+        "transition": {
+          "property": "background-color",
+          "duration": "fast",
+          "easing": "standard"
+        }
+      },
+      "states": [
+        {
+          "name": "disabled",
+          "text": {
+            "step": "contrast",
+            "alpha": 40
+          },
+          "cursor": "not-allowed"
+        },
+        {
+          "name": "busy",
+          "cursor": "progress"
+        },
+        {
+          "name": "pressed",
+          "fill": "selected",
+          "text": "contrast",
+          "border": "accent"
+        },
+        {
+          "name": "selected",
+          "fill": "selected",
+          "text": "contrast"
+        },
+        {
+          "name": "expanded",
+          "fill": "selected",
+          "text": "contrast"
+        }
+      ],
+      "variants": [
+        {
+          "name": "solid",
+          "fill": "contrast",
+          "text": "surface",
+          "border": "contrast",
+          "states": [
+            {
+              "name": "disabled",
+              "fill": {
+                "step": "contrast",
+                "alpha": 40
+              },
+              "text": "surface",
+              "border": "none"
+            },
+            {
+              "name": "hover",
+              "fill": {
+                "mix": [
+                  "contrast",
+                  "surface"
+                ],
+                "percent": 15
+              }
+            },
+            {
+              "name": "active",
+              "fill": {
+                "mix": [
+                  "contrast",
+                  "surface"
+                ],
+                "percent": 25
+              }
+            }
+          ],
+          "description": "A filled control.",
+          "guide": "Use it for the most important action of a region."
+        },
+        {
+          "name": "outline",
+          "fill": "surface",
+          "text": "contrast",
+          "border": "accent",
+          "states": [
+            {
+              "name": "hover",
+              "fill": "hover"
+            },
+            {
+              "name": "active",
+              "fill": "active"
+            }
+          ],
+          "description": "A control with a border and no fill.",
+          "guide": "Use it for secondary actions next to a solid control."
+        },
+        {
+          "name": "ghost",
+          "fill": "none",
+          "text": "contrast",
+          "states": [
+            {
+              "name": "hover",
+              "fill": "hover"
+            },
+            {
+              "name": "active",
+              "fill": "active"
+            }
+          ],
+          "description": "A control with no fill and no border.",
+          "guide": "Use it in toolbars and for actions with low importance."
+        }
+      ],
+      "sizes": [
+        {
+          "name": "md",
+          "block_size": "control",
+          "padding_inline": "control",
+          "font_size": "control",
+          "gap": "2",
+          "description": "The size of a control.",
+          "guide": "Use it for most controls."
+        },
+        {
+          "name": "sm",
+          "block_size": "control_sm",
+          "padding_inline": "control_sm",
+          "font_size": "small",
+          "gap": "1",
+          "description": "A small control.",
+          "guide": "Use it in dense rows, such as a table, a toolbar or a chip."
+        }
+      ],
+      "description": "An element that starts an action.",
+      "guide": "Use solid for the main action of a region and ghost for toolbars. A part that acts like a button, such as a close button or a tab, takes the concept with a fixed variant (`:concept={control(:ghost)}`) and no prop. Pick a size with `size`; a component that changes a size property sets its private property, such as `--_control-padding-inline: 0` for an icon-only button."
+    },
+    {
+      "name": "field",
+      "radius": "control",
+      "border_width": "control",
+      "focus_ring": true,
+      "states": [
+        {
+          "name": "invalid",
+          "role": "danger",
+          "border": "accent"
+        },
+        {
+          "name": "read_only",
+          "fill": "subtle"
+        },
+        {
+          "name": "disabled",
+          "role": "neutral",
+          "fill": "muted",
+          "text": "contrast_muted",
+          "border": "selected"
+        }
+      ],
+      "variants": [
+        {
+          "name": "standard",
+          "fill": "surface",
+          "text": "contrast",
+          "border": "accent",
+          "states": [
+            {
+              "name": "hover",
+              "border": "contrast_muted"
+            }
+          ],
+          "description": "A field with a border.",
+          "guide": "This is the only field look."
+        }
+      ],
+      "sizes": [
+        {
+          "name": "md",
+          "block_size": "control",
+          "padding_inline": "control",
+          "font_size": "control",
+          "description": "The size of a field.",
+          "guide": "Use it for most fields."
+        },
+        {
+          "name": "sm",
+          "block_size": "control_sm",
+          "padding_inline": "control_sm",
+          "font_size": "small",
+          "description": "A small field.",
+          "guide": "Use it in dense rows, such as a filter bar or a table cell."
+        }
+      ],
+      "description": "A box that holds user input.",
+      "guide": "Use it for every input: text inputs, text areas, selects, comboboxes and date and file inputs. Pick a size with `size`. Its states follow the control: `aria-invalid` (a danger border, on the part or an input inside it), `readonly` or `aria-readonly`, and `disabled` or `aria-disabled`."
+    },
+    {
+      "name": "status",
+      "description": "The look of a state: the colors of its role, an icon and a hidden prefix.",
+      "guide": "Badges, decorated values and notices use it, so a state is never shown by color only. Map a variant to another role to change its colors.",
+      "exposes": [
+        "accent",
+        "hover",
+        "active"
+      ],
+      "variants": [
+        {
+          "name": "neutral",
+          "description": "No particular state.",
+          "guide": "Use it for a plain label, such as a draft.",
+          "role": "neutral",
+          "fill": "subtle",
+          "text": "contrast",
+          "border": "selected"
+        },
+        {
+          "name": "primary",
+          "description": "The brand color, for a label that stands out.",
+          "guide": "Use it for a highlight, not for a state.",
+          "role": "primary",
+          "fill": "subtle",
+          "text": "contrast",
+          "border": "selected"
+        },
+        {
+          "name": "info",
+          "description": "Something to know.",
+          "guide": "Use it for a scheduled or informational state.",
+          "role": "info",
+          "icon": "info",
+          "prefix": "Note:",
+          "fill": "subtle",
+          "text": "contrast",
+          "border": "selected"
+        },
+        {
+          "name": "success",
+          "description": "Something went well.",
+          "guide": "Use it for a done or released state.",
+          "role": "success",
+          "icon": "check-circle",
+          "prefix": "Success:",
+          "fill": "subtle",
+          "text": "contrast",
+          "border": "selected"
+        },
+        {
+          "name": "warning",
+          "description": "Something needs attention.",
+          "guide": "Use it for a state that may become a problem.",
+          "role": "warning",
+          "icon": "warning",
+          "prefix": "Warning:",
+          "fill": "subtle",
+          "text": "contrast",
+          "border": "selected"
+        },
+        {
+          "name": "danger",
+          "description": "Something failed or is at risk.",
+          "guide": "Use it for an error or a blocked state.",
+          "role": "danger",
+          "icon": "alert",
+          "prefix": "Danger:",
+          "fill": "subtle",
+          "text": "contrast",
+          "border": "selected"
+        }
+      ]
+    },
+    {
+      "name": "mark",
+      "description": "The text color of a state, with its accent for a dot or an icon.",
+      "guide": "Decorated values use it: the state shows in the text, not in a fill. Its variants have the names of the status variants, whose icons and prefixes they use.",
+      "exposes": [
+        "accent"
+      ],
+      "variants": [
+        {
+          "name": "neutral",
+          "description": "The text of the neutral role.",
+          "guide": "Use the variant of the same name as the status.",
+          "role": "neutral",
+          "fill": "none",
+          "text": "contrast",
+          "border": "none"
+        },
+        {
+          "name": "primary",
+          "description": "The text of the primary role.",
+          "guide": "Use the variant of the same name as the status.",
+          "role": "primary",
+          "fill": "none",
+          "text": "contrast",
+          "border": "none"
+        },
+        {
+          "name": "info",
+          "description": "The text of the info role.",
+          "guide": "Use the variant of the same name as the status.",
+          "role": "info",
+          "fill": "none",
+          "text": "contrast",
+          "border": "none"
+        },
+        {
+          "name": "success",
+          "description": "The text of the success role.",
+          "guide": "Use the variant of the same name as the status.",
+          "role": "success",
+          "fill": "none",
+          "text": "contrast",
+          "border": "none"
+        },
+        {
+          "name": "warning",
+          "description": "The text of the warning role.",
+          "guide": "Use the variant of the same name as the status.",
+          "role": "warning",
+          "fill": "none",
+          "text": "contrast",
+          "border": "none"
+        },
+        {
+          "name": "danger",
+          "description": "The text of the danger role.",
+          "guide": "Use the variant of the same name as the status.",
+          "role": "danger",
+          "fill": "none",
+          "text": "contrast",
+          "border": "none"
+        }
+      ]
+    }
+  ],
+  "icons": {
+    "plus": {
+      "path": "M12 5v14M5 12h14"
+    },
+    "minus": {
+      "path": "M5 12h14"
+    },
+    "x": {
+      "path": "M18 6 6 18M6 6l12 12"
+    },
+    "check": {
+      "path": "m5 12 5 5L20 7"
+    },
+    "chevron-down": {
+      "path": "m6 9 6 6 6-6"
+    },
+    "chevron-up": {
+      "path": "m18 15-6-6-6 6"
+    },
+    "chevron-left": {
+      "path": "m15 18-6-6 6-6"
+    },
+    "chevron-right": {
+      "path": "m9 18 6-6-6-6"
+    },
+    "chevrons-left": {
+      "path": "m11 17-5-5 5-5M18 17l-5-5 5-5"
+    },
+    "chevrons-right": {
+      "path": "m13 17 5-5-5-5M6 17l5-5-5-5"
+    },
+    "more": {
+      "path": "M3.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M10.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M17.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0"
+    },
+    "more-vertical": {
+      "path": "M10.8 5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M10.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M10.8 19a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0"
+    },
+    "edit": {
+      "path": "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"
+    },
+    "trash": {
+      "path": "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"
+    },
+    "copy": {
+      "path": "M9 9h11v11H9zM5 15H4V4h11v1"
+    },
+    "search": {
+      "path": "m21 21-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z"
+    },
+    "filter": {
+      "path": "M3 5h18l-7 8v6l-4 2v-8Z"
+    },
+    "sort": {
+      "path": "M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"
+    },
+    "sort-asc": {
+      "path": "M12 19V5M5 12l7-7 7 7"
+    },
+    "sort-desc": {
+      "path": "M12 5v14M19 12l-7 7-7-7"
+    },
+    "calendar": {
+      "path": "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"
+    },
+    "clock": {
+      "path": "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z"
+    },
+    "external": {
+      "path": "M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+    },
+    "info": {
+      "path": "M12 16v-4M12 8h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z"
+    },
+    "warning": {
+      "path": "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"
+    },
+    "alert": {
+      "path": "M12 8v4M12 16h.01M8.5 2h7L22 8.5v7L15.5 22h-7L2 15.5v-7Z"
+    },
+    "check-circle": {
+      "path": "m9 12 2 2 4-4M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z"
+    },
+    "grain": {
+      "path": "M12 22V8M12 8c-2-1-3-3-3-5 2 0 3 2 3 5Zm0 0c2-1 3-3 3-5-2 0-3 2-3 5ZM12 13c-2-1-4-2-4-5 2 0 4 2 4 5Zm0 0c2-1 4-2 4-5-2 0-4 2-4 5ZM12 18c-2-1-4-2-4-5 2 0 4 2 4 5Zm0 0c2-1 4-2 4-5-2 0-4 2-4 5Z"
+    },
+    "flask": {
+      "path": "M9 3h6M10 3v6L4.5 19a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 9V3M7 15h10"
+    },
+    "truck": {
+      "path": "M10 17h4V5H2v12h3M14 9h4l4 4v4h-2M7.5 19.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17.5 19.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"
+    },
+    "users": {
+      "path": "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"
+    },
+    "user": {
+      "path": "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"
+    },
+    "settings": {
+      "path": "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"
+    },
+    "home": {
+      "path": "m3 10 9-7 9 7v10a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2Z"
+    },
+    "book": {
+      "path": "M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15ZM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"
+    },
+    "box": {
+      "path": "M21 8 12 3 3 8v8l9 5 9-5ZM3 8l9 5 9-5M12 13v8"
+    },
+    "clipboard": {
+      "path": "M9 2h6v4H9zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 12h6M9 16h4"
+    },
+    "chart": {
+      "path": "M3 3v18h18M7 15l4-4 3 3 6-6"
+    },
+    "board": {
+      "path": "M3 3h18v18H3zM9 3v18M15 3v10"
+    },
+    "list": {
+      "path": "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"
+    },
+    "grid": {
+      "path": "M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"
+    },
+    "table": {
+      "path": "M3 3h18v18H3zM3 9h18M3 15h18M9 3v18"
+    },
+    "timeline": {
+      "path": "M12 2v20M7 6h-4M21 10h-4M7 14H3M21 18h-4M12 6a1 1 0 1 0 0-.01M12 10a1 1 0 1 0 0-.01M12 14a1 1 0 1 0 0-.01M12 18a1 1 0 1 0 0-.01"
+    },
+    "gantt": {
+      "path": "M3 5h8M7 10h10M5 15h6M13 20h8"
+    },
+    "sun": {
+      "path": "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"
+    },
+    "moon": {
+      "path": "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"
+    },
+    "monitor": {
+      "path": "M3 4h18v12H3zM8 20h8M12 16v4"
+    },
+    "rows-2": {
+      "path": "M5 4h14a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM5 13h14a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z"
+    },
+    "rows-3": {
+      "path": "M5 3h14a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM5 10h14a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1ZM5 17h14a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z"
+    },
+    "circle-half": {
+      "path": "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 2v20"
+    },
+    "contrast": {
+      "path": "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 2v20M15.5 2.6v18.8M19 4.9v14.2"
+    },
+    "grip": {
+      "path": "M7.9 5a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0M13.9 5a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0M7.9 12a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0M13.9 12a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0M7.9 19a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0M13.9 19a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0"
+    },
+    "upload": {
+      "path": "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"
+    },
+    "download": {
+      "path": "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"
+    },
+    "file": {
+      "path": "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8ZM14 2v6h6"
+    },
+    "message": {
+      "path": "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2ZM8 9h8M8 13h5"
+    },
+    "file-csv": {
+      "path": "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8ZM14 2v6h6M8 13h2M13 13h3M8 17h2M13 17h3M11.5 12.5l-.5 1.5M11.5 16.5l-.5 1.5"
+    },
+    "file-spreadsheet": {
+      "path": "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8ZM14 2v6h6M8 12h8v7H8zM8 15.5h8M12 12v7"
+    },
+    "image": {
+      "path": "M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM21 15l-5-5L5 21"
+    },
+    "inbox": {
+      "path": "M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6Z"
+    },
+    "menu": {
+      "path": "M3 6h18M3 12h18M3 18h18"
+    },
+    "arrow-left": {
+      "path": "M19 12H5M12 19l-7-7 7-7"
+    },
+    "arrow-right": {
+      "path": "M5 12h14M12 5l7 7-7 7"
+    },
+    "refresh": {
+      "path": "M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5"
+    },
+    "eye": {
+      "path": "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"
+    },
+    "columns": {
+      "path": "M3 3h18v18H3zM9 3v18M15 3v18"
+    },
+    "log-out": {
+      "path": "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"
+    },
+    "command": {
+      "path": "M18 3a3 3 0 0 0-3 3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 0 0 0-6Z"
+    },
+    "thermometer": {
+      "path": "M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0Z"
+    },
+    "droplet": {
+      "path": "M12 2.7 6.3 8.4a8 8 0 1 0 11.4 0Z"
+    },
+    "star": {
+      "path": "m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1Z"
+    },
+    "package": {
+      "path": "m16.5 9.4-9-5.2M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7ZM3.3 7 12 12l8.7-5M12 22V12"
+    },
+    "tag": {
+      "path": "M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8ZM7 7h.01"
+    },
+    "layers": {
+      "path": "m12 2 10 5-10 5L2 7ZM2 17l10 5 10-5M2 12l10 5 10-5"
+    }
+  }
+}
