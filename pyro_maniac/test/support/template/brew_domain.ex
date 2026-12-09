@@ -24,5 +24,11 @@ defmodule PyroManiac.Fixtures.Brew do
     resource PyroManiac.Fixtures.Brew.Tasting
     resource PyroManiac.Fixtures.Brew.Task
     resource PyroManiac.Fixtures.Brew.Chore
+    resource PyroManiac.Fixtures.Brew.Taster
+    resource PyroManiac.Fixtures.Brew.TasterCard
+    resource PyroManiac.Fixtures.Brew.TasterRecipe
+    resource PyroManiac.Fixtures.Brew.Cellar
+    resource PyroManiac.Fixtures.Brew.Supplier
+    resource PyroManiac.Fixtures.Brew.SupplierAddress
   end
 end

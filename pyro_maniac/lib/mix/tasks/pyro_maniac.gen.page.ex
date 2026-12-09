@@ -160,14 +160,17 @@ if Code.ensure_loaded?(Igniter) do
     defp module(nil), do: nil
     defp module(name), do: Igniter.Project.Module.parse(name)
 
+    # snake_case, the names of the template's variables, whatever the case of
+    # the resource's `short_name` and `plural_name` (`:Employee`).
     defp plural(resource) do
       case Ash.Resource.Info.plural_name(resource) do
         nil -> singular(resource) <> "s"
-        name -> to_string(name)
+        name -> name |> to_string() |> Macro.underscore()
       end
     end
 
-    defp singular(resource), do: resource |> Ash.Resource.Info.short_name() |> to_string()
+    defp singular(resource),
+      do: resource |> Ash.Resource.Info.short_name() |> to_string() |> Macro.underscore()
 
     # The columns: the public attributes that the read loads (not the
     # primary key, a list, a map or the key of a `belongs_to`), and the
@@ -200,7 +203,9 @@ if Code.ensure_loaded?(Igniter) do
 
     defp list(p) do
       var = p.plural
-      row = String.first(p.singular)
+      # The row's variable is the singular: a short name (`p`, `a`) may be a
+      # name of the generated code.
+      row = p.singular
       title = humanize(p.plural)
       sort = if p.sort, do: " sort #{p.label}", else: ""
 
@@ -211,8 +216,15 @@ if Code.ensure_loaded?(Igniter) do
           ],
           else: []
 
+      # The label links to the record page; a label that is not a column (a
+      # calculation) is the first column.
+      fields =
+        if List.keymember?(p.fields, p.label, 0),
+          do: p.fields,
+          else: Enum.take([{p.label, :label} | p.fields], @columns)
+
       columns =
-        Enum.map(p.fields, fn
+        Enum.map(fields, fn
           {name, _kind} when name == p.label ->
             ~s|<:col :pm-column={:#{name}} :let={#{row}}><Link :pm-to="#{short(p.record)}(id: {#{row}.id})" :pm-open-in="modal">{#{row}.#{name}}</Link></:col>|
 
@@ -223,7 +235,7 @@ if Code.ensure_loaded?(Igniter) do
       """
       @moduledoc \"\"\"
       The #{String.downcase(title)}: a filter bar and a table of them, each
-      linked to its page; New #{String.downcase(humanize(p.singular))} opens the create form.
+      linked to its page#{if p.create, do: "; New #{String.downcase(humanize(p.singular))} opens the create form", else: ""}.
       \"\"\"
       use #{inspect(p.app)}, :component
       alias #{inspect(p.resource)}
@@ -236,11 +248,7 @@ if Code.ensure_loaded?(Igniter) do
 
         template ~PYRO\"\"\"
         <div>
-          <PageHeader title=#{inspect(title)}>
-            <:actions>
-      #{indent(create, 8)}
-            </:actions>
-          </PageHeader>
+      #{indent(header("title=#{inspect(title)}", create), 4)}
           <FilterBar :pm-bind="f" />
           <DataTable label=#{inspect(title)} :pm-read="#{var} <- #{p.alias}.#{p.read} where {f}#{sort} page 25">
       #{indent(columns, 6)}
@@ -273,7 +281,7 @@ if Code.ensure_loaded?(Igniter) do
 
       """
       @moduledoc \"\"\"
-      A #{String.downcase(title)}: its fields; Edit opens the update form.
+      #{article(title)} #{String.downcase(title)}: its fields#{if p.update, do: "; Edit opens the update form", else: ""}.
       \"\"\"
       use #{inspect(p.app)}, :component
       alias #{inspect(p.resource)}
@@ -286,11 +294,7 @@ if Code.ensure_loaded?(Igniter) do
 
         template ~PYRO\"\"\"
         <div :pm-get="#{var} <- #{p.alias}.#{p.read} where id == {param(:id)}">
-          <PageHeader title={#{var}.#{p.label}}>
-            <:actions>
-      #{indent(actions, 8)}
-            </:actions>
-          </PageHeader>
+      #{indent(header("title={#{var}.label}", actions), 4)}
       #{indent(values, 4)}
         </div>
         \"\"\"
@@ -299,9 +303,20 @@ if Code.ensure_loaded?(Igniter) do
     end
 
     defp value(var, name, kind) when kind in [:string, :id], do: "#{var}.#{name}"
-    defp value(var, name, _kind), do: "text(#{var}.#{name})"
+    defp value(var, name, _kind), do: "pm_text(#{var}.#{name})"
 
     defp indent(lines, n), do: Enum.map_join(lines, "\n", &(String.duplicate(" ", n) <> &1))
+
+    # A `PageHeader`, with its `:actions` slot when there are actions.
+    defp header(title, []), do: ["<PageHeader #{title} />"]
+
+    defp header(title, actions),
+      do:
+        ["<PageHeader #{title}>", "  <:actions>"] ++
+          Enum.map(actions, &("    " <> &1)) ++ ["  </:actions>", "</PageHeader>"]
+
+    defp article(word),
+      do: if(String.match?(word, ~r/^[aeiouAEIOU]/), do: "An", else: "A")
 
     defp short(module), do: module |> Module.split() |> List.last()
 

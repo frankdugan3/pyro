@@ -29,7 +29,8 @@ defmodule PyroManiac.Template.Ash.Query do
     * `where` - nil or a condition: `{:and, [c]}`, `{:or, [c]}`, `{:not,
       c}`, `{:cmp, op, path, value}` (`op` one of `:==`, `:!=`, `:<`,
       `:<=`, `:>`, `:>=`), `{:in, path, value, negated?}`, `{:call, fun,
-      path, value | nil, pos}`, `{:filter, %Expr{}, pos}`, `{:truthy, path}`;
+      path, value | nil, pos}`, `{:filter, %Expr{}, pos}`, `{:truthy, path}`,
+      `{:calc, path, [{argument, value}], pos}` (a calculation with arguments);
     * a path - `%{names: [atom], at: pos}`;
     * a value - `{:hole, %Expr{}, pos}`, `{:lit, kind, value, text, pos}`
       (`kind` one of `:atom`, `:integer`, `:float`, `:string`, `:date`,
@@ -503,6 +504,18 @@ defmodule PyroManiac.Template.Ash.Query do
     end
   end
 
+  # A calculation with arguments that gives a boolean:
+  # `contains_value(value: {x})`.
+  defp primary(
+         [{:name, calc, start, _}, {:punct, "(", _, _}, {:key, _, _, _} | _] = tokens,
+         state
+       ) do
+    [_, _ | rest] = tokens
+    {args, rest} = calc_args(rest, state, calc, start, [])
+    p = %{names: [String.to_atom(calc)], at: pos(state, start)}
+    {{:calc, p, args, pos(state, start)}, rest}
+  end
+
   defp primary([{:name, fun, start, _}, {:punct, "(", _, _} | _], _state),
     do:
       fail(
@@ -541,6 +554,20 @@ defmodule PyroManiac.Template.Ash.Query do
     do: fail("A condition starts with a field, `not`, `(`, a function or a `{filter}`.", t)
 
   defp primary([], state), do: fail("A condition is missing here.", state.size)
+
+  defp calc_args([{:key, key, _, _} | rest], state, calc, start, acc) do
+    {value, rest} = value(rest, state)
+    acc = [{String.to_atom(key), value} | acc]
+
+    case rest do
+      [{:punct, ",", _, _} | rest] -> calc_args(rest, state, calc, start, acc)
+      [{:punct, ")", _, _} | rest] -> {Enum.reverse(acc), rest}
+      _ -> fail("`#{calc}(...)` takes its arguments by name and ends with `)`.", start)
+    end
+  end
+
+  defp calc_args(_tokens, _state, calc, start, _acc),
+    do: fail("`#{calc}(...)` takes its arguments by name: `#{calc}(name: {value})`.", start)
 
   defp operators_help,
     do:
@@ -737,6 +764,11 @@ defmodule PyroManiac.Template.Ash.Query do
 
   def format_condition({:call, fun, p, v, _}, opts, _),
     do: "#{fun}(#{format_path(p)}, #{format_value(v, opts)})"
+
+  def format_condition({:calc, p, args, _}, opts, _),
+    do:
+      "#{format_path(p)}(" <>
+        Enum.map_join(args, ", ", fn {k, v} -> "#{k}: #{format_value(v, opts)}" end) <> ")"
 
   def format_condition({:filter, e, _}, opts, _), do: Syntax.hole(e, opts)
   def format_condition({:truthy, p}, _opts, _), do: format_path(p)

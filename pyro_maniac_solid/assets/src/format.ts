@@ -24,6 +24,10 @@ export interface FormatOptions {
   unit?: string | null;
   /** The top of the scale of a `rating`. */
   outOf?: number | null;
+  /** The fewest digits after the decimal point of a number (`format(x, :number, min_fraction: 2)`): `7.50`. */
+  minFraction?: number | null;
+  /** The most digits after the decimal point of a number. */
+  maxFraction?: number | null;
 }
 
 /** The formats of the values, in the locale and the zone of the page. */
@@ -51,6 +55,12 @@ export function createPresenter(f: Format, t: Translate): Presenter {
 
   const present = (value: unknown, opts: FormatOptions = {}): string | null => {
     if (value === null || value === undefined || value === '') return null;
+    // The digits after the point: the column's (`min_fraction`, `max_fraction`), else `max` of the kind.
+    const fraction = (max: number) => {
+      const minFraction = opts.minFraction ?? undefined;
+      const maxFraction = opts.maxFraction ?? Math.max(max, minFraction ?? 0);
+      return minFraction === undefined ? { maxFraction } : { minFraction, maxFraction };
+    };
 
     if (Array.isArray(value)) {
       const items = value.map((item) => present(item, { ...opts, type: null })).filter((v): v is string => v !== null);
@@ -82,18 +92,18 @@ export function createPresenter(f: Format, t: Translate): Presenter {
       case 'float':
       case 'decimal': {
         const n = Number(value);
-        return Number.isNaN(n) ? String(value) : f.number(n, { maxFraction: 6 });
+        return Number.isNaN(n) ? String(value) : f.number(n, fraction(6));
       }
       case 'enum':
         return t(humanize(String(value)));
       // The meanings of ash_localize's types (`PyroManiac.Localize`).
       case 'percent':
-        return f.number(String(value), { style: 'percent', maxFraction: 2 }) || String(value);
+        return f.number(String(value), { style: 'percent', ...fraction(2) }) || String(value);
       case 'unit': {
         const unit = opts.unit ?? '';
-        const text = f.unit(String(value), { unit: unit as Parameters<Format['unit']>[1]['unit'], maxFraction: 3 });
+        const text = f.unit(String(value), { unit: unit as Parameters<Format['unit']>[1]['unit'], ...fraction(3) });
         // A CLDR unit that `Intl` does not know: the number and the unit's name.
-        return text || `${f.number(String(value), { maxFraction: 3 })} ${unit}`.trim();
+        return text || `${f.number(String(value), fraction(3))} ${unit}`.trim();
       }
       case 'rating':
         return opts.outOf ? `${f.number(String(value), { maxFraction: 1 })} / ${f.number(opts.outOf)}` : f.number(String(value));

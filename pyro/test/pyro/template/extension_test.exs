@@ -261,10 +261,13 @@ defmodule Pyro.Template.ExtensionTest do
                "Pyro.Test.Extension binds `name` in the whole template, but it is a prop of the component. Give one of them another name."
              ]
 
-      assert [message] = messages(check(~S(<b :t-as="props">x</b>)))
+      assert [message] = messages(check(~S(<b :t-as="pyro_props">x</b>)))
 
       assert message =~
-               "Pyro.Test.Extension binds `props`: `props` is a name of the generated Solid code"
+               "Pyro.Test.Extension binds `pyro_props`: `pyro_props` is a name of the generated Solid code"
+
+      # The Solid output's own locals have a `pyro` prefix: `props` is free.
+      assert messages(check(~S(<b :t-as="props">x</b>))) == []
     end
 
     test "check rewrites a node: `:t-greet` fills the leaf's `text`, which Pyro types" do

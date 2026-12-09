@@ -40,7 +40,7 @@ defmodule Pyro.Solid.AppTest do
     assert tsx =~ ~s(import { BatchRow } from "./batch-row";)
     # No class names but the root's, from the app's prefix.
     assert [_] = Regex.scan(~r/class=/, tsx)
-    assert tsx =~ ~s(class={["brew-batch-list", p.class]})
+    assert tsx =~ ~s(class={["brew-batch-list", pyroP.class]})
 
     # Every component has a stylesheet: its root's base rules, and its style.
     {"batch-list.css", list_css} = Emitter.css(@app, Pyro.TestApp.BatchList)

@@ -47,6 +47,15 @@ describe('the presentation of a value', () => {
     expect(p.size(1536)).toBe('1.5 KB');
   });
 
+  // A column's number options (`min_fraction`, `max_fraction`): 7.5 hours is `7.50`.
+  it('formats a number with the digits after the point that the column gives', () => {
+    const p = presenterIn('en', 'Etc/UTC');
+    expect(p.present('7.5', { type: 'decimal', minFraction: 2, maxFraction: 2 })).toBe('7.50');
+    expect(p.present('7.256', { type: 'decimal', minFraction: 2, maxFraction: 2 })).toBe('7.26');
+    expect(p.present('7', { type: 'decimal', minFraction: 2 })).toBe('7.00');
+    expect(p.present('7.123456789', { type: 'decimal', minFraction: 2 })).toBe('7.123457');
+  });
+
   it('formats in the locale and the time zone of the LocaleProvider', () => {
     const p = presenterIn('de', 'Europe/Berlin');
     expect(p.present('2026-11-12', { type: 'date' })).toBe('12.11.2026');

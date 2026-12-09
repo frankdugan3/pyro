@@ -3,7 +3,7 @@ defmodule PyroManiac.Template.Ash.SolidCall do
   The Solid lowering of `:pm-call` (`PyroManiac.Template.Ash.Call`), through
   `createCall` of `pyro-maniac-solid`:
 
-      const callL4C9 = createCall<{ late: number; volume: string }>({
+      const callL4C9 = pyroCreateCall<{ late: number; volume: string }>({
         action: "statsBatches",
         resource: "MyApp.Batch",
         fields: ["late", "volume"],
@@ -46,7 +46,7 @@ defmodule PyroManiac.Template.Ash.SolidCall do
         ["realtime: true", "channel: #{Jason.encode!(SolidLive.channel(ctx))}"]
 
     lines =
-      ["const #{name} = createCall#{generic}({"] ++
+      ["const #{name} = pyroCreateCall#{generic}({"] ++
         Enum.map(options, &"  #{&1},") ++
         ["});", "const #{value_const(d)} = () => #{name}.data();"]
 

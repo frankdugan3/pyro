@@ -36,10 +36,10 @@ defmodule PyroManiac.Template.CallTest do
       </div>
       """)
 
-    assert tsx =~ ~s|import { createCall } from "pyro-maniac-solid";|
+    assert tsx =~ ~s|import { createCall as pyroCreateCall } from "pyro-maniac-solid";|
     # The value is typed by the action's `returns`.
     assert tsx =~
-             ~r/const callL1C\d+ = createCall<\{ late: number; volume\?: number; byStage\?: \{ stage\?: string; n\?: number \}\[\] \}>\(\{/
+             ~r/const callL1C\d+ = pyroCreateCall<\{ late: number; volume\?: number; byStage\?: \{ stage\?: string; n\?: number \}\[\] \}>\(\{/
 
     assert tsx =~ ~s|action: "batchStats"|
     assert tsx =~ ~s|resource: "PyroManiac.Fixtures.Brew.Batch"|

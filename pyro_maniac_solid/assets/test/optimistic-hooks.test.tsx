@@ -99,6 +99,57 @@ describe('an inline cell edit', () => {
   });
 });
 
+describe('an inline edit of a list', () => {
+  // A list of enum values: a multi-select Combobox with the values' labels; it saves the list.
+  it('edits a list of enum values with a multi-select and sends the list', async () => {
+    const update = vi.fn(async () => ({ success: true, data: { id: 'b1', hops: ['citra', 'mosaic'], version: 4 } }) as RpcResult<unknown>);
+    let read!: Read<{ id: string; hops: string[]; version: number }>;
+    let edits!: Edits;
+    mount({ listBatches: async () => page([{ id: 'b1', hops: ['citra', 'mosaic'], version: 3 }]), updateBatch: update }, () => {
+      read = createRead({ action: 'listBatches', resource: 'App.Batch', fields: ['id', 'hops', 'version'] });
+      edits = createEdits({
+        columns: {
+          hops: {
+            resource: 'App.Batch',
+            action: 'update',
+            rpc: 'updateBatch',
+            client: 'hops',
+            spec: {
+              name: 'hops',
+              kind: 'list',
+              label: 'Hops',
+              options: [
+                { value: 'citra', label: 'Citra' },
+                { value: 'mosaic', label: 'Mosaic' },
+              ],
+            },
+            version: 'version',
+            read: 'listBatches',
+          },
+        },
+        managed: true,
+      });
+      return () => (read.rows.length ? edits.editor({ row: read.rows[0], column: 'hops' }) : null);
+    });
+    await settle();
+
+    edits.start()({ id: 'b1', column: 'hops' });
+    await settle();
+    const editor = document.querySelector('[data-part="cell-editor"]')!;
+    expect(editor.querySelector('[role="combobox"]')).not.toBeNull();
+    expect(editor.textContent).toContain('Citra');
+    expect(editor.textContent).toContain('Mosaic');
+
+    // A chip's Remove button takes the value out.
+    const remove = [...editor.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? '').includes('Mosaic'))!;
+    fireEvent.click(remove);
+    flush();
+    edits.commit()({ id: 'b1', column: 'hops' });
+    await settle();
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ identity: 'b1', input: { hops: ['citra'], expectedVersion: 3 } }));
+  });
+});
+
 describe('comments', () => {
   it('a post shows at once at the end of the thread, until the thread has it', async () => {
     let thread = [{ id: 'c1', body: 'First', insertedAt: '2026-12-01T10:00:00Z', authorId: 'u2', authorName: 'Ben' }];

@@ -27,6 +27,13 @@ defmodule PyroManiac.Fixtures.Brew.Recipe do
 
   relationships do
     has_many :batches, PyroManiac.Fixtures.Brew.Batch, public?: true
+
+    # The way back of `Taster.recipes`, through which a read of it filters.
+    many_to_many :tasters, PyroManiac.Fixtures.Brew.Taster,
+      through: PyroManiac.Fixtures.Brew.TasterRecipe,
+      source_attribute_on_join_resource: :recipe_id,
+      destination_attribute_on_join_resource: :taster_id,
+      public?: true
   end
 
   actions do
@@ -176,6 +183,9 @@ defmodule PyroManiac.Fixtures.Brew.Batch do
       constraints: [one_of: Enum.map(1..60, &:"lot_#{&1}")]
 
     attribute :version, :integer, public?: true, allow_nil?: false, default: 1
+
+    # A field that a template cannot read, which a column still loads.
+    attribute :extras, :map, public?: true
   end
 
   relationships do
@@ -186,6 +196,8 @@ defmodule PyroManiac.Fixtures.Brew.Batch do
 
   aggregates do
     count :test_count, :quality_tests, public?: true
+    # An aggregate whose type is its field's (`Ash.Resource.Info.aggregate_type/2`).
+    first :recipe_name, :recipe, :name, public?: true
   end
 
   calculations do
@@ -453,5 +465,224 @@ defmodule PyroManiac.Fixtures.Brew.Chore do
       primary? true
       pagination keyset?: true, countable: true, required?: false
     end
+  end
+end
+
+defmodule PyroManiac.Fixtures.Brew.Taster do
+  @moduledoc false
+  # A resource with a capitalized `short_name` and `plural_name`, and a
+  # calculation as its label (`mix pyro_maniac.gen.page`).
+  use Ash.Resource,
+    domain: PyroManiac.Fixtures.Brew,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [PyroManiac.Resource, AshTypescript.Resource]
+
+  pyro_maniac do
+    default_label :full_name
+    expose :read
+  end
+
+  typescript do
+    type_name("FixtureTaster")
+  end
+
+  resource do
+    short_name :Taster
+    plural_name :Tasters
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :first_name, :string, allow_nil?: false, public?: true
+    attribute :last_name, :string, allow_nil?: false, public?: true
+  end
+
+  relationships do
+    has_one :card, PyroManiac.Fixtures.Brew.TasterCard, public?: true
+
+    # A many-to-many that a read follows (`{taster}.recipes`).
+    many_to_many :recipes, PyroManiac.Fixtures.Brew.Recipe,
+      through: PyroManiac.Fixtures.Brew.TasterRecipe,
+      source_attribute_on_join_resource: :taster_id,
+      destination_attribute_on_join_resource: :recipe_id,
+      public?: true
+  end
+
+  calculations do
+    calculate :full_name, :string, expr(first_name <> " " <> last_name), public?: true
+
+    # A condition with an argument (`where named?(first: {name})`).
+    calculate :named?, :boolean, expr(first_name == ^arg(:first)) do
+      public? true
+      argument :first, :string, allow_nil?: false
+    end
+  end
+
+  actions do
+    defaults [:read]
+  end
+end
+
+defmodule PyroManiac.Fixtures.Brew.TasterCard do
+  @moduledoc false
+  # The one card of a taster (`has_one`): a `:pm-get` reads it by
+  # `taster_id`, which is unique through the relationship.
+  use Ash.Resource,
+    domain: PyroManiac.Fixtures.Brew,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [PyroManiac.Resource, AshTypescript.Resource]
+
+  pyro_maniac do
+    default_label :code
+    expose :read
+  end
+
+  typescript do
+    type_name("FixtureTasterCard")
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :code, :string, allow_nil?: false, public?: true
+  end
+
+  relationships do
+    belongs_to :taster, PyroManiac.Fixtures.Brew.Taster, allow_nil?: false, public?: true
+  end
+
+  actions do
+    defaults [:read]
+  end
+end
+
+defmodule PyroManiac.Fixtures.Brew.TasterRecipe do
+  @moduledoc false
+  # The join of `Taster.recipes`.
+  use Ash.Resource,
+    domain: PyroManiac.Fixtures.Brew,
+    data_layer: Ash.DataLayer.Ets
+
+  attributes do
+    uuid_primary_key :id
+  end
+
+  relationships do
+    belongs_to :taster, PyroManiac.Fixtures.Brew.Taster, allow_nil?: false, public?: true
+    belongs_to :recipe, PyroManiac.Fixtures.Brew.Recipe, allow_nil?: false, public?: true
+  end
+
+  actions do
+    defaults [:read, :create]
+  end
+end
+
+defmodule PyroManiac.Fixtures.Brew.Cellar do
+  @moduledoc false
+  # Cellars in cellars: a `belongs_to` of the resource to itself without an
+  # Ordering, a tree by `:pm-tree={:parent}` sorted by name.
+  use Ash.Resource,
+    domain: PyroManiac.Fixtures.Brew,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [PyroManiac.Resource, AshTypescript.Resource]
+
+  pyro_maniac do
+    default_label :name
+
+    expose :read do
+      sort [:name]
+    end
+  end
+
+  typescript do
+    type_name("FixtureCellar")
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :name, :string, allow_nil?: false, public?: true
+  end
+
+  relationships do
+    belongs_to :parent, __MODULE__, public?: true
+    belongs_to :keeper, PyroManiac.Fixtures.Brew.Staff, public?: true
+  end
+
+  actions do
+    defaults [:read]
+  end
+end
+
+defmodule PyroManiac.Fixtures.Brew.Supplier do
+  @moduledoc false
+  # A supplier and its one address (`has_one`), which its create and update
+  # take as a map: the nested form of `:pm-input={a <- :address}`. Its tags
+  # (texts) and grades (enum values) are list fields.
+  use Ash.Resource,
+    domain: PyroManiac.Fixtures.Brew,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [PyroManiac.Resource, AshTypescript.Resource]
+
+  pyro_maniac do
+    default_label :name
+    expose [:read, :create, :update]
+  end
+
+  typescript do
+    type_name("FixtureSupplier")
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :name, :string, allow_nil?: false, public?: true
+    attribute :tags, {:array, :string}, public?: true, default: []
+
+    attribute :grades, {:array, :atom},
+      public?: true,
+      default: [],
+      constraints: [items: [one_of: [:malt, :hops, :yeast]]]
+  end
+
+  relationships do
+    has_one :address, PyroManiac.Fixtures.Brew.SupplierAddress, public?: true
+  end
+
+  actions do
+    defaults [:read]
+
+    create :create do
+      primary? true
+      accept [:name]
+      argument :address, :map
+      change manage_relationship(:address, type: :create)
+    end
+
+    update :update do
+      primary? true
+      require_atomic? false
+      accept [:name, :tags, :grades]
+      argument :address, :map
+      change manage_relationship(:address, type: :direct_control)
+    end
+  end
+end
+
+defmodule PyroManiac.Fixtures.Brew.SupplierAddress do
+  @moduledoc false
+  use Ash.Resource,
+    domain: PyroManiac.Fixtures.Brew,
+    data_layer: Ash.DataLayer.Ets
+
+  attributes do
+    uuid_primary_key :id
+    attribute :street, :string, allow_nil?: false, public?: true
+    attribute :city, :string, public?: true
+  end
+
+  relationships do
+    belongs_to :supplier, PyroManiac.Fixtures.Brew.Supplier, public?: true
+  end
+
+  actions do
+    defaults [:read, :destroy, create: [:street, :city], update: [:street, :city]]
   end
 end

@@ -715,11 +715,18 @@ export function createTableValue(options: TableOptions): TableValue {
 
 // The page ------------------------------------------------------------------------
 
-/** A Pagination's value: the page (from 1), its size, and the total of records. */
+/**
+ * A Pagination's value: the page (from 1), its size, and the total of
+ * records. A pager of a read with keyset pagination (`keyset`) also has
+ * the keyset that its page starts `after` or ends `before`.
+ */
 export interface Page {
   page: number;
   size: number;
   total: number | undefined;
+  keyset?: true;
+  after?: string;
+  before?: string;
 }
 
 export interface PageOptions {
@@ -727,7 +734,20 @@ export interface PageOptions {
   key: string;
   /** The size of a page, unless the user chose another. */
   size: number;
+  /**
+   * The read pages by keyset (it has no offset pagination): the pager turns
+   * to the page before or after only (`pager=3&pager[after]=…`), and has no
+   * page count.
+   */
+  keyset?: boolean;
   router?: RouterAdapter | null;
+}
+
+/** Where the read's page is in its records: whether there is a page after it, and the keysets of its first and last record. */
+export interface PageEnds {
+  hasMore: boolean;
+  previousPage: string | null | undefined;
+  nextPage: string | null | undefined;
 }
 
 export interface PageValue extends ListValue<Page> {
@@ -737,6 +757,12 @@ export interface PageValue extends ListValue<Page> {
   reset(): void;
   /** The total of records (the read's count). */
   setTotal(total: number | undefined): void;
+  /** The read's page: whether there is one after it, and its keysets (`followRead`). */
+  setEnds(ends: PageEnds): void;
+  /** Pagination's `has_previous`. */
+  hasPrevious(): boolean;
+  /** Pagination's `has_next`. */
+  hasNext(): boolean;
   /**
    * Pagination's `page_href`: the URL of the page with `{page}` for the
    * number, the other values of the URL kept (`/batches?f[stage]=planned&pager={page}`).
@@ -761,19 +787,32 @@ const positive = (text: string | undefined) => {
 /** The page of a Pagination. */
 export function createPageValue(options: PageOptions): PageValue {
   const sizeKey = `${options.key}[size]`;
-  const position = createUrlValue<{ page: number; size: number }>({
+  const afterKey = `${options.key}[after]`;
+  const beforeKey = `${options.key}[before]`;
+  const keyset = options.keyset === true;
+  type Position = { page: number; size: number; after?: string; before?: string };
+  const position = createUrlValue<Position>({
     key: options.key,
-    decode: (params) => ({
-      page: positive(params.find(([name]) => name === options.key)?.[1]) ?? 1,
-      size: positive(params.find(([name]) => name === sizeKey)?.[1]) ?? options.size,
-    }),
+    decode: (params) => {
+      const get = (key: string) => params.find(([name]) => name === key)?.[1];
+      const size = positive(get(sizeKey)) ?? options.size;
+      const page = positive(get(options.key)) ?? 1;
+      if (!keyset) return { page, size };
+      const after = get(afterKey) || undefined;
+      const before = after ? undefined : get(beforeKey) || undefined;
+      // A page past the first is reached by its keyset only.
+      return page > 1 && (after || before) ? { page, size, ...(after ? { after } : { before }) } : { page: 1, size };
+    },
     encode: (v) => [
       ...(v.page > 1 ? ([[options.key, String(v.page)]] as [string, string][]) : []),
       ...(v.size !== options.size ? ([[sizeKey, String(v.size)]] as [string, string][]) : []),
+      ...(v.page > 1 && v.after ? ([[afterKey, v.after]] as [string, string][]) : []),
+      ...(v.page > 1 && v.before ? ([[beforeKey, v.before]] as [string, string][]) : []),
     ],
     router: options.router,
   });
   const [total, setTotal] = createSignal<number | undefined>(undefined);
+  const [ends, setEnds] = createSignal<PageEnds>({ hasMore: false, previousPage: null, nextPage: null });
   const router = routerOf(options.router);
 
   // `{page}` stays as it is: URLSearchParams would encode its braces.
@@ -788,39 +827,73 @@ export function createPageValue(options: PageOptions): PageValue {
     return `${location.pathname}?${rest ? `${rest}&` : ''}${encodeURIComponent(options.key)}={page}`;
   };
 
-  if (router && typeof document !== 'undefined') followPageLinks(router, options.key);
+  if (router && typeof document !== 'undefined' && !keyset) followPageLinks(router, options.key);
 
-  const value = (): Page => ({ ...position.value(), total: total() });
+  const value = (): Page => {
+    const { page, size, after, before } = position.value();
+    if (!keyset) return { page, size, total: total() };
+    return { page, size, total: total(), keyset: true, ...(after ? { after } : {}), ...(before ? { before } : {}) };
+  };
+  // A keyset read turns to the page before or after only.
   const pageCount = () => {
     const t = total();
-    return t === undefined ? undefined : Math.max(1, Math.ceil(t / position.value().size));
+    return keyset || t === undefined ? undefined : Math.max(1, Math.ceil(t / position.value().size));
   };
   const go = (page: number) => {
     const current = untrack(position.value);
     const count = untrack(pageCount);
     const next = Math.max(1, count === undefined ? page : Math.min(page, count));
-    if (next !== current.page) position.set({ ...current, page: next });
+    if (next !== current.page) position.set({ page: next, size: current.size });
+  };
+  const turn = (by: 1 | -1) => {
+    const current = untrack(position.value);
+    if (!keyset) return go(current.page + by);
+    const { previousPage, nextPage } = untrack(ends);
+    if (by === -1) {
+      if (current.page <= 1) return;
+      if (current.page === 2 || !previousPage) return position.set({ page: 1, size: current.size });
+      return position.set({ page: current.page - 1, size: current.size, before: previousPage });
+    }
+    if (nextPage && untrack(hasNext)) position.set({ page: current.page + 1, size: current.size, after: nextPage });
+  };
+  const hasPrevious = () => position.value().page > 1;
+  // A page read `before` a keyset has pages after it; `hasMore` is about the pages before it.
+  const hasNext = () => {
+    const count = pageCount();
+    if (count !== undefined) return position.value().page < count;
+    return position.value().before !== undefined || ends().hasMore;
   };
 
   const handlers = {
-    page: (detail: { page: number }) => go(detail.page),
-    previous: () => go(untrack(position.value).page - 1),
-    next: () => go(untrack(position.value).page + 1),
+    page: (detail: { page: number }) => {
+      const current = untrack(position.value).page;
+      if (!keyset) return go(detail.page);
+      if (detail.page === current + 1) turn(1);
+      else if (detail.page === current - 1) turn(-1);
+      else if (detail.page === 1) go(1);
+    },
+    previous: () => turn(-1),
+    next: () => turn(1),
     size: (detail: { size: number }) => position.set({ page: 1, size: detail.size }),
   };
 
   return {
     value,
-    set: (v) => position.set({ page: v.page, size: v.size }),
+    set: (v) => position.set({ page: v.page, size: v.size, ...(v.after ? { after: v.after } : {}), ...(v.before ? { before: v.before } : {}) }),
     subscribe: position.subscribe,
     pageCount,
     reset: () => {
       const current = untrack(position.value);
-      if (current.page !== 1) position.put({ ...current, page: 1 });
+      if (current.page !== 1) position.put({ page: 1, size: current.size });
     },
     setTotal: (t) => {
       setTotal(t);
     },
+    setEnds: (e) => {
+      setEnds(e);
+    },
+    hasPrevious,
+    hasNext,
     href,
     on: () => handlers,
   };
@@ -920,6 +993,12 @@ export function followRead<T extends { id: string }>(read: Read<T>, options: Fol
       () => read.count,
       (count) => {
         page.setTotal(count);
+      },
+    );
+    createEffect(
+      () => ({ hasMore: read.hasMore, previousPage: read.previousPage, nextPage: read.nextPage }),
+      (ends) => {
+        page.setEnds(ends);
       },
     );
   }

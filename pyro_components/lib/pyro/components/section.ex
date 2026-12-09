@@ -22,9 +22,10 @@ defmodule Pyro.Components.Section do
     a short text in the `description` slot and the buttons in the `actions`
     slot. A `collapsible` section is a disclosure: its heading is a button
     with `aria-expanded`, and the content hides when it closes. Without
-    `open`, the section keeps its own state, open at the start. With `open`,
-    the caller owns the state: a press sends `toggle` with the next value,
-    and the caller sets `open` to it.
+    `open`, the section keeps its own state, which starts at `default_open`
+    (open unless it is false). With `open`, the caller owns the state: a
+    press sends `toggle` with the next value, and the caller sets `open` to
+    it.
     """
 
     prop :title, :string,
@@ -45,6 +46,11 @@ defmodule Pyro.Components.Section do
       doc:
         "Whether a collapsible section is open. Without a value, the section keeps its own state."
 
+    prop :default_open, :boolean,
+      default: true,
+      doc:
+        "Whether a collapsible section without `open` is open at the start. After that, the section keeps its own state."
+
     slot :actions, doc: "The actions of the section, such as Add."
     slot :description, doc: "A short text under the heading."
     slot :inner_block, doc: "The content of the section."
@@ -53,11 +59,34 @@ defmodule Pyro.Components.Section do
       detail: [open: :boolean],
       doc: "The user opened or closed a collapsible section. The detail holds the next value."
 
-    state :own_open, :boolean, default: true, doc: "Whether the section is open, without `open`."
+    state :toggled, :boolean,
+      default: false,
+      doc: "Whether the user turned a section without `open` from its `default_open`."
 
     action :toggle do
-      set :own_open, not if(open == nil, do: own_open, else: open)
-      emit :toggle, open: own_open
+      set :toggled, if(open == nil, do: not toggled, else: toggled)
+
+      emit :toggle, open: if(open == nil, do: shown(open, default_open, toggled), else: not open)
+    end
+
+    helper :shown do
+      arg :open, {:optional, :boolean}
+      arg :default_open, :boolean
+      arg :toggled, :boolean
+      returns :boolean
+      doc "Whether the section shows: `open`, else `default_open` unless the user turned it."
+
+      examples [
+        {[nil, true, false], true},
+        {[nil, false, true], true},
+        {[false, true, true], false}
+      ]
+
+      body do:
+             if(open == nil,
+               do: if(toggled, do: not default_open, else: default_open),
+               else: open
+             )
     end
 
     helper :heading do
@@ -77,7 +106,7 @@ defmodule Pyro.Components.Section do
             :if={collapsible}
             type="button"
             :part="toggle"
-            aria-expanded={if open == nil, do: own_open, else: open}
+            aria-expanded={shown(open, default_open, toggled)}
             aria-controls={id_of(:content)}
             :on-click={toggle()}
           >
@@ -92,7 +121,7 @@ defmodule Pyro.Components.Section do
       <div
         :part="content"
         id={id_of(:content)}
-        hidden={collapsible and not if(open == nil, do: own_open, else: open)}
+        hidden={collapsible and not shown(open, default_open, toggled)}
       >
         <:slot />
       </div>
@@ -230,6 +259,14 @@ defmodule Pyro.Components.Section do
         part :content
       end
 
+      story :closed_at_first do
+        props title: "Fermentation", collapsible: true, default_open: false
+        slots inner_block: "Two days at 20 °C."
+        handles [:toggle]
+        part :toggle
+        part :content
+      end
+
       story :description do
         props title: "Recipe", level: 4
         slots inner_block: "Mix the flour and the water.", description: "For one loaf."
@@ -243,6 +280,12 @@ defmodule Pyro.Components.Section do
         click part: :toggle
         emitted :toggle, open: false
         focused part: :toggle
+        click part: :toggle
+        emitted :toggle, open: true
+      end
+
+      behavior "a section closed at first opens on the toggle" do
+        story :closed_at_first
         click part: :toggle
         emitted :toggle, open: true
       end

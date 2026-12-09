@@ -38,12 +38,14 @@ defmodule Pyro.Components do
       Pyro.Components.PageHeader,
       Pyro.Components.Skeleton,
       Pyro.Components.FormGrid,
+      Pyro.Components.Table,
       # Group 3, client behavior (plans/dsl.md 8.4):
       Pyro.Components.Section,
       Pyro.Components.Pagination,
       Pyro.Components.Toolbar,
       Pyro.Components.Popover,
       Pyro.Components.Preferences,
+      Pyro.Components.CopyButton,
       # Group 4, families (plans/dsl.md 8.5):
       Pyro.Components.Tab,
       Pyro.Components.Tabs,
@@ -112,6 +114,7 @@ defmodule Pyro.Components do
       Pyro.Components.Progress,
       Pyro.Components.Time,
       Pyro.Components.DurationInput,
+      Pyro.Components.RangeInput,
       Pyro.Components.AttachmentBadge,
       Pyro.Components.Metric,
       Pyro.Components.BarChart,

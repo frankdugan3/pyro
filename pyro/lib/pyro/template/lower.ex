@@ -26,6 +26,15 @@ defmodule Pyro.Template.Lower do
   `:narrowed` maps the `ref_key/1` of a narrowed value to the local that
   reads it (so TypeScript needs no `!`), and `:accessors` the loop
   variables that are accessors (`item()`).
+
+  The locals that TypeScript reads have options too, so a target names
+  them where they cannot clash with a template's variables: `:args` (a
+  fragment's args, `"a"`), `:id` (`"id"`), `:messages` (`"m()"`),
+  `:message` (`"message"`), `:format` (`"format"`), `:preferences`,
+  `:detail` (`"detail"`) and `:target` (`"e.currentTarget"`). Solid gives
+  them a `pyro` prefix (`Pyro.Emitter.Solid`). `:imported` is a function
+  from the name of an imported function (a helper, `statusIcon`) to its
+  local: Solid imports them under a `pyro` alias (`pyroStatusIcon`).
   """
 
   # Elixir precedence, higher binds tighter.
@@ -494,7 +503,9 @@ defmodule Pyro.Template.Lower do
   defp js_node({:lifted, _, i}, _o), do: {"args[#{i}]", @js.atom}
 
   # A fragment's arg is a field of its function's one parameter, `a`.
-  defp js_node({:arg, _, name}, _o), do: {"a.#{Pyro.IR.Names.camel(name)}", @js.atom}
+  defp js_node({:arg, _, name}, o),
+    do: {"#{Keyword.get(o, :args, "a")}.#{Pyro.IR.Names.camel(name)}", @js.atom}
+
   defp js_node({:param, _, :"&1"}, o), do: {Keyword.get(o, :capture, "item"), @js.atom}
   # A loop variable of a keyed `<For>` is an accessor (`item()`).
   defp js_node({:param, _, name}, o) do
@@ -647,9 +658,12 @@ defmodule Pyro.Template.Lower do
     {"#{par(t, p, @js.atom)}.#{method}((#{name}) => #{arrow_body(body, o)})", @js.atom}
   end
 
-  # A helper of the component, imported from its `.helpers` module.
+  # A helper of the component, imported from its `.helpers` module, under
+  # the name that `:imported` gives it (Solid's `pyroTotal`).
   defp js_node({:helper, _, name, args}, o),
-    do: {"#{Pyro.IR.Names.camel(name)}(#{Enum.map_join(args, ", ", &ts(&1, o))})", @js.atom}
+    do:
+      {"#{imported(Pyro.IR.Names.camel(name), o)}(#{Enum.map_join(args, ", ", &ts(&1, o))})",
+       @js.atom}
 
   # Another component's helper, imported from its `<file>.helpers.ts`.
   defp js_node({:helper_of, type, {_module, _component, name}, args}, o),
@@ -660,7 +674,7 @@ defmodule Pyro.Template.Lower do
   # Narrowed by `:if={variant_icon(...) != nil}`, Solid binds the call to a
   # local (`:narrowed`).
   defp js_node({:variant, _type, {:variant_icon, concept}, a}, o),
-    do: {"#{camel(concept)}Icon(#{ts(a, o)})", @js.atom}
+    do: {"#{imported("#{camel(concept)}Icon", o)}(#{ts(a, o)})", @js.atom}
 
   defp js_node({:variant, _, {:variant_prefix, concept}, a}, o) do
     lookup = "#{camel(concept)}Messages()[#{ts(a, o)}]"
@@ -681,7 +695,8 @@ defmodule Pyro.Template.Lower do
   end
 
   # `const id = props.id ?? createUniqueId()` in the component.
-  defp js_node({:id_of, _, part}, _o), do: {"`${id}-#{Pyro.IR.Names.kebab(part)}`", @js.atom}
+  defp js_node({:id_of, _, part}, o),
+    do: {"`${#{Keyword.get(o, :id, "id")}}-#{Pyro.IR.Names.kebab(part)}`", @js.atom}
 
   # A message of the locale (`const m = useMessages("notice")`), or what
   # `:messages` names (`m` in LiveView's hook, `const m = this.messages()`).
@@ -693,8 +708,11 @@ defmodule Pyro.Template.Lower do
     {"#{Keyword.get(o, :messages, "m()")}.#{camel(key)}({ #{values} })", @js.atom}
   end
 
-  defp js_node({:preferences, _, _}, _o), do: {"preferences", @js.atom}
-  defp js_node({:msg_key, _, {_, key, _}}, o), do: {"message(#{ts(key, o)})", @js.atom}
+  defp js_node({:preferences, _, _}, o),
+    do: {Keyword.get(o, :preferences, "preferences"), @js.atom}
+
+  defp js_node({:msg_key, _, {_, key, _}}, o),
+    do: {"#{Keyword.get(o, :message, "message")}(#{ts(key, o)})", @js.atom}
 
   # Only on `target_value()` (`Pyro.Template.Types`): both targets parse it
   # here, in Solid's handler or LiveView's hook.
@@ -727,17 +745,17 @@ defmodule Pyro.Template.Lower do
       Enum.map(values, &ts(&1, o)) ++
         if(options == [], do: [], else: ["{ #{Enum.join(options, ", ")} }"])
 
-    {"format.#{camel(kind)}(#{Enum.join(args, ", ")})", @js.atom}
+    {"#{format(o)}.#{camel(kind)}(#{Enum.join(args, ", ")})", @js.atom}
   end
 
   defp js_node({:local_day, _, at, zone}, o),
-    do: {"format.localDay(#{ts(at, o)}, #{ts(zone, o)})", @js.atom}
+    do: {"#{format(o)}.localDay(#{ts(at, o)}, #{ts(zone, o)})", @js.atom}
 
   defp js_node({:local_minutes, _, at, zone}, o),
-    do: {"format.localMinutes(#{ts(at, o)}, #{ts(zone, o)})", @js.atom}
+    do: {"#{format(o)}.localMinutes(#{ts(at, o)}, #{ts(zone, o)})", @js.atom}
 
-  defp js_node({:local_zone, _, _}, _o), do: {"format.localZone()", @js.atom}
-  defp js_node({:local_locale, _, _}, _o), do: {"format.locale()", @js.atom}
+  defp js_node({:local_zone, _, _}, o), do: {"#{format(o)}.localZone()", @js.atom}
+  defp js_node({:local_locale, _, _}, o), do: {"#{format(o)}.locale()", @js.atom}
 
   # An `<input>` part's value, or whether it is checked, in an action: the
   # component's own part, found by its `part` function (LiveView's hook:
@@ -763,8 +781,8 @@ defmodule Pyro.Template.Lower do
   end
 
   # `uid()`: a new id where the event fires, in Solid's handler or
-  # LiveView's hook.
-  defp js_node({:uid, _, _}, _o), do: {"crypto.randomUUID()", @js.atom}
+  # LiveView's hook (through `globalThis`, which no variable hides).
+  defp js_node({:uid, _, _}, _o), do: {"globalThis.crypto.randomUUID()", @js.atom}
 
   defp js_node({:target_value, _, :checked}, o),
     do: {Keyword.get(o, :target, "e.currentTarget") <> ".checked", @js.atom}
@@ -825,6 +843,19 @@ defmodule Pyro.Template.Lower do
     do: Enum.map_join(values, " | ", &Jason.encode!(Atom.to_string(&1)))
 
   defp camel(name), do: Pyro.IR.Names.camel(name)
+
+  # The local of an imported function (a helper, `statusIcon`): what
+  # `:imported` makes of its name (Solid imports it as `pyroStatusIcon`),
+  # else the name.
+  defp imported(name, o) do
+    case Keyword.get(o, :imported) do
+      nil -> name
+      fun -> fun.(name)
+    end
+  end
+
+  # The local of the formats (`const format = useFormat()`).
+  defp format(o), do: Keyword.get(o, :format, "format")
 
   defp ternary(c, a, b, o) do
     {tc, pc} = js(c, o)

@@ -757,7 +757,8 @@ export function createTree<T>(options: TreeOptions, query: Query<ReadPage<T>>, c
   const [pending, setPending] = createSignal<TreePending[]>([]);
 
   const items = (): any[] => {
-    const rows = ((query.data()?.results ?? []) as unknown as Row[]).slice().sort(byRank(options.rank));
+    const read = (query.data()?.results ?? []) as unknown as Row[];
+    const rows = options.rank ? read.slice().sort(byRank(options.rank)) : read;
     const moved = movedTree(rows, pending(), options.parent);
     const parents = new Set(moved.map((r) => parentKeyOf(r[options.parent])).filter(Boolean));
     return moved.map((row) => {
@@ -789,7 +790,7 @@ export function createTree<T>(options: TreeOptions, query: Query<ReadPage<T>>, c
       kind: 'update',
       id: detail.id,
       input: { [options.move.target]: detail.target ?? null, [options.move.placement]: detail.position },
-      answer: [options.parent, options.rank],
+      answer: [options.parent, ...(options.rank ? [options.rank] : [])],
       version: options.move.version ?? null,
       read: options.move.read ?? null,
       failed: m('moveFailed'),

@@ -575,6 +575,7 @@ defmodule PyroManiac.Template.Ash.Actions do
           "load" => manage.load,
           "match" => manage.match
         }
+        |> Map.merge(if(one?(field), do: %{"one" => true}, else: %{}))
     end
   end
 
@@ -669,6 +670,9 @@ defmodule PyroManiac.Template.Ash.Actions do
   end
 
   defp row_action(%{destination: dest}), do: Ash.Resource.Info.primary_action(dest, :create)
+
+  # A managed argument of one map (`:pm-input`), not a list of them.
+  defp one?(%{type: type}), do: not match?({:array, _}, type) and type != Ash.Type.Array
 
   @doc "The type of a row of a managed argument (`:pm-each-input`): the values of the related create."
   def row_type(rel) do
@@ -783,12 +787,25 @@ defmodule PyroManiac.Template.Ash.Actions do
   defp kind_of(:id, _name), do: "id"
   defp kind_of(:number, _name), do: "float"
   defp kind_of({:enum, _}, _name), do: "enum"
+  # A list of texts (a tag input) or of enum values (a multi-select).
+  defp kind_of({:array, :string}, _name), do: "list"
+  defp kind_of({:array, {:enum, _}}, _name), do: "list"
   defp kind_of(_kind, _name), do: nil
 
   defp put_options(spec, field, "enum") do
     {:enum, values} = Schema.kind(field)
 
     Map.put(spec, "options", Enum.map(values, &enum_option(field, &1)))
+  end
+
+  defp put_options(spec, field, "list") do
+    case Schema.kind(field) do
+      {:array, {:enum, values}} ->
+        Map.put(spec, "options", Enum.map(values, &enum_option(field, &1)))
+
+      _ ->
+        spec
+    end
   end
 
   defp put_options(spec, _field, _kind), do: spec
@@ -994,6 +1011,7 @@ defmodule PyroManiac.Template.Ash.Actions do
     with {:ok, name, {resource, actions, fixed}} <- find_form(env, d),
          {:ok, spec} <- input_spec(resource, actions, field, d, fixed),
          :ok <- rows_kind(spec, field, d),
+         :ok <- rows_one(spec, field, %{d | name: :"each-input"}),
          {:ok, form} <- form_var(name, d, env) do
       {:ok, %{rows: :add, form: form, client: spec["client"]}}
     end
@@ -1010,6 +1028,32 @@ defmodule PyroManiac.Template.Ash.Actions do
   end
 
   defp rows_call(_e, _d, _env), do: nil
+
+  # `:pm-each-input` repeats for a list of maps, `:pm-input` binds one map.
+  defp rows_one(%{"one" => true}, _field, %Directive{name: :input}), do: :ok
+  defp rows_one(%{"one" => true}, field, d), do: rows_error(d, field, :one)
+  defp rows_one(_spec, _field, %Directive{name: :"each-input"}), do: :ok
+  defp rows_one(_spec, field, d), do: rows_error(d, field, :many)
+
+  defp rows_error(d, field, :one),
+    do:
+      {:error,
+       [
+         err(
+           d,
+           "`#{field}` is one map, not a list: `:pm-input={x <- :#{field}}` binds its nested record."
+         )
+       ]}
+
+  defp rows_error(d, field, :many),
+    do:
+      {:error,
+       [
+         err(
+           d,
+           "`#{field}` is a list of maps: `:pm-each-input={x <- :#{field}}` repeats for each of its rows."
+         )
+       ]}
 
   defp rows_kind(%{"kind" => "rows"}, _field, _d), do: :ok
 
@@ -1227,11 +1271,11 @@ defmodule PyroManiac.Template.Ash.Actions do
 
   defp row_name(%{ext: ext}) when is_list(ext) do
     Enum.find_value(ext, fn
-      %Directive{name: :"each-input", value: %Expr{quoted: {:<-, _, [{row, _, ctx}, _]}}}
-      when is_atom(row) and is_atom(ctx) ->
+      %Directive{name: name, value: %Expr{quoted: {:<-, _, [{row, _, ctx}, _]}}}
+      when name in [:"each-input", :input] and is_atom(row) and is_atom(ctx) ->
         row
 
-      %Directive{name: :"each-input", value: %{name: row}} ->
+      %Directive{name: name, value: %{name: row}} when name in [:"each-input", :input] ->
         row
 
       _ ->
@@ -1293,6 +1337,7 @@ defmodule PyroManiac.Template.Ash.Actions do
          actions = narrowed(actions, form_name, env),
          {:ok, spec} <- input_spec(resource, actions, field, d, fixed),
          :ok <- rows_kind(spec, field, d),
+         :ok <- rows_one(spec, field, d),
          {:ok, form} <- form_var(form_name, d, env) do
       rel =
         Enum.find_value(actions, fn a ->
@@ -1303,6 +1348,16 @@ defmodule PyroManiac.Template.Ash.Actions do
       {:ok, Extension.put(node, %{d | value: value}), %{name => row_type(rel)}}
     end
   end
+
+  def check_inputs(%Directive{name: :input} = d, _node, _env),
+    do:
+      {:error,
+       [
+         err(
+           d,
+           "`:pm-input` names the nested record and the managed argument: `:pm-input={address <- :address}`."
+         )
+       ]}
 
   def check_inputs(d, _node, _env),
     do:
@@ -1867,11 +1922,13 @@ defmodule PyroManiac.Template.Ash.Actions do
     end
   end
 
+  # The resource of the rows: a read of an action's, or the destination of a
+  # read of a record's relationship (`{employee}.addresses`), which the read's
+  # check resolved.
   defp parent_resource(env, d) do
     with %Component{ext: ext} <- env[:parent],
-         %Directive{value: %Query{source: %{type: :action} = s}} <-
-           Enum.find(ext, &(&1.name == :read)),
-         {:ok, resource} <- Schema.resource(s.module, s.alias) do
+         %Directive{value: %Query{} = q} <- Enum.find(ext, &(&1.name == :read)),
+         {:ok, resource} <- read_resource(q, env) do
       {:ok, resource}
     else
       _ ->
@@ -1879,11 +1936,20 @@ defmodule PyroManiac.Template.Ash.Actions do
          [
            err(
              d,
-             "`:pm-inline-edit` belongs on a column of a DataTable with a `:pm-read` of a resource's action."
+             "`:pm-inline-edit` belongs on a column of a DataTable with a `:pm-read` of records of a resource."
            )
          ]}
     end
   end
+
+  defp read_resource(%Query{resolved: %{resource: resource}}, _env) when is_atom(resource),
+    do: {:ok, resource}
+
+  defp read_resource(%Query{source: %{type: :action} = s}, _env),
+    do: Schema.resource(s.module, s.alias)
+
+  defp read_resource(%Query{} = q, env),
+    do: PyroManiac.Template.Ash.Check.records_resource(q, env)
 
   defp edit_action(resource, fun, d) do
     case Ash.Resource.Info.action(resource, fun) do

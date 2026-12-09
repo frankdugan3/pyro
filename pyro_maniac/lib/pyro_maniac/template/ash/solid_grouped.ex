@@ -4,11 +4,11 @@ defmodule PyroManiac.Template.Ash.SolidGrouped do
   (`PyroManiac.Template.Ash.Grouped`), through `createAggregate`,
   `createExport` and `createImport` of `pyro-maniac-solid`:
 
-      const aggregateL4C9 = createAggregate({
+      const aggregateL4C9 = pyroCreateAggregate({
         action: "aggregateReadBatches",
         resource: "MyApp.Batch",
         measures: [{ name: "value", kind: "sum", field: "volume_l", rows: "stage", columns: null }],
-        filter: () => allOf([...]),
+        filter: () => pyroAllOf([...]),
         realtime: true,
         channel: "MyAppWeb.TodayPage",
       });
@@ -85,7 +85,7 @@ defmodule PyroManiac.Template.Ash.SolidGrouped do
         ["realtime: true", "channel: #{Jason.encode!(channel(ctx))}"]
 
     lines =
-      ["const #{name} = createAggregate({"] ++
+      ["const #{name} = pyroCreateAggregate({"] ++
         Enum.map(options, &"  #{&1},") ++ ["});"] ++ value_line(d, g, name)
 
     used = ["createAggregate"] ++ helpers_in(Enum.join(options, "\n"))
@@ -114,7 +114,7 @@ defmodule PyroManiac.Template.Ash.SolidGrouped do
       "read: () => #{Solid.const(read)}"
     ]
 
-    lines = ["const #{name} = createExport({"] ++ Enum.map(options, &"  #{&1},") ++ ["});"]
+    lines = ["const #{name} = pyroCreateExport({"] ++ Enum.map(options, &"  #{&1},") ++ ["});"]
 
     node =
       node
@@ -139,7 +139,7 @@ defmodule PyroManiac.Template.Ash.SolidGrouped do
         "inputs: " <> Jason.encode!(t.inputs)
       ] ++ if(t.upsert?, do: ["upsert: true"], else: [])
 
-    lines = ["const #{name} = createImport({"] ++ Enum.map(options, &"  #{&1},") ++ ["});"]
+    lines = ["const #{name} = pyroCreateImport({"] ++ Enum.map(options, &"  #{&1},") ++ ["});"]
 
     %{
       node: put_attrs(node, [{"on_#{t.event}", helper("#{name}.handler")}]),
@@ -270,9 +270,7 @@ defmodule PyroManiac.Template.Ash.SolidGrouped do
 
   defp channel(ctx), do: if(ctx[:module], do: inspect(ctx.module), else: "template")
 
-  defp helpers_in(text) do
-    for name <- ~w(allOf anyOf sortInput pageOf), String.contains?(text, name <> "("), do: name
-  end
+  defp helpers_in(text), do: Solid.helpers_in(text)
 
   # The props of the component ----------------------------------------------------------
 

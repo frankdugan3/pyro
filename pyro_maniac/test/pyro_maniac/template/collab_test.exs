@@ -112,7 +112,7 @@ defmodule PyroManiac.Template.CollabTest do
     out = Pyro.Emitter.Solid.template_tsx(nodes, props: [id: :id], extensions: @ext)
     tsx = Enum.join(out.imports ++ out.setup ++ [out.jsx], "\n")
 
-    assert tsx =~ "createActivity({"
+    assert tsx =~ "pyroCreateActivity({"
     assert tsx =~ ~s(versions: null,)
     assert tsx =~ ~s(comments: null,)
 

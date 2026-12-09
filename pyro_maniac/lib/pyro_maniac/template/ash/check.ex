@@ -81,7 +81,20 @@ defmodule PyroManiac.Template.Ash.Check do
 
   defp keys(resource) do
     identities = for %{keys: keys} <- Ash.Resource.Info.identities(resource), do: keys
-    [Ash.Resource.Info.primary_key(resource) | identities]
+    [Ash.Resource.Info.primary_key(resource) | identities] ++ has_one_keys(resource)
+  end
+
+  # The key of a `belongs_to` whose destination has one record of this
+  # resource by it (`Employee has_one :private`, `Private.employee_id`): a
+  # get by the parent's key reads that one record.
+  defp has_one_keys(resource) do
+    for %{type: :belongs_to, source_attribute: key, destination: parent} <-
+          Ash.Resource.Info.relationships(resource),
+        Enum.any?(Ash.Resource.Info.relationships(parent), fn rel ->
+          rel.type == :has_one and rel.destination == resource and
+            rel.destination_attribute == key and not Map.get(rel, :no_attributes?, false)
+        end),
+        do: [key]
   end
 
   defp equalities({:and, cs}), do: Enum.flat_map(cs, &equalities/1)
@@ -187,7 +200,8 @@ defmodule PyroManiac.Template.Ash.Check do
          dest = rel.destination,
          action_name = rel.read_action || primary_read(dest),
          {:ok, action} <- read_action(dest, action_name, s),
-         {:ok, expose, rpc} <- surface(dest, action_name, s.at) do
+         {:ok, expose, rpc} <- surface(dest, action_name, s.at),
+         {:ok, match_path} <- match_path(resource, rel, s) do
       key = {:key_of, typed, Schema.client(resource, rel.source_attribute)}
 
       {:ok,
@@ -200,9 +214,64 @@ defmodule PyroManiac.Template.Ash.Check do
          record: Schema.record_type(dest),
          pagination: action.pagination,
          input: [],
-         match: [{[Schema.client(dest, rel.destination_attribute)], key}],
+         match: [{match_path, key}],
          waits: [key]
        }}
+    end
+  end
+
+  # The destination's path that equals the record's key: its attribute
+  # (`batch_id` of a has_many), or for a many-to-many a relationship back
+  # to the record, through which the destination's read filters: the
+  # reverse many-to-many (`tasters.id`) or a has_many to the join resource
+  # (`taster_recipes.taster_id`).
+  defp match_path(_resource, %{type: :many_to_many} = rel, s) do
+    dest = rel.destination
+
+    back =
+      Enum.find_value(Ash.Resource.Info.public_relationships(dest), fn
+        %{type: :many_to_many, through: through, destination_attribute: attr} = back
+        when through == rel.through and attr == rel.source_attribute ->
+          [Schema.client(dest, back.name), Schema.client(back.destination, attr)]
+
+        %{type: :has_many, destination: through, destination_attribute: on_join} = back
+        when through == rel.through and on_join == rel.destination_attribute_on_join_resource ->
+          [
+            Schema.client(dest, back.name),
+            Schema.client(through, rel.source_attribute_on_join_resource)
+          ]
+
+        _ ->
+          nil
+      end)
+
+    case back do
+      nil ->
+        {:error,
+         [
+           err(
+             s.at,
+             "A read of the many-to-many `#{s.relationship}` filters #{Schema.short(dest)} by a relationship back to the record, and it has none. Add a public `many_to_many` back through #{Schema.short(rel.through)}, or a `has_many` to #{Schema.short(rel.through)}."
+           )
+         ]}
+
+      path ->
+        {:ok, path}
+    end
+  end
+
+  defp match_path(_resource, rel, _s),
+    do: {:ok, [Schema.client(rel.destination, rel.destination_attribute)]}
+
+  @doc """
+  The resource of the records that a read gives: its action's, or the
+  destination of the record's relationship that it follows
+  (`{employee}.addresses`). Returns `{:ok, resource}` or `:error`.
+  """
+  def records_resource(%Query{} = q, env) do
+    case source(q, env) do
+      {:ok, %{resource: resource}} -> {:ok, resource}
+      _ -> :error
     end
   end
 
@@ -240,15 +309,6 @@ defmodule PyroManiac.Template.Ash.Check do
            err(
              s.at,
              "`#{s.relationship}` is one record, not a list to read; read it as a field: `{b.#{s.relationship}}`."
-           )
-         ]}
-
-      %{type: :many_to_many} ->
-        {:error,
-         [
-           err(
-             s.at,
-             "A read of a many-to-many relationship (`#{s.relationship}`) is not supported yet."
            )
          ]}
 
@@ -534,6 +594,18 @@ defmodule PyroManiac.Template.Ash.Check do
     end
   end
 
+  # A boolean calculation with arguments, in the action's `filter`: each
+  # argument is given (unless it may be nil) and typed.
+  defp where({:calc, path, args, pos} = c, ctx) do
+    with {:ok, path} <- filter_path(path, ctx),
+         {:ok, calc} <- calc_with_args(path, ctx),
+         {:ok, args, waits} <- calc_args(calc, args, pos, ctx) do
+      {{:calc, path, args, pos}, %{ctx | waits: waits ++ ctx.waits}, []}
+    else
+      {:error, errors} -> {c, ctx, errors}
+    end
+  end
+
   defp where({:truthy, path} = c, ctx) do
     case filter_path(path, ctx) do
       {:ok, %{kind: :boolean} = path} ->
@@ -552,6 +624,68 @@ defmodule PyroManiac.Template.Ash.Check do
         {c, ctx, errors}
     end
   end
+
+  defp calc_with_args(%{names: [name]} = path, ctx) do
+    case Ash.Resource.Info.public_calculation(ctx.resource, name) do
+      %{arguments: [_ | _]} = calc when path.kind == :boolean ->
+        {:ok, calc}
+
+      %{arguments: [_ | _]} ->
+        {:error,
+         [
+           err(
+             path.at,
+             "`#{name}(...)` is a condition, so the calculation gives a boolean; it gives #{Schema.show(path.kind)}."
+           )
+         ]}
+
+      _ ->
+        {:error,
+         [
+           err(
+             path.at,
+             "`#{name}(...)` calls a calculation of #{Schema.short(ctx.resource)} with arguments, and `#{name}` is not one."
+           )
+         ]}
+    end
+  end
+
+  defp calc_args(calc, args, pos, ctx) do
+    names = Enum.map(calc.arguments, & &1.name)
+
+    unknown =
+      for {name, _} <- args,
+          name not in names,
+          do:
+            err(
+              pos,
+              "`#{calc.name}` has no argument `#{name}`; its arguments: #{Enum.map_join(names, ", ", &"`#{&1}`")}."
+            )
+
+    missing =
+      for %{name: name, allow_nil?: false} <- calc.arguments,
+          not Keyword.has_key?(args, name),
+          do: err(pos, "`#{calc.name}(...)` needs its argument `#{name}`.")
+
+    typed =
+      for {name, value} <- args, arg = Enum.find(calc.arguments, &(&1.name == name)) do
+        case typed_value(value, Schema.kind(arg), ctx.env) do
+          {:ok, value, waits} -> {:ok, {name, value}, waits}
+          {:error, errors} -> {:error, errors}
+        end
+      end
+
+    case unknown ++ missing ++ Enum.flat_map(typed, &elem_errors/1) do
+      [] ->
+        {:ok, for({:ok, a, _} <- typed, do: a), Enum.flat_map(typed, fn {:ok, _, w} -> w end)}
+
+      errors ->
+        {:error, errors}
+    end
+  end
+
+  defp elem_errors({:error, errors}), do: errors
+  defp elem_errors(_ok), do: []
 
   # `{f}` alone in `where`: a filter (a map) of the read's resource.
   defp filter_hole(e, {:map, _} = type, ctx) do
@@ -623,6 +757,22 @@ defmodule PyroManiac.Template.Ash.Check do
         {:error,
          [err(pos, "`nil` compares with `==` or `!=` (or `is_nil(#{Query.format_path(path)})`).")]}
   end
+
+  # `labels == []`: a list field compares with the empty list (AshTypescript's
+  # `eq: []`), which tests that it has no items.
+  defp cmp_value(op, {:list, [], _pos} = value, %{kind: {:array, _}}, _env)
+       when op in [:==, :!=],
+       do: {:ok, value, []}
+
+  defp cmp_value(_op, {:list, [_ | _], pos}, %{kind: {:array, _}} = path, _env),
+    do:
+      {:error,
+       [
+         err(
+           pos,
+           "A list field compares with `[]` only (`#{Query.format_path(path)} == []`); a calculation on the resource can test its items."
+         )
+       ]}
 
   defp cmp_value(_op, value, path, env), do: typed_value(value, path.kind, env)
 
@@ -790,13 +940,6 @@ defmodule PyroManiac.Template.Ash.Check do
   end
 
   defp page({:limit, _, _} = page, ctx), do: {page, ctx, []}
-
-  defp page({:hole, _, pos} = page, %{pagination: %{offset?: false}} = ctx) do
-    message =
-      "`page {...}` turns pages by number, but `#{ctx.action}` has no offset pagination. Add `offset?: true` to its `pagination`."
-
-    {page, ctx, [err(pos, message)]}
-  end
 
   defp page({:hole, %Expr{} = e, pos} = page, ctx) do
     case Types.type_expr(e, ctx.env) do
@@ -1104,6 +1247,7 @@ defmodule PyroManiac.Template.Ash.Check do
   defp condition_pos({:cmp, _, p, _}), do: p.at
   defp condition_pos({:in, p, _, _}), do: p.at
   defp condition_pos({:truthy, p}), do: p.at
+  defp condition_pos({:calc, _, _, pos}), do: pos
   defp condition_pos({:call, _, _, _, pos}), do: pos
   defp condition_pos({:filter, _, pos}), do: pos
   defp condition_pos({:not, c}), do: condition_pos(c)

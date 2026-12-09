@@ -14,6 +14,7 @@
 // own query (a router of its own, `RouterScope`).
 
 import { createContext, createEffect, createMemo, createSignal, For, onCleanup, Show, untrack, useContext } from 'solid-js';
+import { PageAccess } from './pages';
 import type { JSX } from '@solidjs/web';
 import type { DialogCrumb } from './components';
 import { RouterScope, usePyro, type RouterAdapter } from './context';
@@ -506,7 +507,10 @@ function Layer(props: LayerProps): JSX.Element {
         return found ? (
           <Depth value={props.index + 1}>
             <LayerLabel value={props.setLabel}>
-              <RouterScope router={router}>{found.route.component({ params: found.params })}</RouterScope>
+              <RouterScope router={router}>
+                {/* A layer opens a page by its URL too: the same check as the page. */}
+                <PageAccess route={found.route.path}>{found.route.component({ params: found.params })}</PageAccess>
+              </RouterScope>
             </LayerLabel>
           </Depth>
         ) : null;

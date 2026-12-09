@@ -7,8 +7,13 @@ defmodule PyroManiac.Directives.Column do
       :pm-column={:field}
 
   The value is a field of the resource of the component's `:pm-read`, or a
-  path (`{:recipe}` shows the record's label). An entry with a `:let` keeps
-  its own content.
+  path (`{:recipe}` shows the record's label). An entry with content keeps
+  it; a `:let` alone (for `:pm-inline-edit={update(r)}`) is not content.
+
+  A number column is aligned to the end (unless the entry sets `align`),
+  and takes the number options of `format/3`: `min_fraction={2}
+  max_fraction={2}` shows `7.50`. `sortable={false}` and
+  `filterable={false}` narrow what the resource exposes.
 
   **Where:** an entry of a DataTable (or a Gantt's `<:col>`) with
   `:pm-read`.
@@ -22,7 +27,7 @@ defmodule PyroManiac.Directives.Column do
 
   **Errors:** no `:pm-read` on the component; a field outside the
   resource's `expose`; a sort or a filter on a field that the surface does
-  not sort or filter.
+  not sort or filter; a number option on a column that is not a number.
 
   **Runtime:** `list.ts` (the columns, their sort and filter), `format.ts`
   (the cells).

@@ -1,43 +1,49 @@
 defmodule PyroManiac.Template.Ash.Realtime do
   @moduledoc """
   The value of `:pm-realtime`: `reload` (any change of the read's resource
-  reads it again), or what each kind of change does to the read's rows,
-  `[create: :prepend | :append | :reload, update: :replace | :reload,
-  destroy: :remove | :reload]` (a kind that is not listed changes nothing).
+  reads it again), `notify` (any change keeps the rows and tells the user,
+  who reads again), or what each kind of change does to the read's rows,
+  `[create: :prepend | :append | :reload | :notify, update: :replace |
+  :reload | :notify, destroy: :remove | :reload | :notify]` (a kind that is
+  not listed changes nothing).
   """
-  defstruct reload: false, on: []
+  defstruct reload: false, notify: false, on: []
 end
 
 defmodule PyroManiac.Template.Ash.RealtimeSyntax do
   @moduledoc """
-  The syntax of `:pm-realtime`: `reload`, or the kinds of change with what
-  each does, separated by commas: `create prepend, update replace, destroy
-  remove` (`create append`; `reload` for any kind:
-  `create reload, destroy remove`).
+  The syntax of `:pm-realtime`: `reload`, `notify`, or the kinds of change
+  with what each does, separated by commas: `create prepend, update replace,
+  destroy remove` (`create append`; `reload` or `notify` for any kind:
+  `create notify, destroy remove`).
   """
   use Pyro.Template.Syntax
 
   alias PyroManiac.Template.Ash.Realtime
 
   @modes %{
-    "create" => ~w(prepend append reload),
-    "update" => ~w(replace reload),
-    "destroy" => ~w(remove reload)
+    "create" => ~w(prepend append reload notify),
+    "update" => ~w(replace reload notify),
+    "destroy" => ~w(remove reload notify)
   }
 
   @impl true
   def parse([{:text, text, pos}], ctx) do
-    if String.trim(text) == "reload" do
-      {:ok, %Realtime{reload: true}}
-    else
-      text
-      |> String.split(",")
-      |> Enum.reduce_while({:ok, [], 0}, &part(&1, &2, ctx, pos))
-      |> done(ctx, pos)
+    case String.trim(text) do
+      "reload" -> {:ok, %Realtime{reload: true}}
+      "notify" -> {:ok, %Realtime{notify: true}}
+      _ -> parts(text, ctx, pos)
     end
   end
 
   def parse(_parts, ctx), do: {:error, message(), Syntax.position(ctx, 0)}
+
+  defp parts(text, ctx, pos) do
+    text
+    |> String.split(",")
+    |> Enum.reduce_while({:ok, [], 0}, &part(&1, &2, ctx, pos))
+    |> done(ctx, pos)
+  end
 
   defp part(part, {:ok, acc, offset}, ctx, pos) do
     lead = byte_size(part) - byte_size(String.trim_leading(part))
@@ -55,7 +61,7 @@ defmodule PyroManiac.Template.Ash.RealtimeSyntax do
     cond do
       mode not in @modes[kind] ->
         {:error,
-         "`#{kind}` is #{Enum.map_join(@modes[kind], " or ", &"`#{kind} #{&1}`")}, not `#{kind} #{mode}`."}
+         "`#{kind}` is #{either(Enum.map(@modes[kind], &"`#{kind} #{&1}`"))}, not `#{kind} #{mode}`."}
 
       Keyword.has_key?(acc, String.to_atom(kind)) ->
         {:error, "`#{kind}` is given twice."}
@@ -67,16 +73,19 @@ defmodule PyroManiac.Template.Ash.RealtimeSyntax do
 
   defp pair(_words, _acc), do: {:error, message()}
 
+  defp either(words), do: Enum.join(Enum.drop(words, -1), ", ") <> " or " <> List.last(words)
+
   defp done({:ok, [], _}, ctx, pos), do: {:error, message(), Syntax.position(ctx, pos.offset)}
   defp done({:ok, on, _}, _ctx, _pos), do: {:ok, %Realtime{on: on}}
   defp done(error, _ctx, _pos), do: error
 
   defp message,
     do:
-      "`:pm-realtime` is `reload`, or kinds of change with what each does: `create prepend, update replace, destroy remove`."
+      "`:pm-realtime` is `reload`, `notify`, or kinds of change with what each does: `create prepend, update replace, destroy remove`."
 
   @impl true
   def format(%Realtime{reload: true}, _opts), do: ["reload"]
+  def format(%Realtime{notify: true}, _opts), do: ["notify"]
 
   def format(%Realtime{on: on}, _opts),
     do: [Enum.map_join(on, ", ", fn {kind, mode} -> "#{kind} #{mode}" end)]
@@ -101,7 +110,7 @@ defmodule PyroManiac.Template.Ash.Live do
     * `:pm-realtime` sits beside a `:pm-read`: the read follows the changes of
       its resource (`PyroManiac.Template.Ash.Realtime`); or beside a
       `:pm-get`: the record follows its own changes (`update replace, destroy
-      remove`, or `reload`; a create is not the record's).
+      remove`, `reload` or `notify`; a create is not the record's).
     * `:pm-presence={record}` fills a component's `collection` with the other
       users who are on the record (`id`, `name`, `initials`), and its
       `label` when the template gives none ("Viewing: Ana, Ben"); the

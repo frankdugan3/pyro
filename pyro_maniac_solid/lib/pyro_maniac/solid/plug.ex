@@ -25,6 +25,7 @@ defmodule PyroManiac.Solid.Plug do
   | `/chips` | `PyroManiac.Solid.Companion.chips/3` |
   | `/nav` | `PyroManiac.Solid.Companion.nav/3` |
   | `/nav_counts` | `PyroManiac.Solid.Companion.nav_counts/3` |
+  | `/page` | `PyroManiac.Solid.Companion.page/3` |
   | `/lanes` | `PyroManiac.Solid.Companion.lanes/3` |
   | `/options` | `PyroManiac.Solid.Companion.options/3` |
   | `/presets` | `PyroManiac.Solid.Companion.presets/3` |
@@ -54,6 +55,7 @@ defmodule PyroManiac.Solid.Plug do
     "chips" => :chips,
     "nav" => :nav,
     "nav_counts" => :nav_counts,
+    "page" => :page,
     "lanes" => :lanes,
     "options" => :options,
     "presets" => :presets,

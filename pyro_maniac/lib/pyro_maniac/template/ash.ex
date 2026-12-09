@@ -87,6 +87,7 @@ defmodule PyroManiac.Template.Ash do
     D.Form,
     D.Field,
     D.EachInput,
+    D.Input,
     D.InlineEdit,
     D.Steps,
     D.To,

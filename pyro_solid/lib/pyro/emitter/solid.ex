@@ -1064,24 +1064,26 @@ defmodule Pyro.Emitter.Solid do
 
     * `:jsx` - the JSX that the caller's component returns;
     * `:setup` - the lines that run in the component's body before it
-      (`const format = useFormat();`, a fragment's function, a dynamic
+      (`const pyroFormat = pyroUseFormat();`, a fragment's function, a dynamic
       tag), in order;
     * `:imports` - the import lines that the JSX and the setup need
-      (`solid-js`, `@solidjs/web` and the library's package).
+      (`solid-js`, `@solidjs/web` and the library's package), each
+      lower-case name under its `pyro` alias (`untrack as pyroUntrack`,
+      `Pyro.Template.Extension.alias_imports/1`).
 
   It lowers what the components' templates have, outside a component:
 
-    * a prop reads from the props object (`props.title`; `:accessor`
+    * a prop reads from the props object (`pyroProps.title`; `:accessor`
       names it); `:if`, `:else` and `:for` are `<Show>`, `<For>` and
       `<Repeat>`;
     * an event (`:on-click={emit(:open, id: row.id)}`) calls the prop
-      `onOpen` with its detail (`props.onOpen?.({ id: row.id })`);
-    * `<:slot name="actions" />` is `props.actions`;
+      `onOpen` with its detail (`pyroProps.onOpen?.({ id: row.id })`);
+    * `<:slot name="actions" />` is `pyroProps.actions`;
     * a component of the library is its Solid component, imported from
       the package, its slots and events as in a component;
     * `<.name />` calls a fragment's function, which `:setup` defines
       (`:fragments`, `%{name => %Pyro.IR.Fragment{}}` with typed nodes);
-    * `:tag` is `dynamic(...)`; `:part` is `data-part`; `:concept` writes
+    * `:tag` is `pyroDynamic(...)`; `:part` is `data-part`; `:concept` writes
       nothing (a concept styles a part of a component).
 
   The directives of template extensions are lowered by their extensions
@@ -1090,7 +1092,7 @@ defmodule Pyro.Emitter.Solid do
 
   Options are those of `Pyro.Template.Types.standalone_env/1` (`:props`,
   `:events`, `:slots`, `:fragments`, `:component`, `:extensions`), and `:accessor` (the
-  name of the props object, `"props"`) and `:package` (the library's
+  name of the props object, `"pyroProps"`) and `:package` (the library's
   package, `"@pyro/solid"`).
   """
   def template_tsx(nodes, opts \\ []) do
@@ -1115,13 +1117,13 @@ defmodule Pyro.Emitter.Solid do
     prefixes =
       for concept <- prefix_concepts(c),
           do:
-            ~s|const #{Names.camel(concept)}Messages = useMessages(#{Jason.encode!(Names.camel(concept))});|
+            ~s|const #{Names.camel(concept)}Messages = pyroUseMessages(#{Jason.encode!(Names.camel(concept))});|
 
     format? = Pyro.Format.uses?(c)
 
     setup =
       prefixes ++
-        if(format?, do: ["const format = useFormat();"], else: []) ++
+        if(format?, do: ["const pyroFormat = pyroUseFormat();"], else: []) ++
         case when_defined_const(source) do
           "" -> []
           text -> text |> String.trim() |> String.split("\n")
@@ -1134,9 +1136,10 @@ defmodule Pyro.Emitter.Solid do
         String.contains?(source, "<Repeat") && "Repeat",
         String.contains?(source, "<Show") && "Show",
         String.contains?(source <> Enum.join(fragment_lines), [
-          "{untrack(() => ",
-          "? untrack(() => "
-        ]) && "untrack"
+          "{pyroUntrack(() => ",
+          "? pyroUntrack(() => "
+        ]) && "untrack",
+        String.contains?(source, "pyroOnFlush(") && "onFlush"
       ]
       |> Enum.filter(& &1)
 
@@ -1160,6 +1163,7 @@ defmodule Pyro.Emitter.Solid do
       ]
       |> Enum.filter(& &1)
       |> with_ext_imports(ext)
+      |> Extension.alias_imports()
 
     %{jsx: jsx, setup: setup, imports: imports}
   end
@@ -1240,7 +1244,7 @@ defmodule Pyro.Emitter.Solid do
       icon: nil,
       icon_names: [],
       component: component,
-      p: Keyword.get(opts, :accessor, "props"),
+      p: Keyword.get(opts, :accessor, "pyroProps"),
       bound: %{},
       root: nil,
       texts: Keyword.get(opts, :extensions, []),
@@ -1266,6 +1270,16 @@ defmodule Pyro.Emitter.Solid do
   end
 
   defp app_imports(imports, _c, _ctx), do: imports
+
+  # The component imports each lower-case name under its `pyro` alias
+  # (`import { untrack as pyroUntrack } from "solid-js";`), which the
+  # generated code calls, so that no variable of the template hides it
+  # (`Pyro.Template.Extension.alias_imports/1`). Its stylesheet's line stays
+  # last.
+  defp alias_imports(imports) do
+    {css, other} = Enum.split_with(imports, &String.match?(&1, ~r/^import "[^"]+\.css";$/))
+    Extension.alias_imports(other) ++ css
+  end
 
   # Where a nested component comes from: its file next to this one, or, in
   # an app (`Pyro.Emitter.Solid.App`), a library's package.
@@ -1299,12 +1313,12 @@ defmodule Pyro.Emitter.Solid do
     c = %{c | props: Enum.reject(c.props, &(&1.live_view == :upload))} |> generic()
 
     defaults = for %IR.Prop{default: d} = p <- c.props, d != nil, not p.required, do: p
-    accessor = if defaults == [], do: "props", else: "p"
+    accessor = if defaults == [], do: "pyroProps", else: "pyroP"
     # A member reads what its parent provides from the family's context.
     bound =
       for %IR.Prop{source: :parent, name: n} <- c.props,
           into: %{},
-          do: {n, "parent.#{Names.camel(n)}"}
+          do: {n, "pyroParent.#{Names.camel(n)}"}
 
     ctx = Map.merge(ctx, %{component: c, p: accessor, bound: bound, root: c})
     {c, ctx, ext} = lower_extensions(c, ctx)
@@ -1350,12 +1364,12 @@ defmodule Pyro.Emitter.Solid do
         uses.merge && "merge",
         uses.omit && "omit",
         String.contains?(source <> Enum.join(fragment_lines), [
-          "{untrack(() => ",
-          "? untrack(() => "
+          "{pyroUntrack(() => ",
+          "? pyroUntrack(() => "
         ]) && "untrack",
         String.contains?(
-          source <> Enum.join(fragment_lines) <> Enum.join(state_lines(c, "props")),
-          "onFlush("
+          source <> Enum.join(fragment_lines) <> Enum.join(state_lines(c, "pyroProps")),
+          "pyroOnFlush("
         ) && "onFlush",
         (controller_lifecycle?(c) or c.active_descendant != nil or c.keep_focus != nil or
            c.mount != nil) &&
@@ -1497,7 +1511,7 @@ defmodule Pyro.Emitter.Solid do
 
     imports = with_ext_imports(Enum.reject(imports, &is_nil/1), ext)
 
-    imports = app_imports(imports, c, ctx)
+    imports = imports |> app_imports(c, ctx) |> alias_imports()
 
     """
     // Generated by Pyro from #{inspect(c.module)}. Do not edit.
@@ -1509,7 +1523,7 @@ defmodule Pyro.Emitter.Solid do
 
     #{props_type(c, name)}
     #{if c.open_map, do: "", else: defaults_const(defaults)}#{preferences_const(c)}#{when_defined_const(source <> Enum.join(fragment_lines))}#{tracked_const(Enum.join(prelude_lines))}
-    #{doc_comment([c.description, c.guide], "")}export function #{name}#{type_params(c, name, false)}(props: #{name}Props#{if c.open_map, do: "<T>", else: ""}): JSX.Element {
+    #{doc_comment([c.description, c.guide], "")}export function #{name}#{type_params(c, name, false)}(pyroProps: #{name}Props#{if c.open_map, do: "<T>", else: ""}): JSX.Element {
     #{function_prelude(prelude_lines, fragment_lines)}  return (
     #{Enum.map_join(body, "\n", &("    " <> &1))}
       );
@@ -1519,14 +1533,14 @@ defmodule Pyro.Emitter.Solid do
   end
 
   # A set value with a falsy value (`""`, `0`) in an object, so `<Show
-  # when={whenDefined(row().start)}>` tests only that it is set, and its
+  # when={pyroWhenDefined(row().start)}>` tests only that it is set, and its
   # child reads it narrowed (`start().value`).
   defp when_defined_const(source) do
-    if String.contains?(source, "whenDefined("),
+    if String.contains?(source, "pyroWhenDefined("),
       do: """
 
       /** The value in an object when it is set, so `<Show>` renders also for `""` and `0`. */
-      const whenDefined = <T,>(value: T | undefined) => value !== undefined && { value };
+      const pyroWhenDefined = <T,>(value: T | undefined) => value !== undefined && { value };
       """,
       else: ""
   end
@@ -1638,7 +1652,7 @@ defmodule Pyro.Emitter.Solid do
   defp generic_defaults(_c, defaults) do
     keys = Enum.map_join(defaults, " | ", &Jason.encode!(Lower.prop_key(&1.name)))
     values = Enum.map_join(defaults, ", ", &"#{Lower.prop_key(&1.name)}: #{ts_value(&1.default)}")
-    ["const defaults: Required<Pick<Own<T>, #{keys}>> = { #{values} };"]
+    ["const pyroDefaults: Required<Pick<Own<T>, #{keys}>> = { #{values} };"]
   end
 
   defp props_type(%IR.Component{open_map: open} = c, name) when open != nil do
@@ -1689,7 +1703,7 @@ defmodule Pyro.Emitter.Solid do
   defp defaults_const(defaults) do
     keys = Enum.map_join(defaults, " | ", &Jason.encode!(Lower.prop_key(&1.name)))
     values = Enum.map_join(defaults, ", ", &"#{Lower.prop_key(&1.name)}: #{ts_value(&1.default)}")
-    "\nconst defaults: Required<Pick<Own, #{keys}>> = { #{values} };\n"
+    "\nconst pyroDefaults: Required<Pick<Own, #{keys}>> = { #{values} };\n"
   end
 
   # The component's own part (not a part of the same component nested in
@@ -1706,8 +1720,8 @@ defmodule Pyro.Emitter.Solid do
 
     if steps? or then_focus?(c),
       do: [
-        "const ownPart = (selector: string): Element | null => {",
-        "  const root = document.getElementById(id);",
+        "const pyroOwnPart = (selector: string): Element | null => {",
+        "  const root = globalThis.document.getElementById(pyroId);",
         "  if (!root) return null;",
         "  return Array.from(root.querySelectorAll(selector)).find((el) => el.closest(#{Jason.encode!("." <> c.root_class)}) === root) ?? null;",
         "};"
@@ -1717,7 +1731,7 @@ defmodule Pyro.Emitter.Solid do
 
   defp rate_var(native, name),
     do:
-      "#{Names.camel(name)}#{Names.pascal(String.to_atom(String.replace(native, "-", "_")))}Rate"
+      "pyro#{Names.pascal(name)}#{Names.pascal(String.to_atom(String.replace(native, "-", "_")))}Rate"
 
   # The emits' modifiers (`|> debounce`, `|> throttle`, `|> then_focus`):
   # `{native, event, modifiers}` of the elements.
@@ -1750,7 +1764,7 @@ defmodule Pyro.Emitter.Solid do
             kind in [:debounce, :throttle] do
           case kind do
             :debounce ->
-              "let #{rate_var(native, name)}: ReturnType<typeof setTimeout> | undefined;"
+              "let #{rate_var(native, name)}: ReturnType<typeof globalThis.setTimeout> | undefined;"
 
             :throttle ->
               "let #{rate_var(native, name)} = -Infinity;"
@@ -1761,14 +1775,14 @@ defmodule Pyro.Emitter.Solid do
     focus =
       if then_focus?(c),
         do: [
-          "let pending: string | null = null;",
-          "createEffect(",
-          "  () => ({ ...props }),",
+          "let pyroPending: string | null = null;",
+          "pyroCreateEffect(",
+          "  () => ({ ...pyroProps }),",
           "  () => {",
-          "    const el = pending === null ? null : ownPart(pending);",
+          "    const el = pyroPending === null ? null : pyroOwnPart(pyroPending);",
           "    if (!(el instanceof HTMLElement)) return;",
-          "    pending = null;",
-          "    if (el !== document.activeElement) el.focus();",
+          "    pyroPending = null;",
+          "    if (el !== globalThis.document.activeElement) el.focus();",
           "  }",
           ");"
         ],
@@ -1778,7 +1792,7 @@ defmodule Pyro.Emitter.Solid do
   end
 
   # A signal per state, and a function per action. A step reads the values
-  # that the steps before it set (`nextOwnOpen`), since a signal's write
+  # that the steps before it set (`pyroNextOwnOpen`), since a signal's write
   # shows only after the batch.
   defp state_lines(%IR.Component{states: [], actions: []}, _accessor), do: []
 
@@ -1786,26 +1800,26 @@ defmodule Pyro.Emitter.Solid do
     signals =
       for s <- c.states do
         name = Names.camel(s.name)
-        default = Lower.ts(Pyro.Template.Types.literal(s.default), props: accessor)
+        default = Lower.ts(Pyro.Template.Types.literal(s.default), lower_opts(accessor))
 
-        "const [#{name}, set#{Names.pascal(s.name)}] = createSignal<#{ts_type(s.type)}>(#{default});"
+        "const [#{name}, set#{Names.pascal(s.name)}] = pyroCreateSignal<#{ts_type(s.type)}>(#{default});"
       end
 
     # A state with `reset_on` goes back to its default when one of the
     # props changes.
     resets =
       for s <- c.states, s.reset_on != [] do
-        default = Lower.ts(Pyro.Template.Types.literal(s.default), props: accessor)
+        default = Lower.ts(Pyro.Template.Types.literal(s.default), lower_opts(accessor))
         reads = Enum.map_join(s.reset_on, ", ", &"#{accessor}.#{Lower.prop_key(&1)}")
 
-        "createEffect(() => [#{reads}], () => { set#{Names.pascal(s.name)}(#{default}); });"
+        "pyroCreateEffect(() => [#{reads}], () => { set#{Names.pascal(s.name)}(#{default}); });"
       end
 
-    # A step's part is the component's own (`ownPart`, not a part of the
+    # A step's part is the component's own (`pyroOwnPart`, not a part of the
     # same component nested in it); a `guard` wraps the steps after it;
     # the last `focus` or `select` that runs moves the focus once the state
-    # shows (`focusTo`).
-    root = "ownPart"
+    # shows (`pyroFocusTo`).
+    root = "pyroOwnPart"
     sel = &Jason.encode!(~s([data-part~="#{Names.kebab(&1)}"]))
 
     actions =
@@ -1814,7 +1828,7 @@ defmodule Pyro.Emitter.Solid do
 
         {lines, {_, depth}} =
           Enum.map_reduce(a.steps, {%{}, 0}, fn step, {map, depth} ->
-            o = [props: accessor, state: map, part: root]
+            o = lower_opts(accessor) ++ [state: map, part: root]
 
             {lines, acc} =
               case step do
@@ -1827,7 +1841,7 @@ defmodule Pyro.Emitter.Solid do
                     end
 
                   selectors = Enum.map_join(f.parts, ", ", &keyed_selector(&1, f.key, o))
-                  set = "focus = [[#{selectors}], #{Jason.encode!(mode)}];"
+                  set = "pyroFocus = [[#{selectors}], #{Jason.encode!(mode)}];"
 
                   line =
                     if f.when, do: "if (#{Lower.ts(f.when, o)}) #{set}", else: set
@@ -1841,14 +1855,14 @@ defmodule Pyro.Emitter.Solid do
                     Enum.map_join(
                       events,
                       " ",
-                      &"el.dispatchEvent(new Event(#{Jason.encode!(&1)}, { bubbles: true }));"
+                      &"pyroEl.dispatchEvent(new Event(#{Jason.encode!(&1)}, { bubbles: true }));"
                     )
 
                   {[
                      "{",
-                     "  const el = ownPart(#{keyed_selector(part, key, o)});",
-                     "  if (el instanceof HTMLInputElement) {",
-                     "    el.#{prop} = #{Lower.ts(v, o)};",
+                     "  const pyroEl = pyroOwnPart(#{keyed_selector(part, key, o)});",
+                     "  if (pyroEl instanceof HTMLInputElement) {",
+                     "    pyroEl.#{prop} = #{Lower.ts(v, o)};",
                      "    #{fire}",
                      "  }",
                      "}"
@@ -1856,15 +1870,15 @@ defmodule Pyro.Emitter.Solid do
 
                 {:reset, part} ->
                   {[
-                     "const #{Names.camel(part)} = ownPart(#{sel.(part)});",
-                     "if (#{Names.camel(part)} instanceof HTMLFormElement) #{Names.camel(part)}.reset();"
+                     "const pyro#{Names.pascal(part)} = pyroOwnPart(#{sel.(part)});",
+                     "if (pyro#{Names.pascal(part)} instanceof HTMLFormElement) pyro#{Names.pascal(part)}.reset();"
                    ], {map, depth}}
 
                 {:guard, typed} ->
                   {["if (#{Lower.ts(typed, o)}) {"], {map, depth + 1}}
 
                 {:set, state, typed} ->
-                  next = "next#{Names.pascal(state)}"
+                  next = "pyroNext#{Names.pascal(state)}"
                   value = Lower.ts(typed, o)
 
                   {["const #{next} = #{value};", "set#{Names.pascal(state)}(#{next});"],
@@ -1898,13 +1912,13 @@ defmodule Pyro.Emitter.Solid do
           end)
 
         ["const #{Names.camel(a.name)} = (#{params}) => {"] ++
-          if(focus?, do: ["  let focus: FocusTarget | null = null;"], else: []) ++
+          if(focus?, do: ["  let pyroFocus: FocusTarget | null = null;"], else: []) ++
           Enum.map(List.flatten(lines) ++ closes, &("  " <> &1)) ++
           if(focus?,
             do: [
-              "  if (focus) {",
-              "    const [selectors, mode] = focus;",
-              "    onFlush(() => focusTo(selectors, mode, true));",
+              "  if (pyroFocus) {",
+              "    const [selectors, mode] = pyroFocus;",
+              "    pyroOnFlush(() => pyroFocusTo(selectors, mode, true));",
               "  }"
             ],
             else: []
@@ -1919,7 +1933,11 @@ defmodule Pyro.Emitter.Solid do
   defp mount_lines(%IR.Component{mount: nil}), do: []
 
   defp mount_lines(%IR.Component{mount: name}),
-    do: ["onSettled(() => {", "  requestAnimationFrame(() => #{Names.camel(name)}());", "});"]
+    do: [
+      "pyroOnSettled(() => {",
+      "  globalThis.requestAnimationFrame(() => #{Names.camel(name)}());",
+      "});"
+    ]
 
   # The selector of a step's part, with its key (`data-key`) when it has one.
   defp keyed_selector(part, nil, _o), do: Jason.encode!(~s([data-part~="#{Names.kebab(part)}"]))
@@ -1941,11 +1959,11 @@ defmodule Pyro.Emitter.Solid do
     if action_focus?(c),
       do: [
         ~s|type FocusTarget = [string[], "focus" \| "first" \| "select"];|,
-        "let pendingFocus: { target: FocusTarget; tries: number } | null = null;",
-        "const focusTo = (selectors: string[], mode: FocusTarget[1], wait: boolean): boolean => {",
-        "  pendingFocus = null;",
+        "let pyroPendingFocus: { target: FocusTarget; tries: number } | null = null;",
+        "const pyroFocusTo = (selectors: string[], mode: FocusTarget[1], wait: boolean): boolean => {",
+        "  pyroPendingFocus = null;",
         "  for (const selector of selectors) {",
-        "    const el = ownPart(selector);",
+        "    const el = pyroOwnPart(selector);",
         ~s|    if (!(el instanceof HTMLElement) \|\| el.closest("[hidden]")) continue;|,
         "    const target =",
         ~s|      mode === "first" ? el.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea, button") : el;|,
@@ -1954,16 +1972,16 @@ defmodule Pyro.Emitter.Solid do
         ~s|    if (mode === "select" && target instanceof HTMLInputElement) target.select();|,
         "    return true;",
         "  }",
-        "  if (wait) pendingFocus = { target: [selectors, mode], tries: 3 };",
+        "  if (wait) pyroPendingFocus = { target: [selectors, mode], tries: 3 };",
         "  return false;",
         "};",
-        "createEffect(",
-        "  () => ({ ...props }),",
+        "pyroCreateEffect(",
+        "  () => ({ ...pyroProps }),",
         "  () => {",
-        "    const pending = pendingFocus;",
+        "    const pending = pyroPendingFocus;",
         "    if (!pending) return;",
-        "    if (!focusTo(pending.target[0], pending.target[1], false) && pending.tries > 1)",
-        "      pendingFocus = { target: pending.target, tries: pending.tries - 1 };",
+        "    if (!pyroFocusTo(pending.target[0], pending.target[1], false) && pending.tries > 1)",
+        "      pyroPendingFocus = { target: pending.target, tries: pending.tries - 1 };",
         "  }",
         ");"
       ],
@@ -2013,7 +2031,7 @@ defmodule Pyro.Emitter.Solid do
             ""
 
           Enum.all?(e.detail, fn {k, _} -> Names.camel(k) == Atom.to_string(k) end) ->
-            "detail as #{detail_type(e)}"
+            "pyroDetail as #{detail_type(e)}"
 
           true ->
             sent =
@@ -2023,13 +2041,13 @@ defmodule Pyro.Emitter.Solid do
 
             "{ " <>
               Enum.map_join(e.detail, ", ", fn {k, _} ->
-                "#{Names.camel(k)}: (detail as #{sent}).#{k}"
+                "#{Names.camel(k)}: (pyroDetail as #{sent}).#{k}"
               end) <> " }"
         end
 
       keyword = if i == 0, do: "if", else: "else if"
 
-      "  #{keyword} (name === #{Jason.encode!(Names.kebab(e.name))}) #{accessor}.#{event_prop(e)}?.(#{arg});"
+      "  #{keyword} (pyroName === #{Jason.encode!(Names.kebab(e.name))}) #{accessor}.#{event_prop(e)}?.(#{arg});"
     end)
   end
 
@@ -2043,11 +2061,11 @@ defmodule Pyro.Emitter.Solid do
         for(%IR.Slot{entry: e} = s <- c.slots, e != nil, do: slot_prop(s)),
       ", ",
       &"#{&1}: #{tracked_read(c, &1, accessor)}"
-    ) <> if(c.messages != [], do: ", pyroMessages: m()", else: "")
+    ) <> if(c.messages != [], do: ", pyroMessages: pyroMessages()", else: "")
   end
 
   # A prop that an effect after each render reads: an object or a list
-  # (and a slot's entries) through `tracked(...)`, which reads all of it.
+  # (and a slot's entries) through `pyroTracked(...)`, which reads all of it.
   # The records of a read are stores that change in place, reconciled by
   # id, so the same object with a changed field is a change too (a lane
   # that turns to its rename input).
@@ -2058,7 +2076,7 @@ defmodule Pyro.Emitter.Solid do
         nil -> Enum.any?(c.slots, &(&1.entry != nil and slot_prop(&1) == key))
       end
 
-    if deep?, do: "tracked(#{accessor}.#{key})", else: "#{accessor}.#{key}"
+    if deep?, do: "pyroTracked(#{accessor}.#{key})", else: "#{accessor}.#{key}"
   end
 
   defp deep_type?({:optional, t}), do: deep_type?(t)
@@ -2066,11 +2084,11 @@ defmodule Pyro.Emitter.Solid do
   defp deep_type?(_), do: false
 
   defp tracked_const(source) do
-    if String.contains?(source, "tracked(") do
+    if String.contains?(source, "pyroTracked(") do
       """
 
       /** Reads every field of a value (an object or a list, at any depth), so an effect that reads it runs again when one changes: a read's records are stores that change in place. */
-      const tracked = <T,>(value: T): T => {
+      const pyroTracked = <T,>(value: T): T => {
         const seen = new Set<object>();
         const walk = (v: unknown): void => {
           if (v === null || typeof v !== "object" || seen.has(v)) return;
@@ -2098,11 +2116,11 @@ defmodule Pyro.Emitter.Solid do
     context =
       if Pyro.Roving.context?(rovings),
         do:
-          ["const rovingContext: RovingContext = {"] ++
+          ["const pyroRovingContext: RovingContext = {"] ++
             if(events == [],
               do: [],
               else:
-                ["  emit: (name: string, detail: object): void => {"] ++
+                ["  emit: (pyroName: string, pyroDetail: object): void => {"] ++
                   indent(emit_calls(c, events, accessor), 2) ++ ["  },"]
             ) ++
             [
@@ -2114,17 +2132,20 @@ defmodule Pyro.Emitter.Solid do
             ],
         else: []
 
-    updates = for r <- rovings, Pyro.Roving.update?(r), do: "#{r.fun}Update(root, rovingContext);"
+    updates =
+      for r <- rovings,
+          Pyro.Roving.update?(r),
+          do: "#{Names.pyro(r.fun <> "Update")}(root, pyroRovingContext);"
 
     update =
       if updates == [],
         do: [],
         else:
           [
-            "createEffect(",
+            "pyroCreateEffect(",
             "  () => ({ #{all_tracked(c, accessor)} }),",
             "  () => {",
-            "    const root = document.getElementById(id);",
+            "    const root = globalThis.document.getElementById(pyroId);",
             "    if (!root) return;"
           ] ++ Enum.map(updates, &("    " <> &1)) ++ ["  },", ");"]
 
@@ -2143,15 +2164,15 @@ defmodule Pyro.Emitter.Solid do
     # `choose` that runs an action: the action gets the option's value.
     action_calls =
       for name <- actions do
-        ~s|if (name === #{Jason.encode!(Names.kebab(name))} && "id" in detail && typeof detail.id === "string") { #{Names.camel(name)}(detail.id); return; }|
+        ~s|if (pyroName === #{Jason.encode!(Names.kebab(name))} && "id" in pyroDetail && typeof pyroDetail.id === "string") { #{Names.camel(name)}(pyroDetail.id); return; }|
       end
 
     context =
-      ["const activeContext: ActiveContext = {"] ++
+      ["const pyroActiveContext: ActiveContext = {"] ++
         if(events == [] and actions == [],
           do: [],
           else:
-            ["  emit: (name: string, detail: object): void => {"] ++
+            ["  emit: (pyroName: string, pyroDetail: object): void => {"] ++
               indent(action_calls ++ emit_calls(c, events, accessor), 2) ++ ["  },"]
         ) ++
         [
@@ -2164,27 +2185,32 @@ defmodule Pyro.Emitter.Solid do
 
     unmounts =
       case actives do
-        [a] -> ["  return () => #{a.fun}Unmount(root);"]
-        _ -> ["  return () => {"] ++ Enum.map(actives, &"    #{&1.fun}Unmount(root);") ++ ["  };"]
+        [a] ->
+          ["  return () => #{Names.pyro(a.fun <> "Unmount")}(root);"]
+
+        _ ->
+          ["  return () => {"] ++
+            Enum.map(actives, &"    #{Names.pyro(&1.fun <> "Unmount")}(root);") ++ ["  };"]
       end
 
     context ++
       [
-        "onSettled(() => {",
-        "  const root = document.getElementById(id);",
+        "pyroOnSettled(() => {",
+        "  const root = globalThis.document.getElementById(pyroId);",
         "  if (!root) return;"
       ] ++
-      Enum.map(actives, &"  #{&1.fun}Mount(root, activeContext);") ++
+      Enum.map(actives, &"  #{Names.pyro(&1.fun <> "Mount")}(root, pyroActiveContext);") ++
       unmounts ++
       [
         "});",
-        "createEffect(",
+        "pyroCreateEffect(",
         "  () => ({ #{all_tracked(c, accessor)} }),",
         "  () => {",
-        "    const root = document.getElementById(id);",
+        "    const root = globalThis.document.getElementById(pyroId);",
         "    if (!root) return;"
       ] ++
-      Enum.map(actives, &"    #{&1.fun}Update(root, activeContext);") ++ ["  },", ");"]
+      Enum.map(actives, &"    #{Names.pyro(&1.fun <> "Update")}(root, pyroActiveContext);") ++
+      ["  },", ");"]
   end
 
   defp active_import(%IR.Component{active_descendant: nil}), do: []
@@ -2211,7 +2237,8 @@ defmodule Pyro.Emitter.Solid do
              :filter -> a.filter_part
              :list -> a.name
            end) do
-      {"on#{event_case(native)}", "#{fun}(e.currentTarget, e, activeContext);"}
+      {"on#{event_case(native)}",
+       "#{Names.pyro(fun)}(pyroEvent.currentTarget, pyroEvent, pyroActiveContext);"}
     end
   end
 
@@ -2242,7 +2269,7 @@ defmodule Pyro.Emitter.Solid do
 
     context =
       [
-        "const toggleContext: ToggleContext = {",
+        "const pyroToggleContext: ToggleContext = {",
         "  get props(): Record<string, unknown> {",
         "    return { #{props} };",
         "  },"
@@ -2250,7 +2277,7 @@ defmodule Pyro.Emitter.Solid do
         if(events == [],
           do: [],
           else:
-            ["  emit: (name: string, detail: object): void => {"] ++
+            ["  emit: (pyroName: string, pyroDetail: object): void => {"] ++
               indent(emit_calls(c, events, accessor), 2) ++ ["  },"]
         ) ++
         [
@@ -2268,13 +2295,14 @@ defmodule Pyro.Emitter.Solid do
         do: [],
         else:
           [
-            "createEffect(",
+            "pyroCreateEffect(",
             "  () => ({ #{all_tracked(c, accessor)} }),",
             "  () => {",
-            "    const root = document.getElementById(id);",
+            "    const root = globalThis.document.getElementById(pyroId);",
             "    if (!root) return;"
           ] ++
-            Enum.map(updates, &"    #{&1.fun}Update(root, toggleContext);") ++ ["  },", ");"]
+            Enum.map(updates, &"    #{Names.pyro(&1.fun <> "Update")}(root, pyroToggleContext);") ++
+            ["  },", ");"]
   end
 
   defp toggle_import(%IR.Component{toggles: nil}), do: []
@@ -2294,14 +2322,18 @@ defmodule Pyro.Emitter.Solid do
 
   defp keep_lines(%IR.Component{keep_focus: %{keeps: keeps}}) do
     [
-      "onSettled(() => {",
-      "  const root = document.getElementById(id);",
+      "pyroOnSettled(() => {",
+      "  const root = globalThis.document.getElementById(pyroId);",
       "  if (!root) return;"
     ] ++
-      Enum.map(keeps, &"  #{&1.fun}Mount(root);") ++
+      Enum.map(keeps, &"  #{Names.pyro(&1.fun <> "Mount")}(root);") ++
       case keeps do
-        [k] -> ["  return () => #{k.fun}Unmount(root);"]
-        _ -> ["  return () => {"] ++ Enum.map(keeps, &"    #{&1.fun}Unmount(root);") ++ ["  };"]
+        [k] ->
+          ["  return () => #{Names.pyro(k.fun <> "Unmount")}(root);"]
+
+        _ ->
+          ["  return () => {"] ++
+            Enum.map(keeps, &"    #{Names.pyro(&1.fun <> "Unmount")}(root);") ++ ["  };"]
       end ++ ["});"]
   end
 
@@ -2316,7 +2348,7 @@ defmodule Pyro.Emitter.Solid do
 
   defp keep_handlers(%IR.Component{keep_focus: %{keeps: keeps}}, on) do
     for k <- keeps, {^on, native, fun} <- Pyro.KeepFocus.handlers(k) do
-      {"on#{event_case(native)}", "#{fun}(e.currentTarget, e);"}
+      {"on#{event_case(native)}", "#{Names.pyro(fun)}(pyroEvent.currentTarget, pyroEvent);"}
     end
   end
 
@@ -2327,7 +2359,7 @@ defmodule Pyro.Emitter.Solid do
   defp zoom_handlers(%IR.Component{zoom_keys: %{zooms: zooms}}, p) do
     for z <- zooms do
       {"onKeyDown",
-       "#{z.fun}(e, #{p}.#{Lower.prop_key(z.prop)}, (value) => #{p}.on#{Names.pascal(z.event)}?.({ #{Names.camel(z.prop)}: value }));"}
+       "#{Names.pyro(z.fun)}(pyroEvent, #{p}.#{Lower.prop_key(z.prop)}, (value) => #{p}.on#{Names.pascal(z.event)}?.({ #{Names.camel(z.prop)}: value }));"}
     end
   end
 
@@ -2338,7 +2370,7 @@ defmodule Pyro.Emitter.Solid do
   defp range_handlers(%IR.Component{scroll_range: %{ranges: ranges}}, on, p) do
     for %{on: ^on} = r <- ranges do
       {"onScroll",
-       "#{r.fun}(e.currentTarget, (start, end) => #{p}.on#{Names.pascal(r.name)}?.({ start, end }));"}
+       "#{Names.pyro(r.fun)}(pyroEvent.currentTarget, (start, end) => #{p}.on#{Names.pascal(r.name)}?.({ start, end }));"}
     end
   end
 
@@ -2346,7 +2378,7 @@ defmodule Pyro.Emitter.Solid do
   # the caller's canonical value, and an edit sends the canonical value.
   defp zoned_attrs(%IR.Component{zoned: %{control: control} = z}, control, p) do
     value = "#{p}.#{Lower.prop_key(z.value)}"
-    ["value={zonedWall(#{value}, #{zoned_args(z, p)})}"]
+    ["value={pyroZonedWall(#{value}, #{zoned_args(z, p)})}"]
   end
 
   defp zoned_attrs(_c, _part, _p), do: []
@@ -2354,7 +2386,7 @@ defmodule Pyro.Emitter.Solid do
   defp zoned_handlers(%IR.Component{zoned: %{control: control} = z}, control, p) do
     for e <- z.emits do
       {"on#{event_case(e.native)}",
-       "#{p}.on#{Names.pascal(e.event)}?.({ value: zonedValue(e.currentTarget.value, #{zoned_args(z, p)}) });"}
+       "#{p}.on#{Names.pascal(e.event)}?.({ value: pyroZonedValue(pyroEvent.currentTarget.value, #{zoned_args(z, p)}) });"}
     end
   end
 
@@ -2363,8 +2395,8 @@ defmodule Pyro.Emitter.Solid do
   defp zoned_args(z, p) do
     tz =
       if z.time_zone,
-        do: "#{p}.#{Lower.prop_key(z.time_zone)} ?? page.timeZone()",
-        else: "page.timeZone()"
+        do: "#{p}.#{Lower.prop_key(z.time_zone)} ?? pyroLocale.timeZone()",
+        else: "pyroLocale.timeZone()"
 
     naive = if z.kind, do: ~s(#{p}.#{Lower.prop_key(z.kind)} === "naive"), else: "false"
     "#{tz}, #{naive}"
@@ -2374,17 +2406,18 @@ defmodule Pyro.Emitter.Solid do
 
   defp toggle_handlers(%IR.Component{toggles: %{toggles: toggles}}, on) do
     for t <- toggles, {^on, native, fun} <- Pyro.Toggle.handlers(t) do
-      {"on#{event_case(native)}", "#{fun}(e.currentTarget, e, toggleContext);"}
+      {"on#{event_case(native)}",
+       "#{Names.pyro(fun)}(pyroEvent.currentTarget, pyroEvent, pyroToggleContext);"}
     end
   end
 
   defp roving_handlers(%IR.Component{roving: nil}, _on), do: []
 
   defp roving_handlers(%IR.Component{roving: %{rovings: rovings}}, on) do
-    arg = if Pyro.Roving.context?(rovings), do: ", rovingContext", else: ""
+    arg = if Pyro.Roving.context?(rovings), do: ", pyroRovingContext", else: ""
 
     for r <- rovings, r.on == on, {native, fun} <- Pyro.Roving.handlers(r) do
-      {"on#{event_case(native)}", "#{fun}(e.currentTarget, e#{arg});"}
+      {"on#{event_case(native)}", "#{Names.pyro(fun)}(pyroEvent.currentTarget, pyroEvent#{arg});"}
     end
   end
 
@@ -2398,25 +2431,25 @@ defmodule Pyro.Emitter.Solid do
 
       case Enum.find_index(attrs, &String.starts_with?(&1, prefix)) do
         nil ->
-          attrs ++ ["#{name}={(e) => #{String.trim_trailing(call, ";")}}"]
+          attrs ++ ["#{name}={(pyroEvent) => #{String.trim_trailing(call, ";")}}"]
 
         i ->
           own = attrs |> Enum.at(i) |> String.slice(String.length(prefix)..-2//1)
 
           first =
             case Regex.run(~r/^\((\w*)\) => (.*)$/s, own) do
-              [_, param, "{" <> _ = body] when param in ["", "e"] ->
+              [_, param, "{" <> _ = body] when param in ["", "pyroEvent"] ->
                 String.slice(body, 1..-2//1) |> String.trim() |> String.trim_trailing(";")
 
-              [_, param, body] when param in ["", "e"] ->
+              [_, param, body] when param in ["", "pyroEvent"] ->
                 body
 
               # An action: `const toggle = () => { ... }`.
               _ ->
-                if own =~ ~r/^\w+$/, do: "#{own}()", else: "(#{own})(e)"
+                if own =~ ~r/^\w+$/, do: "#{own}()", else: "(#{own})(pyroEvent)"
             end
 
-          List.replace_at(attrs, i, "#{name}={(e) => { #{first}; #{call} }}")
+          List.replace_at(attrs, i, "#{name}={(pyroEvent) => { #{first}; #{call} }}")
       end
     end)
   end
@@ -2433,7 +2466,7 @@ defmodule Pyro.Emitter.Solid do
           []
 
         emits ->
-          ["const emit = (name: string, detail?: object): void => {"] ++
+          ["const pyroEmit = (pyroName: string, pyroDetail?: object): void => {"] ++
             emit_calls(c, emits, accessor) ++ ["};"]
       end
 
@@ -2447,22 +2480,23 @@ defmodule Pyro.Emitter.Solid do
     # `format`: the page's formats (`useFormat()`), for `format: true`.
     fields = fn props ->
       if(controller.props != [], do: ["props: #{props}"], else: []) ++
-        if(controller.emits != [], do: ["emit"], else: []) ++
-        ["js"] ++ if(Pyro.Format.controller_format?(c), do: ["format"], else: [])
+        if(controller.emits != [], do: ["emit: pyroEmit"], else: []) ++
+        ["js: pyroJs"] ++
+        if(Pyro.Format.controller_format?(c), do: ["format: pyroFormat"], else: [])
     end
 
-    # `context()` for the bound functions; `update` gets the props that the
+    # `pyroContext()` for the bound functions; `update` gets the props that the
     # effect read.
     # `js`: LiveView's hook gives `this.js()`, so an attribute that a
     # controller sets survives a patch; Solid sets it on the element.
     context =
       if controller_context?(c),
         do: [
-          "const js = {",
+          "const pyroJs = {",
           "  setAttribute: (el: Element, name: string, value: string): void => el.setAttribute(name, value),",
           "  removeAttribute: (el: Element, name: string): void => el.removeAttribute(name),",
           "};",
-          "const context = () => ({ #{Enum.join(fields.("{ #{read} }"), ", ")} });"
+          "const pyroContext = () => ({ #{Enum.join(fields.("{ #{read} }"), ", ")} });"
         ],
         else: []
 
@@ -2490,10 +2524,10 @@ defmodule Pyro.Emitter.Solid do
         call =
           case calls do
             [f] ->
-              "    if (root) #{f}(root#{arg});"
+              "    if (root) #{Names.pyro(f)}(root#{arg});"
 
             fs ->
-              "    if (root) { const latest = #{String.trim_leading(arg, ", ")}; #{Enum.map_join(fs, " ", &"#{&1}(root, latest);")} }"
+              "    if (root) { const latest = #{String.trim_leading(arg, ", ")}; #{Enum.map_join(fs, " ", &"#{Names.pyro(&1)}(root, latest);")} }"
           end
 
         # A controller without `props:` updates after each render, as the
@@ -2519,10 +2553,10 @@ defmodule Pyro.Emitter.Solid do
           end
 
         [
-          "createEffect(",
+          "pyroCreateEffect(",
           "  () => ({ #{tracked} }),",
           "  (next) => {",
-          "    const root = document.getElementById(id);",
+          "    const root = globalThis.document.getElementById(pyroId);",
           call,
           "  },",
           ");"
@@ -2553,20 +2587,25 @@ defmodule Pyro.Emitter.Solid do
 
     lifecycle =
       if mounts != [] or unmounts != [] do
-        arg = if controller_context?(c), do: ", context()", else: ""
+        arg = if controller_context?(c), do: ", pyroContext()", else: ""
 
-        mount_lines = Enum.map(mounts, &"  #{&1}(root#{arg});")
+        mount_lines = Enum.map(mounts, &"  #{Names.pyro(&1)}(root#{arg});")
 
         unmount_lines =
           case unmounts do
-            [] -> []
-            [f] -> ["  return () => #{f}(root);"]
-            fs -> ["  return () => {"] ++ Enum.map(fs, &"    #{&1}(root);") ++ ["  };"]
+            [] ->
+              []
+
+            [f] ->
+              ["  return () => #{Names.pyro(f)}(root);"]
+
+            fs ->
+              ["  return () => {"] ++ Enum.map(fs, &"    #{Names.pyro(&1)}(root);") ++ ["  };"]
           end
 
         [
-          "onSettled(() => {",
-          "  const root = document.getElementById(id);",
+          "pyroOnSettled(() => {",
+          "  const root = globalThis.document.getElementById(pyroId);",
           "  if (!root) return;"
         ] ++ mount_lines ++ unmount_lines ++ ["});"]
       else
@@ -2587,19 +2626,19 @@ defmodule Pyro.Emitter.Solid do
     find =
       case m.on do
         :root ->
-          "document.getElementById(id)"
+          "globalThis.document.getElementById(pyroId)"
 
         part ->
-          "document.getElementById(id)?.querySelector(#{Jason.encode!(~s([data-part~="#{Names.kebab(part)}"]))})"
+          "globalThis.document.getElementById(pyroId)?.querySelector(#{Jason.encode!(~s([data-part~="#{Names.kebab(part)}"]))})"
       end
 
     [
-      ~s|const modalDismiss = (reason: "escape" \| "outside"): void => #{accessor}.#{event_prop(event)}?.({ reason });|,
-      "createEffect(",
+      ~s|const pyroModalDismiss = (reason: "escape" \| "outside"): void => #{accessor}.#{event_prop(event)}?.({ reason });|,
+      "pyroCreateEffect(",
       "  () => #{open},",
       "  (open) => {",
       "    const panel = #{find};",
-      "    if (panel instanceof HTMLDialogElement) modalUpdate(panel, open);",
+      "    if (panel instanceof HTMLDialogElement) pyroModalUpdate(panel, open);",
       "  },",
       ");"
     ]
@@ -2607,9 +2646,9 @@ defmodule Pyro.Emitter.Solid do
 
   defp modal_attrs(%IR.Component{modal: m}, accessor) do
     [
-      "onCancel={(e) => modalCancel(e, modalDismiss)}",
-      "onClose={() => modalClose(#{accessor}.#{Lower.prop_key(m.open)} === true, modalDismiss)}",
-      "onClick={(e) => modalClick(e.currentTarget, e, modalDismiss)}"
+      "onCancel={(pyroEvent) => pyroModalCancel(pyroEvent, pyroModalDismiss)}",
+      "onClose={() => pyroModalClose(#{accessor}.#{Lower.prop_key(m.open)} === true, pyroModalDismiss)}",
+      "onClick={(pyroEvent) => pyroModalClick(pyroEvent.currentTarget, pyroEvent, pyroModalDismiss)}"
     ]
   end
 
@@ -2623,7 +2662,7 @@ defmodule Pyro.Emitter.Solid do
       "{ " <>
         Enum.map_join(detail, "; ", fn {k, t} -> "#{Names.camel(k)}: #{ts_type(t)}" end) <> " }"
 
-  # `:tag={...}`: `const HeadingTag = dynamic(() => ...)`, named after the
+  # `:tag={...}`: `const HeadingTag = pyroDynamic(() => ...)`, named after the
   # element's part, in the function whose markup has the element: the
   # component's, a fragment's, whose args are only in its own scope, or a
   # `:for`'s callback, whose loop variables are only in its own.
@@ -2649,7 +2688,7 @@ defmodule Pyro.Emitter.Solid do
 
   defp dynamic_lines(nodes, ctx) do
     for el <- dynamic_elements(nodes),
-        do: "const #{dynamic_name(el)} = dynamic(() => #{ts(el.dynamic_tag.typed, ctx)});"
+        do: "const #{dynamic_name(el)} = pyroDynamic(() => #{ts(el.dynamic_tag.typed, ctx)});"
   end
 
   # A loop's callback: `(item) => (...)`, or a block with its `:tag` memos.
@@ -2664,7 +2703,7 @@ defmodule Pyro.Emitter.Solid do
     end
   end
 
-  # A fragment's function. Args come as one object, `a`; a fragment that
+  # A fragment's function. Args come as one object, `pyroArgs`; a fragment that
   # renders itself needs its return type written. Its `:tag` memos make
   # its body a block.
   defp fragment_function(name, f, ctx) do
@@ -2674,7 +2713,7 @@ defmodule Pyro.Emitter.Solid do
       if f.args == [],
         do: "()",
         else:
-          "(a: { " <>
+          "(pyroArgs: { " <>
             Enum.map_join(f.args, "; ", fn {k, t} -> "#{Names.camel(k)}: #{ts_type(t)}" end) <>
             " }): JSX.Element"
 
@@ -2720,7 +2759,7 @@ defmodule Pyro.Emitter.Solid do
     }
 
     /** The context of #{component_name(c)}'s members; a member outside it throws. */
-    export const #{name} = createContext<#{name}Value>();
+    export const #{name} = pyroCreateContext<#{name}Value>();
 
     """
   end
@@ -2729,7 +2768,7 @@ defmodule Pyro.Emitter.Solid do
     merge =
       if defaults == [],
         do: [],
-        else: ["const #{accessor} = merge(defaults, props);"]
+        else: ["const #{accessor} = pyroMerge(pyroDefaults, pyroProps);"]
 
     rest =
       if c.native_root do
@@ -2741,35 +2780,36 @@ defmodule Pyro.Emitter.Solid do
             if(c.root_style, do: ["style"], else: []) ++
             if(c.uses_id, do: ["id"], else: [])
 
-        ["const rest = omit(props, #{Enum.map_join(keys, ", ", &Jason.encode!/1)});"]
+        ["const pyroRest = pyroOmit(pyroProps, #{Enum.map_join(keys, ", ", &Jason.encode!/1)});"]
       else
         []
       end
 
     messages =
       if c.messages != [],
-        do: [~s|const m = useMessages(#{Jason.encode!(Names.camel(c.name))});|],
+        do: [~s|const pyroMessages = pyroUseMessages(#{Jason.encode!(Names.camel(c.name))});|],
         else: []
 
     prefixes =
       for concept <- prefix_concepts(c),
           do:
-            ~s|const #{Names.camel(concept)}Messages = useMessages(#{Jason.encode!(Names.camel(concept))});|
+            ~s|const #{Names.camel(concept)}Messages = pyroUseMessages(#{Jason.encode!(Names.camel(concept))});|
 
     # `format/3` and the zone functions, in the context's locale and zone.
     prefixes =
       if Pyro.Format.uses?(c),
-        do: prefixes ++ [~s|const format = useFormat();|],
+        do: prefixes ++ [~s|const pyroFormat = pyroUseFormat();|],
         else: prefixes
 
     # `zoned`'s wall time, in the prop's zone or the page's.
-    prefixes = if c.zoned, do: prefixes ++ [~s|const page = useLocale();|], else: prefixes
+    prefixes =
+      if c.zoned, do: prefixes ++ [~s|const pyroLocale = pyroUseLocale();|], else: prefixes
 
     # The ids of the parts start with the root's, or a unique one.
     id =
       if c.uses_id,
         do: [
-          "const id = #{if defaults == [], do: "props", else: accessor}.id ?? createUniqueId();"
+          "const pyroId = #{if defaults == [], do: "pyroProps", else: accessor}.id ?? pyroCreateUniqueId();"
         ],
         else: []
 
@@ -2777,9 +2817,9 @@ defmodule Pyro.Emitter.Solid do
     by_key =
       case Lower.find({c.template, c.fragments}, :msg_key) do
         {:msg_key, _, {_, _, keys}} ->
-          ["const message = (key: string): string => {", "  switch (key) {"] ++
+          ["const pyroMessage = (key: string): string => {", "  switch (key) {"] ++
             Enum.map(keys, fn {k, _} ->
-              "    case #{Jason.encode!(Names.kebab(k))}: return m().#{Names.camel(k)};"
+              "    case #{Jason.encode!(Names.kebab(k))}: return pyroMessages().#{Names.camel(k)};"
             end) ++ ["    default: return key;", "  }", "};"]
 
         nil ->
@@ -2789,7 +2829,9 @@ defmodule Pyro.Emitter.Solid do
     # A member reads its family's context; outside the root it throws.
     parent =
       if c.member_of,
-        do: ["const parent = useContext(#{context_name(Pyro.Component.Info.ir(c.member_of))});"],
+        do: [
+          "const pyroParent = pyroUseContext(#{context_name(Pyro.Component.Info.ir(c.member_of))});"
+        ],
         else: []
 
     merge ++ rest ++ id ++ parent ++ messages ++ by_key ++ prefixes
@@ -2804,7 +2846,7 @@ defmodule Pyro.Emitter.Solid do
             "  { name: #{Jason.encode!(p.name)}, attribute: #{Jason.encode!(p.attribute)}, default: #{Jason.encode!(p.default)}, values: [#{Enum.map_join(p.values, ", ", &Jason.encode!/1)}] },"
           end)
 
-        "\n/** The user preferences of the design: the theme and each mode. */\nconst preferences = [\n#{items}\n];\n"
+        "\n/** The user preferences of the design: the theme and each mode. */\nconst pyroPreferences = [\n#{items}\n];\n"
 
       nil ->
         ""
@@ -3021,11 +3063,15 @@ defmodule Pyro.Emitter.Solid do
 
   defp node(%Pyro.Template.For{var: var, from: f, to: t, body: body}, ctx) do
     {count, from} =
-      Lower.ts_repeat(f, t,
-        props: ctx.p,
-        bound: ctx.bound,
-        narrowed: Map.get(ctx, :narrowed, %{}),
-        accessors: Map.get(ctx, :accessors, [])
+      Lower.ts_repeat(
+        f,
+        t,
+        lower_opts(ctx.p) ++
+          [
+            bound: ctx.bound,
+            narrowed: Map.get(ctx, :narrowed, %{}),
+            accessors: Map.get(ctx, :accessors, [])
+          ]
       )
 
     loop_ctx = add_locals(ctx, [var])
@@ -3053,7 +3099,7 @@ defmodule Pyro.Emitter.Solid do
     root? = ctx.root != nil
 
     attrs =
-      if(root? and ctx.component.native_root, do: ["{...rest}"], else: []) ++
+      if(root? and ctx.component.native_root, do: ["{...pyroRest}"], else: []) ++
         part_attr(el.shared_parts ++ List.wrap(el.part)) ++
         guard_attrs(el, ctx) ++
         if(
@@ -3114,7 +3160,7 @@ defmodule Pyro.Emitter.Solid do
 
     {ctx, wrap} =
       Enum.reduce(narrowed, {ctx, []}, fn name, {ctx, wraps} ->
-        accessor = Names.camel(name)
+        accessor = unique_local(Names.camel(name), ctx)
         {%{ctx | bound: Map.put(ctx.bound, name, accessor)}, wraps ++ [{name, accessor}]}
       end)
 
@@ -3146,8 +3192,8 @@ defmodule Pyro.Emitter.Solid do
 
         {param, arg} =
           cond do
-            pass? -> {"detail", "detail"}
-            Types.reads_detail?(detail) -> {"detail", arg}
+            pass? -> {"pyroDetail", "pyroDetail"}
+            Types.reads_detail?(detail) -> {"pyroDetail", arg}
             true -> {"", arg}
           end
 
@@ -3174,27 +3220,28 @@ defmodule Pyro.Emitter.Solid do
             end
           end)
 
-        "on#{Macro.camelize(String.replace(event, "-", "_"))}={(detail) => { #{calls} }}"
+        "on#{Macro.camelize(String.replace(event, "-", "_"))}={(pyroDetail) => { #{calls} }}"
       end
 
     # `controller(:picked, node.id)`: the controller's function gets the
     # root, the child's detail (`{}` for none), the context and the values.
+    # `globalThis.document`: a loop variable named `document` does not hide it.
     controller_handlers =
       for {event, %Expr{typed: {:controller, args, fun}}} <- n.on do
         key = String.replace(event, "-", "_")
         child = Enum.find(ir.events, &(Atom.to_string(&1.name) == key))
         detail? = child && child.detail != [] && !child.native
-        context = if controller_context?(ctx.component), do: ", context()", else: ""
+        context = if controller_context?(ctx.component), do: ", pyroContext()", else: ""
         values = Enum.map_join(args, "", &", #{ts(&1, ctx)}")
 
-        "on#{Macro.camelize(key)}={(#{if detail?, do: "detail"}) => { const root = document.getElementById(id); if (root) #{Names.camel(fun)}(root, #{if detail?, do: "detail", else: "{}"}#{context}#{values}); }}"
+        "on#{Macro.camelize(key)}={(#{if detail?, do: "pyroDetail"}) => { const pyroRoot = globalThis.document.getElementById(pyroId); if (pyroRoot) #{Names.pyro(Names.camel(fun))}(pyroRoot, #{if detail?, do: "pyroDetail", else: "{}"}#{context}#{values}); }}"
       end
 
     # An action of this component (`set_value(node.id, detail(:value))`):
     # the callback calls it with the child's detail.
     action_handlers =
       for {event, %Expr{typed: {:relay_action, action, args}}} <- n.on do
-        param = if Types.reads_detail?(args), do: "detail", else: ""
+        param = if Types.reads_detail?(args), do: "pyroDetail", else: ""
         values = Enum.map_join(args, ", ", fn {_, v} -> ts(v, ctx) end)
 
         "on#{Macro.camelize(String.replace(event, "-", "_"))}={(#{param}) => #{Names.camel(action)}(#{values})}"
@@ -3260,7 +3307,7 @@ defmodule Pyro.Emitter.Solid do
   defp node(%FragmentCall{name: name, attrs: []}, _ctx),
     do: {:inline, "{#{Names.camel(name)}()}"}
 
-  # A fragment with args: its function takes them as one object, `a`, as a
+  # A fragment with args: its function takes them as one object, `pyroArgs`, as a
   # component takes its props: an expression is a getter, read where the
   # fragment's markup reads it, and the call is untracked, so a change of
   # an arg updates the fragment's elements in place instead of making them
@@ -3278,7 +3325,7 @@ defmodule Pyro.Emitter.Solid do
           "#{Names.camel(n)}: true"
       end)
 
-    {:inline, "{untrack(() => #{Names.camel(name)}({ #{fields} }))}"}
+    {:inline, "{pyroUntrack(() => #{Names.camel(name)}({ #{fields} }))}"}
   end
 
   # A family root's members, the children, inside its context.
@@ -3378,7 +3425,7 @@ defmodule Pyro.Emitter.Solid do
   # A member's event goes to its family root, through the context.
   defp event_call(name, arg, ctx) do
     if Enum.any?(ctx.component.events, &(&1.name == name and &1.from_parent)),
-      do: "parent.on#{Names.pascal(name)}(#{arg})",
+      do: "pyroParent.on#{Names.pascal(name)}(#{arg})",
       else: "#{ctx.p}.on#{Names.pascal(name)}?.(#{arg})"
   end
 
@@ -3446,7 +3493,7 @@ defmodule Pyro.Emitter.Solid do
   # again when it changes. `checked?`: the caller tested the function.
   defp slot_call(fun, %Expr{typed: typed}, ctx, checked? \\ false) do
     if object_arg?(typed) do
-      "untrack(() => #{fun}?.(#{slot_arg(typed, ctx)}))"
+      "pyroUntrack(() => #{fun}?.(#{slot_arg(typed, ctx)}))"
     else
       if checked?, do: "#{fun}(#{ts(typed, ctx)})", else: "#{fun}?.(#{ts(typed, ctx)})"
     end
@@ -3495,28 +3542,54 @@ defmodule Pyro.Emitter.Solid do
       t in [:icon, :id] or match?({:enum, _}, t) or match?({:list, _}, t) or
         match?({:map, _}, t)
 
+  # The locals of the generated code that an expression reads, named with a
+  # `pyro` prefix so that no variable of the template hides them.
+  defp lower_opts(accessor),
+    do: [
+      props: accessor,
+      args: "pyroArgs",
+      id: "pyroId",
+      messages: "pyroMessages()",
+      message: "pyroMessage",
+      format: "pyroFormat",
+      preferences: "pyroPreferences",
+      detail: "pyroDetail",
+      target: "pyroEvent.currentTarget",
+      imported: &imported/1
+    ]
+
+  # An imported function (a helper, `statusIcon`) is called by its `pyro`
+  # alias (`alias_imports/1`). A call of a local's method that an
+  # extension writes as a helper (`readL4C9.at`) stays.
+  defp imported(name) do
+    if name =~ ~r/^[a-z][A-Za-z0-9]*$/, do: Names.pyro(name), else: name
+  end
+
   defp ts(typed, ctx),
     do:
-      Lower.ts(typed,
-        props: ctx.p,
-        bound: ctx.bound,
-        narrowed: Map.get(ctx, :narrowed, %{}),
-        accessors: Map.get(ctx, :accessors, []),
-        entries: for(%IR.Slot{entry: e, name: n} <- ctx.component.slots, e != nil, do: n),
-        members: for(%IR.Slot{member: m, name: n} <- ctx.component.slots, m != nil, do: n)
+      Lower.ts(
+        typed,
+        lower_opts(ctx.p) ++
+          [
+            bound: ctx.bound,
+            narrowed: Map.get(ctx, :narrowed, %{}),
+            accessors: Map.get(ctx, :accessors, []),
+            entries: for(%IR.Slot{entry: e, name: n} <- ctx.component.slots, e != nil, do: n),
+            members: for(%IR.Slot{member: m, name: n} <- ctx.component.slots, m != nil, do: n)
+          ]
       )
 
   # Narrowing --------------------------------------------------------------------
   #
   # Inside `:if={x != nil}` the template reads `x` as set. TypeScript narrows
-  # `p.x` within one expression, but not in the children of a `<Show>` or in
+  # `pyroP.x` within one expression, but not in the children of a `<Show>` or in
   # a callback, so a value that the children pass where its type matters (a
   # helper's or a message's argument, a nested component's prop, an event's
   # detail) is bound to a local, with no non-null assertion:
   #
-  #   * `<Show when={p.icon}>{(icon) => ...icon()...}</Show>` for a type
+  #   * `<Show when={pyroP.icon}>{(icon) => ...icon()...}</Show>` for a type
   #     without a falsy value, when the condition is that test alone;
-  #   * `<Show when={p.page !== undefined && { page: p.page }}>{(given) =>
+  #   * `<Show when={pyroP.page !== undefined && { page: pyroP.page }}>{(given) =>
   #     ...given().page...}</Show>` otherwise, for values that TypeScript
   #     narrows (a prop, a fragment's arg, a plain loop variable, their
   #     fields);
@@ -3550,6 +3623,14 @@ defmodule Pyro.Emitter.Solid do
        ) do
     ref = {:op, Types.type_of(b), :default, [a, b]}
     if Lower.ref_key(ref), do: [ref], else: []
+  end
+
+  # `:if={x}` of a value that is not a boolean (an extension's lowering, a
+  # column's `:if={row.out}`): the value is set when it is truthy.
+  defp condition_refs(ref) when is_tuple(ref) do
+    if Types.base(Types.type_of(ref)) != :boolean and Lower.ref_key(ref),
+      do: [ref],
+      else: []
   end
 
   defp condition_refs(_), do: []
@@ -3693,16 +3774,30 @@ defmodule Pyro.Emitter.Solid do
       1 -> base <> "Value"
       n -> "#{base}#{n}"
     end)
-    |> Enum.find(&(&1 not in taken))
+    |> Enum.find(&(&1 not in taken and not pyro_name?(&1)))
   end
 
-  @reserved_locals ~w(p props id m format rest local parent context preferences message a e el
-                      detail item i k root next segmenter)
+  # The generated code names its own locals with a `pyro` prefix
+  # (`pyroProps`, `pyroId`, `pyroEvent`), and imports the runtime's
+  # functions under one (`pyroUntrack`), which a local named after a value
+  # does not take (`pyro_name?/1`). It still reads a few names without one
+  # in the template's scope: a capture's parameter (`item`, then `x`, `y`,
+  # `z`), the functions (`fn.name(...)`) and the browser's globals
+  # (`globalThis.document`).
+  @reserved_locals ~w(item x y z fn globalThis)
+
+  defp pyro_name?("pyro" <> rest),
+    do: rest == "" or String.upcase(String.first(rest)) == String.first(rest)
+
+  defp pyro_name?(_), do: false
 
   defp taken_names(ctx) do
     c = ctx.component
 
+    # The words that strict-mode JavaScript and TypeScript refuse as a name
+    # (`(private) => ...`), which a local named after a field must not take.
     @reserved_locals ++
+      Names.js_reserved() ++
       Enum.map(Map.get(ctx, :accessors, []), &Names.camel/1) ++
       Map.get(ctx, :locals, []) ++
       Enum.map(Map.get(c, :helpers, []), &Names.camel(&1.name)) ++
@@ -3759,6 +3854,14 @@ defmodule Pyro.Emitter.Solid do
     end
 
     cond do
+      # `:if={x}` of a value: `<Show when={x}>` narrows it in its callback.
+      match?([_], refs) and Lower.ref_key(c.typed) == Lower.ref_key(hd(refs)) ->
+        [ref] = refs
+        name = local_name(ref, ctx)
+        inner = put.(ctx, Lower.ref_key(ref), "#{name}()")
+        yes = [then] |> nodes(inner) |> layout()
+        show_lines(ts(ref, ctx), no, name, yes)
+
       # `:if={icon != nil}`: the value is the condition.
       match?([_], refs) and match?({:op, _, :neq, [_, {:lit, nil, nil}]}, c.typed) and
           (truthy_type?(Types.type_of(hd(refs))) or not ts_narrowable?(hd(refs), ctx)) ->
@@ -3768,7 +3871,7 @@ defmodule Pyro.Emitter.Solid do
         {when_ts, text} =
           if truthy_type?(Types.type_of(ref)),
             do: {ts(ref, ctx), "#{name}()"},
-            else: {"whenDefined(#{ts(ref, ctx)})", "#{name}().value"}
+            else: {"pyroWhenDefined(#{ts(ref, ctx)})", "#{name}().value"}
 
         inner = put.(ctx, Lower.ref_key(ref), text)
         yes = [then] |> nodes(inner) |> layout()
@@ -3806,11 +3909,11 @@ defmodule Pyro.Emitter.Solid do
             name = local_name(ref, inner)
 
             # A value with a falsy value (`""`, `0`, `false`) is wrapped, so
-            # `<Show>` tests only that it is set (`whenDefined`).
+            # `<Show>` tests only that it is set (`pyroWhenDefined`).
             if truthy_type?(Types.type_of(ref)),
               do: {{ts(ref, ctx), name}, put.(inner, Lower.ref_key(ref), "#{name}()")},
               else:
-                {{"whenDefined(#{ts(ref, ctx)})", name},
+                {{"pyroWhenDefined(#{ts(ref, ctx)})", name},
                  put.(inner, Lower.ref_key(ref), "#{name}().value")}
           end)
 
@@ -3852,7 +3955,7 @@ defmodule Pyro.Emitter.Solid do
       for %IR.Prop{reflect: true, attribute: attr, name: name} <- c.props,
           do: "#{attr}={#{ctx.p}.#{Lower.prop_key(name)}}"
 
-    if(c.uses_id, do: ["id={id}"], else: []) ++
+    if(c.uses_id, do: ["id={pyroId}"], else: []) ++
       [~s(class={["#{c.root_class}", #{ctx.p}.class]})] ++
       if(c.native_root, do: [], else: [~s(data-part={#{ctx.p}["data-part"]})]) ++ reflected
   end
@@ -3888,27 +3991,28 @@ defmodule Pyro.Emitter.Solid do
             nil -> match
           end
 
-        prevent = if :pass in mods, do: "", else: "e.preventDefault(); "
+        prevent = if :pass in mods, do: "", else: "pyroEvent.preventDefault(); "
         "if (#{test}) { #{prevent}#{key_call(kind, detail, name, ctx)}; }"
       end
 
     # A `:tag={...}` element's props are not typed: the event is.
     param =
       if dynamic?,
-        do: "e: KeyboardEvent & { currentTarget: HTMLElement; target: Element }",
-        else: "e"
+        do: "pyroEvent: KeyboardEvent & { currentTarget: HTMLElement; target: Element }",
+        else: "pyroEvent"
 
     [
-      "onKeyDown={(#{param}) => { if (!e.defaultPrevented && !e.isComposing) { #{Enum.join(branches, " else ")} } }}"
+      "onKeyDown={(#{param}) => { if (!pyroEvent.defaultPrevented && !pyroEvent.isComposing) { #{Enum.join(branches, " else ")} } }}"
     ]
   end
 
   # The test of one key; `Enter.self` only when it was pressed on the
   # element itself.
   defp key_match(%{self: true} = combo),
-    do: "(#{Pyro.Keys.ts_match(combo)} && e.target === e.currentTarget)"
+    do:
+      "(#{Pyro.Keys.ts_match(combo, nil, "pyroEvent")} && pyroEvent.target === pyroEvent.currentTarget)"
 
-  defp key_match(combo), do: "(#{Pyro.Keys.ts_match(combo)})"
+  defp key_match(combo), do: "(#{Pyro.Keys.ts_match(combo, nil, "pyroEvent")})"
 
   defp key_call(:emit, detail, name, ctx) do
     arg =
@@ -3923,15 +4027,15 @@ defmodule Pyro.Emitter.Solid do
       end
 
     if Enum.any?(ctx.component.events, &(&1.name == name and &1.from_parent)),
-      do: "parent.on#{Names.pascal(name)}(#{arg})",
+      do: "pyroParent.on#{Names.pascal(name)}(#{arg})",
       else: "#{ctx.p}.on#{Names.pascal(name)}?.(#{arg})"
   end
 
   defp key_call(:action, args, name, ctx), do: "#{Names.camel(name)}(#{action_args(args, ctx)})"
 
   defp key_call(:controller, _detail, name, ctx) do
-    emit = if controller_context?(ctx.component), do: ", context()", else: ""
-    "#{Names.camel(name)}(e.currentTarget, e#{emit})"
+    emit = if controller_context?(ctx.component), do: ", pyroContext()", else: ""
+    "#{Names.pyro(Names.camel(name))}(pyroEvent.currentTarget, pyroEvent#{emit})"
   end
 
   # The values of a call of an action (`manage(preset.id)`).
@@ -3973,34 +4077,37 @@ defmodule Pyro.Emitter.Solid do
                 sel = ~s([data-part~="#{Names.kebab(part)}"])
 
                 if key,
-                  do: "pending = `#{sel}[data-key=\"${#{ts(key, ctx)}}\"]`; ",
-                  else: "pending = #{Jason.encode!(sel)}; "
+                  do: "pyroPending = `#{sel}[data-key=\"${#{ts(key, ctx)}}\"]`; ",
+                  else: "pyroPending = #{Jason.encode!(sel)}; "
               end
 
-            detail_line = if arg == "", do: "", else: "const detail = #{arg}; "
-            call = "#{ctx.p}.on#{Names.pascal(name)}?.(#{if arg == "", do: "", else: "detail"})"
+            detail_line = if arg == "", do: "", else: "const pyroDetail = #{arg}; "
+
+            call =
+              "#{ctx.p}.on#{Names.pascal(name)}?.(#{if arg == "", do: "", else: "pyroDetail"})"
+
             var = rate_var(native, name)
 
             send =
               case Enum.find(mods, &match?({k, _} when k in [:debounce, :throttle], &1)) do
                 {:debounce, ms} ->
-                  "clearTimeout(#{var}); #{var} = setTimeout(() => #{call}, #{ms});"
+                  "globalThis.clearTimeout(#{var}); #{var} = globalThis.setTimeout(() => #{call}, #{ms});"
 
                 {:throttle, ms} ->
-                  "const now = Date.now(); if (now - #{var} < #{ms}) return; #{var} = now; #{call};"
+                  "const pyroNow = Date.now(); if (pyroNow - #{var} < #{ms}) return; #{var} = pyroNow; #{call};"
 
                 nil ->
                   call <> ";"
               end
 
-            param = if Types.reads_target?(detail), do: "e", else: ""
+            param = if Types.reads_target?(detail), do: "pyroEvent", else: ""
             "on#{event_case(native)}={(#{param}) => { #{detail_line}#{Enum.join(focus)}#{send} }}"
 
           {:action, "submit"} ->
-            "onSubmit={(e) => { e.preventDefault(); #{Names.camel(name)}(#{action_args(detail, ctx)}); }}"
+            "onSubmit={(pyroEvent) => { pyroEvent.preventDefault(); #{Names.camel(name)}(#{action_args(detail, ctx)}); }}"
 
           {:action, _} when is_list(detail) ->
-            param = if Types.reads_target?(detail), do: "e", else: ""
+            param = if Types.reads_target?(detail), do: "pyroEvent", else: ""
 
             "on#{event_case(native)}={(#{param}) => #{Names.camel(name)}(#{action_args(detail, ctx)})}"
 
@@ -4008,17 +4115,18 @@ defmodule Pyro.Emitter.Solid do
             "on#{String.capitalize(native)}={#{Names.camel(name)}}"
 
           {:controller, _} ->
-            emit = if controller_context?(ctx.component), do: ", context()", else: ""
-            "on#{event_case(native)}={(e) => #{Names.camel(name)}(e.currentTarget, e#{emit})}"
+            emit = if controller_context?(ctx.component), do: ", pyroContext()", else: ""
+
+            "on#{event_case(native)}={(pyroEvent) => #{Names.pyro(Names.camel(name))}(pyroEvent.currentTarget, pyroEvent#{emit})}"
 
           {:emit, _} ->
             # A detail that reads `target_value()` reads the event's element.
-            param = if Types.reads_target?(detail), do: "e", else: ""
+            param = if Types.reads_target?(detail), do: "pyroEvent", else: ""
 
             # A member's event to its parent goes through the family's context.
             cond do
               Enum.any?(ctx.component.events, &(&1.name == name and &1.from_parent)) ->
-                "on#{event_case(native)}={(#{param}) => parent.on#{Names.pascal(name)}(#{arg})}"
+                "on#{event_case(native)}={(#{param}) => pyroParent.on#{Names.pascal(name)}(#{arg})}"
 
               # A control whose value the caller owns: after the caller's
               # handler and its updates, the control shows the prop again, so
@@ -4037,16 +4145,16 @@ defmodule Pyro.Emitter.Solid do
                     # A radio's group: the one that was checked lost it too,
                     # so each takes its `defaultChecked` back.
                     radio?(el) ->
-                      ~s|for (const r of (el.form ?? document).querySelectorAll<HTMLInputElement>("input[type=radio]")) if (r.name === el.name) r.checked = r.defaultChecked;|
+                      ~s|for (const pyroRadio of (pyroEl.form ?? pyroEl.ownerDocument).querySelectorAll<HTMLInputElement>("input[type=radio]")) if (pyroRadio.name === pyroEl.name) pyroRadio.checked = pyroRadio.defaultChecked;|
 
                     match?({:optional, _}, Types.type_of(typed)) ->
-                      "const want = #{read}; if (want !== undefined && el.#{property} !== want) el.#{property} = want;"
+                      "const pyroWant = #{read}; if (pyroWant !== undefined && pyroEl.#{property} !== pyroWant) pyroEl.#{property} = pyroWant;"
 
                     true ->
-                      "const want = #{read}; if (el.#{property} !== want) el.#{property} = want;"
+                      "const pyroWant = #{read}; if (pyroEl.#{property} !== pyroWant) pyroEl.#{property} = pyroWant;"
                   end
 
-                "on#{event_case(native)}={(e) => { const el = e.currentTarget; if (!#{on}) return; #{on}(#{String.replace(arg, "e.currentTarget", "el")}); onFlush(() => { #{write} }); }}"
+                "on#{event_case(native)}={(pyroEvent) => { const pyroEl = pyroEvent.currentTarget; if (!#{on}) return; #{on}(#{String.replace(arg, "pyroEvent.currentTarget", "pyroEl")}); pyroOnFlush(() => { #{write} }); }}"
 
               true ->
                 "on#{event_case(native)}={(#{param}) => #{ctx.p}.on#{Names.pascal(name)}?.(#{arg})}"
@@ -4075,15 +4183,15 @@ defmodule Pyro.Emitter.Solid do
 
           if select?,
             do: [
-              ~s|onKeyDown={(e) => { if (#{on} && e.key !== "Tab") e.preventDefault(); }}|,
-              "onMouseDown={(e) => { if (#{on}) e.preventDefault(); }}"
+              ~s|onKeyDown={(pyroEvent) => { if (#{on} && pyroEvent.key !== "Tab") pyroEvent.preventDefault(); }}|,
+              "onMouseDown={(pyroEvent) => { if (#{on}) pyroEvent.preventDefault(); }}"
             ],
-            else: ["onClick={(e) => { if (#{on}) e.preventDefault(); }}"]
+            else: ["onClick={(pyroEvent) => { if (#{on}) pyroEvent.preventDefault(); }}"]
       end
 
     picker =
       if c.picker && c.picker.on == part,
-        do: ["onClick={(e) => picker(e.currentTarget)}"],
+        do: ["onClick={(pyroEvent) => pyroPicker(pyroEvent.currentTarget)}"],
         else: []
 
     guard ++ picker
@@ -4160,23 +4268,23 @@ defmodule Pyro.Emitter.Solid do
   end
 
   # A bare attribute is true: `hide_label` is the prop `hideLabel`.
-  defp component_attr(%Attr{name: name, value: true}, _n, _ctx), do: Lower.prop_key(name)
+  defp component_attr(%Attr{name: name, value: true}, _n, _ctx), do: attr_key(name)
 
   # A string is the prop's too: `moving_label="Moving"` is `movingLabel`.
-  # A kebab name (`aria-label`, `data-id`) passes through as written.
-  defp component_attr(%Attr{name: name, value: {:string, s}}, ir, ctx) do
-    key = if String.contains?(name, "-"), do: name, else: Lower.prop_key(name)
-    "#{key}=#{literal_attr(s, name, Extension.component_text?(ir, name), ctx)}"
-  end
+  defp component_attr(%Attr{name: name, value: {:string, s}}, ir, ctx),
+    do: "#{attr_key(name)}=#{literal_attr(s, name, Extension.component_text?(ir, name), ctx)}"
 
   # A literal is written as a string attribute: `size="sm"`.
   defp component_attr(%Attr{name: name, value: %Expr{typed: {:lit, {:enum, _}, a}}}, _n, _ctx),
-    do: ~s(#{Lower.prop_key(name)}="#{a}")
+    do: ~s(#{attr_key(name)}="#{a}")
 
-  defp component_attr(%Attr{name: name, value: %Expr{typed: typed}}, _n, ctx) do
-    key = if String.contains?(name, "-"), do: name, else: Lower.prop_key(name)
-    "#{key}={#{ts(typed, ctx)}}"
-  end
+  defp component_attr(%Attr{name: name, value: %Expr{typed: typed}}, _n, ctx),
+    do: "#{attr_key(name)}={#{ts(typed, ctx)}}"
+
+  # The key of a component's attribute: a prop's name in camelCase; a kebab
+  # name (`aria-label`, `data-id`) passes through as written.
+  defp attr_key(name),
+    do: if(String.contains?(name, "-"), do: name, else: Lower.prop_key(name))
 
   # A literal text that an extension translates (`c:Pyro.Template.Extension.text/3`).
   defp literal(text, attr, ctx) do

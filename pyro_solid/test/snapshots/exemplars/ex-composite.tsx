@@ -18,11 +18,11 @@ export type ExCompositeProps = Own;
  *
  * An exemplar of a composite root.
  */
-export function ExComposite(props: ExCompositeProps): JSX.Element {
+export function ExComposite(pyroProps: ExCompositeProps): JSX.Element {
   return (
-    <section class={["pyro-ex-composite", props.class]} data-part={props["data-part"]}>
-      <h3 data-part="title">{props.title}</h3>
-      <div data-part="body">{props.children}</div>
+    <section class={["pyro-ex-composite", pyroProps.class]} data-part={pyroProps["data-part"]}>
+      <h3 data-part="title">{pyroProps.title}</h3>
+      <div data-part="body">{pyroProps.children}</div>
     </section>
   );
 }

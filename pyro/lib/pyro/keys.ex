@@ -215,47 +215,53 @@ defmodule Pyro.Keys do
     do: (String.length(key) == 1 or key in ["Space", "Plus"]) and mods -- [:shift] == []
 
   @doc """
-  The TypeScript condition that a `KeyboardEvent` named `e` is one key
-  (`%{key:, mods:}`). A letter matches either case; a character other
-  than a letter ignores Shift unless the key names it (`?` is Shift+/ on
-  many layouts). `InlineStart` and `InlineEnd` read the direction of
-  `element`, a TypeScript or JavaScript expression (by default
-  `e.currentTarget`).
+  The TypeScript condition that a `KeyboardEvent` named `event` (by
+  default `e`) is one key (`%{key:, mods:}`). A letter matches either
+  case; a character other than a letter ignores Shift unless the key names
+  it (`?` is Shift+/ on many layouts). `InlineStart` and `InlineEnd` read
+  the direction of `element`, a TypeScript or JavaScript expression (by
+  default `e.currentTarget`).
   """
-  def ts_match(%{key: key, mods: mods}, element \\ "e.currentTarget as Element"),
-    do: Enum.join([key_test(key, element) | mod_tests(key, mods)], " && ")
+  def ts_match(combo, element \\ nil, event \\ "e")
 
-  defp key_test("Space", _), do: ~s(e.key === " ")
-  defp key_test("Plus", _), do: ~s(e.key === "+")
-  defp key_test("InlineStart", el), do: direction_test(el, "ArrowRight", "ArrowLeft")
-  defp key_test("InlineEnd", el), do: direction_test(el, "ArrowLeft", "ArrowRight")
+  def ts_match(%{key: key, mods: mods}, element, ev) do
+    element = element || "#{ev}.currentTarget as Element"
+    Enum.join([key_test(key, element, ev) | mod_tests(key, mods, ev)], " && ")
+  end
 
-  defp key_test(<<c::utf8>> = one, _) when c in ?A..?Z,
-    do: ~s|e.key.toLowerCase() === #{Jason.encode!(String.downcase(one))}|
+  defp key_test("Space", _, ev), do: ~s(#{ev}.key === " ")
+  defp key_test("Plus", _, ev), do: ~s(#{ev}.key === "+")
+  defp key_test("InlineStart", el, ev), do: direction_test(el, ev, "ArrowRight", "ArrowLeft")
+  defp key_test("InlineEnd", el, ev), do: direction_test(el, ev, "ArrowLeft", "ArrowRight")
 
-  defp key_test(other, _), do: ~s(e.key === #{Jason.encode!(Map.get(@logical, other, other))})
+  defp key_test(<<c::utf8>> = one, _, ev) when c in ?A..?Z,
+    do: ~s|#{ev}.key.toLowerCase() === #{Jason.encode!(String.downcase(one))}|
 
-  defp direction_test(el, rtl, ltr),
-    do: ~s|e.key === (getComputedStyle(#{el}).direction === "rtl" ? "#{rtl}" : "#{ltr}")|
+  defp key_test(other, _, ev),
+    do: ~s(#{ev}.key === #{Jason.encode!(Map.get(@logical, other, other))})
 
-  defp mod_tests(key, mods) do
+  defp direction_test(el, ev, rtl, ltr),
+    do:
+      ~s|#{ev}.key === (globalThis.getComputedStyle(#{el}).direction === "rtl" ? "#{rtl}" : "#{ltr}")|
+
+  defp mod_tests(key, mods, ev) do
     platform =
       if :mod in mods,
         do: [
-          "(/Mac|iP(hone|ad|od)/.test(navigator.platform) ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)"
+          "(/Mac|iP(hone|ad|od)/.test(globalThis.navigator.platform) ? #{ev}.metaKey && !#{ev}.ctrlKey : #{ev}.ctrlKey && !#{ev}.metaKey)"
         ],
-        else: [flag("ctrlKey", :ctrl in mods), flag("metaKey", :meta in mods)]
+        else: [flag("ctrlKey", :ctrl in mods, ev), flag("metaKey", :meta in mods, ev)]
 
-    platform ++ [flag("altKey", :alt in mods)] ++ shift_test(key, mods)
+    platform ++ [flag("altKey", :alt in mods, ev)] ++ shift_test(key, mods, ev)
   end
 
-  defp flag(name, true), do: "e." <> name
-  defp flag(name, false), do: "!e." <> name
+  defp flag(name, true, ev), do: "#{ev}." <> name
+  defp flag(name, false, ev), do: "!#{ev}." <> name
 
   # A character other than a letter ignores Shift unless the key names it.
-  defp shift_test(key, mods) do
+  defp shift_test(key, mods, ev) do
     if String.length(key) == 1 and not (key =~ ~r/^[A-Z]$/) and :shift not in mods,
       do: [],
-      else: [flag("shiftKey", :shift in mods)]
+      else: [flag("shiftKey", :shift in mods, ev)]
   end
 end

@@ -92,6 +92,11 @@ export class Companion {
     return this.post<{ items: string[]; commands: string[] }>('nav', { navigation });
   }
 
+  /** Whether the actor may open the page of a route (`/batches/:id`): its `authorize_with` and its items' authorizers. */
+  page(route: string) {
+    return this.post<{ allowed: boolean }>('page', { route });
+  }
+
   /** The numbers of the count badges of a navigation, by item name. */
   navCounts(navigation: string) {
     return this.post<{ counts: Record<string, number> }>('nav_counts', { navigation });

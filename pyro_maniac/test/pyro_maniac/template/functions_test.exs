@@ -77,7 +77,7 @@ defmodule PyroManiac.Template.FunctionsTest do
     files = Map.new(Pyro.App.files(PyroManiac.Fixtures.UI, [module]))
     {_, tsx} = Enum.find(files, fn {path, _} -> String.ends_with?(path, "probe.tsx") end)
 
-    assert tsx =~ ~s|fn.pmText(p.batch.stage, "enum", ["planned", "Planned",|
+    assert tsx =~ ~s|fn.pmText(pyroP.batch.stage, "enum", ["planned", "Planned",|
     assert tsx =~ ~s|fn.pmLabel("stage", "Stage")|
     assert files["tmp/fixture_app/solid/functions.ts"] =~ "__pyroManiacText"
   end

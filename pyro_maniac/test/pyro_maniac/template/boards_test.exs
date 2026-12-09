@@ -104,7 +104,7 @@ defmodule PyroManiac.Template.BoardsTest do
         """)
 
       assert tsx =~ ~r/import \{ [^}]*createAction[^}]* \} from "pyro-maniac-solid";/
-      assert tsx =~ ~r/const runOnMoveL2C\d+ = createAction\(\{/
+      assert tsx =~ ~r/const runOnMoveL2C\d+ = pyroCreateAction\(\{/
       assert tsx =~ ~s|action: "update"|
 
       assert tsx =~
@@ -218,6 +218,42 @@ defmodule PyroManiac.Template.BoardsTest do
     assert tsx =~ ~s|"perLane":5|
     assert tsx =~ ~s|"count":true|
     assert tsx =~ ~r/onLoadMore=\{readL1C\d+\.onLoadMore\(\)\}/
+  end
+
+  # A tree of a `belongs_to` to the same resource, without an Ordering: the
+  # read's sort orders the siblings; no rank, no moves.
+  test "`:pm-tree` nests the records by a belongs_to of the resource to itself" do
+    tsx =
+      tsx(~S"""
+      <PyroManiac.Fixtures.Tree :pm-read="cellars <- Brew.Cellar.read sort name" :pm-tree={:parent} />
+      """)
+
+    assert tsx =~
+             ~s|tree: {"move":null,"parent":"parentId","rank":null,"resource":"PyroManiac.Fixtures.Brew.Cellar"}|
+
+    assert tsx =~ ~s|sort: () => pyroSortInput(["name"])|
+    assert tsx =~ ~s|"parentId"|
+
+    assert [msg | _] =
+             messages(~S"""
+             <PyroManiac.Fixtures.Tree :pm-read="cellars <- Brew.Cellar.read" :pm-tree={:keeper} />
+             """)
+
+    assert msg =~ "`keeper` of Cellar relates another resource"
+
+    assert [msg | _] =
+             messages(~S"""
+             <PyroManiac.Fixtures.Tree :pm-read="cellars <- Brew.Cellar.read" :pm-tree={:name} />
+             """)
+
+    assert msg =~ "Cellar has no relationship `name`"
+
+    assert [msg] =
+             messages(~S"""
+             <PyroManiac.Fixtures.Tree :pm-read="cellars <- Brew.Cellar.read" :pm-tree={:parent} :pm-reorder />
+             """)
+
+    assert msg =~ "Tree has no `move` event"
   end
 
   test "`:pm-swimlanes` splits the lanes of a board; `:pm-reorder` moves the items of a tree" do

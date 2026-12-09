@@ -45,7 +45,7 @@ defmodule Pyro.Exemplars.Live.ExUid do
           this.state = { added: false };
           this.el.addEventListener("click", (e) => {
             if (e.target.closest("[data-part~=\"first\"]")) this.addFirst();
-            { const el = e.target.closest("[data-part~=\"add\"]"); if (el && this.el.contains(el)) { const args = JSON.parse(el.dataset.args ?? "[]"); this.emit("add", { id: crypto.randomUUID(), after: args[0] }); } }
+            { const el = e.target.closest("[data-part~=\"add\"]"); if (el && this.el.contains(el)) { const args = JSON.parse(el.dataset.args ?? "[]"); this.emit("add", { id: globalThis.crypto.randomUUID(), after: args[0] }); } }
           });
           this.apply();
         },
@@ -56,7 +56,7 @@ defmodule Pyro.Exemplars.Live.ExUid do
           const p = this.props();
           const s = this.state;
           s.added = true;
-          this.emit("add", { id: crypto.randomUUID(), after: "" });
+          this.emit("add", { id: globalThis.crypto.randomUUID(), after: "" });
           this.apply();
         },
         apply() {

@@ -4,7 +4,7 @@ defmodule PyroManiac.Template.Ash.SolidCollab do
   (`PyroManiac.Template.Ash.Collab`), through the runtime of
   `pyro-maniac-solid` (`collab.ts`):
 
-      const commentsL4C9 = createComments({
+      const commentsL4C9 = pyroCreateComments({
         resource: "MyApp.Comment", parent: "batchId", rpc: {...},
         channel: "MyAppWeb.BatchComments", record: () => batch.id,
       });
@@ -51,7 +51,8 @@ defmodule PyroManiac.Template.Ash.SolidCollab do
     {fun, options} = options(kind, typed, ctx)
 
     lines =
-      ["const #{const} = #{fun}({"] ++ Enum.map(options, &"  #{&1},") ++ ["});"]
+      ["const #{const} = #{Pyro.IR.Names.pyro(fun)}({"] ++
+        Enum.map(options, &"  #{&1},") ++ ["});"]
 
     events = events(kind, typed) ++ typing(kind, node)
 

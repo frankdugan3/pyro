@@ -6,6 +6,10 @@
 // (a manual popover under the control), its active option
 // (`aria-activedescendant`, `data-active`) and the typed text.
 //
+// With `free_text` the options are suggestions: the typed text is the
+// value, which Enter or leaving the input commits (one more value of
+// `multiple`, as a tag input).
+//
 // Keys: Down opens or moves, Up moves, Alt+Up closes, Enter chooses (or,
 // with `free_text`, adds the typed text), Escape closes (or restores the
 // label), Tab chooses the active option after arrow keys, Backspace in an
@@ -138,12 +142,28 @@ function move(root: HTMLElement, s: Session, delta: number): void {
   mark(root, s, true);
 }
 
-/** Leaving a single choice: the text goes back to its label. */
+/**
+ * Leaving the combobox. A single choice: the text goes back to its label.
+ * Free text: the typed text is the value (one value, or one more of
+ * `multiple`), and an emptied single input clears it.
+ */
 function settle(root: HTMLElement, s: Session): void {
-  if (s.context.props.multiple || s.context.props.freeText) return;
   const input = inputOf(root);
-  if (input && input.value.trim() === "" && selectedOf(s).length > 0) commit(s, []);
-  else setText(root, labelOf(s));
+  if (!input) return;
+  const text = input.value.trim();
+  const selected = selectedOf(s);
+
+  if (s.context.props.freeText && s.context.props.multiple) {
+    if (text !== "" && !selected.some((o) => o.value === text)) commit(s, [...selected, { value: text, label: text }]);
+    if (text !== "") setText(root, "");
+  } else if (s.context.props.freeText) {
+    const current = selected[0];
+    if (text === "" && current) commit(s, []);
+    else if (text !== "" && current?.label !== text) commit(s, [{ value: text, label: text }]);
+  } else if (!s.context.props.multiple) {
+    if (text === "" && selected.length > 0) commit(s, []);
+    else setText(root, labelOf(s));
+  }
 }
 
 export function mount(root: HTMLElement, context: Context): void {

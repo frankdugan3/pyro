@@ -142,7 +142,7 @@ defmodule Pyro.Test.Extension do
     setter = "set" <> Pyro.IR.Names.pascal(name)
 
     %{
-      setup: ["const [#{js}, #{setter}] = createSignal(0);", "void #{setter};"],
+      setup: ["const [#{js}, #{setter}] = pyroCreateSignal(0);", "void #{setter};"],
       imports: [~s(import { createSignal } from "solid-js";)]
     }
   end

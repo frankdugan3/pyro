@@ -659,4 +659,42 @@ defmodule Pyro.IR.Names do
 
   @doc "Converts `:text_field` to `\"TextField\"`."
   def pascal(name) when is_atom(name), do: name |> Atom.to_string() |> Macro.camelize()
+
+  @doc """
+  The local under which generated Solid code imports a function of the
+  runtime, so that no variable of the template hides it: `"allOf"` is
+  `"pyroAllOf"` (`import { allOf as pyroAllOf } from "..."`). A name that
+  already has the prefix (`"pyroField"`) stays.
+  """
+  def pyro(name) when is_binary(name) do
+    if pyro?(name),
+      do: name,
+      else: "pyro" <> String.upcase(String.first(name)) <> String.slice(name, 1..-1//1)
+  end
+
+  @doc """
+  True for a name of the generated Solid code's own: `pyro`, or `pyro`
+  followed by a capital or a digit (`pyroProps`, `pyroAllOf`).
+  """
+  def pyro?("pyro"), do: true
+  def pyro?("pyro" <> rest), do: String.first(rest) =~ ~r/^[A-Z0-9]$/
+  def pyro?(_name), do: false
+
+  # The words that strict-mode JavaScript and TypeScript refuse as a name
+  # (`(class) => ...`), and `undefined`, which the generated code reads.
+  @js_reserved ~w(arguments await break case catch class const continue debugger default
+                  delete do else enum eval export extends false finally for function if
+                  implements import in instanceof interface let new null package private
+                  protected public return static super switch this throw true try typeof
+                  undefined var void while with yield)
+
+  @doc """
+  The words that a name in JavaScript must not be: the reserved words of
+  strict mode (`class`, `new`, `default`, `private`, ...), `arguments`
+  and `eval`, and `undefined`.
+  """
+  def js_reserved, do: @js_reserved
+
+  @doc "True when a camelCase name is one of `js_reserved/0`."
+  def js_reserved?(name) when is_binary(name), do: name in @js_reserved
 end

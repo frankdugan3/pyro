@@ -7,6 +7,7 @@
 import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
 import { Portal, type JSX } from '@solidjs/web';
 import { externalHref, usePyro } from './context';
+import { pyroManiacServerRoute } from './action';
 import type { IconName } from './components';
 import { createNavCounts, type NavCount } from './nav_counts';
 
@@ -18,6 +19,8 @@ export interface NavEntry {
   /** An item: the route of its page, its path, or an external URL. */
   href?: string | null;
   external?: boolean;
+  /** An item: a route of the server (a `module` item), which loads in full. */
+  server?: boolean;
   icon?: string | null;
   image?: string | null;
   imageAlt?: string | null;
@@ -39,6 +42,8 @@ export interface NavCommand {
   icon?: string | null;
   href?: string | null;
   external?: boolean;
+  /** A route of the server (a `module` command), which loads in full. */
+  server?: boolean;
 }
 
 /** What the companion's `nav` gives: the entries that the actor may open. */
@@ -48,6 +53,15 @@ export interface NavData {
   tree: NavEntry[];
   orientation: 'vertical' | 'horizontal';
   palette: { hotkey: string; placeholder: string; navigation: boolean; commands: NavCommand[] } | null;
+}
+
+/** The paths of the items and commands of a navigation that are routes of the server. */
+export function serverRoutesOf(data: Pick<NavData, 'tree' | 'palette'>): string[] {
+  const hrefs = [
+    ...navItems(data.tree ?? []).filter((item) => item.server && item.href),
+    ...(data.palette?.commands ?? []).filter((command) => command.server && command.href),
+  ].map((entry) => entry.href!.split(/[?#]/)[0]);
+  return [...new Set(hrefs)];
 }
 
 /** The items of entries, groups flattened, in order. */
@@ -194,6 +208,8 @@ export function PyroManiacNavigation(props: PyroManiacNavigationProps): JSX.Elem
       loads.set(props.navigation, load);
     }
     void load.then((loaded) => {
+      // The items and commands of the server's routes load in full, past the router.
+      serverRoutesOf(loaded).forEach((href) => pyroManiacServerRoute(href));
       setData(() => loaded);
       counts.start(loaded.tree);
     });

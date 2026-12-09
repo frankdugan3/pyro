@@ -1134,15 +1134,28 @@ defmodule Pyro.Emitter.LiveView.Hook do
       "this.el.addEventListener(\"click\", (e) => {",
       "  const panel = this.modal();",
       "  if (panel) modalClick(panel, e, #{dismiss});",
+      "});",
+      # `show/2` and `hide/2` of the component's module (`JS.dispatch`):
+      # the client opens and closes the dialog without a round trip.
+      "this.el.addEventListener(\"pyro:show\", () => {",
+      "  const panel = this.modal();",
+      "  if (panel) modalUpdate(panel, true);",
+      "});",
+      "this.el.addEventListener(\"pyro:hide\", () => {",
+      "  const panel = this.modal();",
+      "  if (panel) modalUpdate(panel, false);",
       "});"
     ]
   end
 
   defp modal_update_call(%IR.Component{modal: nil}), do: []
 
+  # Only a change of the server's `open` shows or hides the dialog, so a
+  # dialog that the client opened (`show/2`) stays open through a patch.
   defp modal_update_call(%IR.Component{modal: m}),
     do: [
-      "  { const panel = this.modal(); if (panel) modalUpdate(panel, this.props().#{Names.camel(m.open)} === true); }"
+      "  { const panel = this.modal(); const open = this.props().#{Names.camel(m.open)} === true;",
+      "    if (panel && open !== this.modalOpen) { this.modalOpen = open; modalUpdate(panel, open); } }"
     ]
 
   defp modal_helper(%IR.Component{modal: nil}), do: []

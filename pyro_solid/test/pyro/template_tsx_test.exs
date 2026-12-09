@@ -49,23 +49,66 @@ defmodule Pyro.Emitter.Solid.TemplateTsxTest do
     tsx = Solid.template_tsx(nodes, [component: &resolve/1] ++ opts)
 
     assert tsx.jsx =~ ~s|<ul class="tags">|
-    assert tsx.jsx =~ ~s|<For each={props.record.tags} keyed={(tag) => tag}>|
-    assert tsx.jsx =~ ~s|props.onPick?.(|
+    assert tsx.jsx =~ ~s|<For each={pyroProps.record.tags} keyed={(tag) => tag}>|
+    assert tsx.jsx =~ ~s|pyroProps.onPick?.(|
     # The narrowed field is a local, without a non-null assertion.
     assert tsx.jsx =~
-             ~s|<Show when={props.record.note !== undefined && { note: props.record.note }}>|
+             ~s|<Show when={pyroProps.record.note !== undefined && { note: pyroProps.record.note }}>|
 
     assert tsx.jsx =~ ~s|{(given) => (|
     assert tsx.jsx =~ ~s|label={given().note}|
     refute tsx.jsx =~ "!}"
-    assert tsx.jsx =~ ~s|onDismiss={() => props.onClose?.()}|
-    assert tsx.jsx =~ ~s|leading={<>{props.icon}</>}|
-    assert tsx.setup == ["const format = useFormat();"]
+    assert tsx.jsx =~ ~s|onDismiss={() => pyroProps.onClose?.()}|
+    assert tsx.jsx =~ ~s|leading={<>{pyroProps.icon}</>}|
+    assert tsx.jsx =~ ~s|{pyroFormat.date(pyroProps.at)}|
+    assert tsx.setup == ["const pyroFormat = pyroUseFormat();"]
 
     assert tsx.imports == [
              ~s|import { For, Show } from "solid-js";|,
-             ~s|import { Badge, useFormat } from "@pyro/solid";|
+             ~s|import { Badge, useFormat as pyroUseFormat } from "@pyro/solid";|
            ]
+  end
+
+  # A narrowed field named as a reserved word of JavaScript (`private`)
+  # binds another local: `(private) => ...` is a syntax error.
+  test "a narrowed field with a reserved word as its name" do
+    opts = [props: [record: {:map, [private: {:optional, {:map, [ssn: :string]}}]}]]
+
+    nodes =
+      typed(
+        ~S|<p :if={record.private != nil}><Badge label={record.private.ssn} /></p>|,
+        opts
+      )
+
+    tsx = Solid.template_tsx(nodes, [component: &resolve/1] ++ opts)
+
+    assert tsx.jsx =~ ~s|<Show when={pyroProps.record.private}>|
+    assert tsx.jsx =~ ~s|{(privateValue) => (|
+    assert tsx.jsx =~ ~s|label={privateValue().ssn}|
+  end
+
+  # A `data-*` attribute keeps its name in every form of value; only a
+  # prop's name is camelCase.
+  test "data- attributes on a component pass through as written" do
+    opts = [props: [record: @record]]
+
+    nodes =
+      typed(
+        ~S|<Badge label="a" data-phone="x" data-name={record.name} data-on data-tone={:sm} />|,
+        opts
+      )
+
+    tsx = Solid.template_tsx(nodes, [component: &resolve/1] ++ opts)
+
+    for attr <- [
+          ~s|data-phone="x"|,
+          "data-name={pyroProps.record.name}",
+          "data-on\n",
+          ~s|data-tone="sm"|
+        ],
+        do: assert(tsx.jsx =~ attr)
+
+    refute tsx.jsx =~ "dataOn"
   end
 
   # A string attribute names a prop as the others do: `moving_label` is
@@ -151,15 +194,15 @@ defmodule Pyro.Emitter.Solid.TemplateTsxTest do
 
     assert tsx.setup == [
              "const keymap1 = [",
-             ~s|  { keys: "Enter", run: () => count() + 1, help: "Next " + props.noun },|,
+             ~s|  { keys: "Enter", run: () => count() + 1, help: "Next " + pyroProps.noun },|,
              "];",
              "void keymap1;",
-             "const [count, setCount] = createSignal(0);",
+             "const [count, setCount] = pyroCreateSignal(0);",
              "void setCount;"
            ]
 
     assert tsx.imports == [
-             ~s|import { Show, createSignal } from "solid-js";|,
+             ~s|import { Show, createSignal as pyroCreateSignal } from "solid-js";|,
              ~s|import { Badge } from "@pyro/solid";|
            ]
   end
@@ -203,18 +246,21 @@ defmodule Pyro.Emitter.Solid.TemplateTsxTest do
     {nodes, []} = Types.check(nodes, Types.standalone_env([component: resolve] ++ opts))
     tsx = Solid.template_tsx(nodes, [component: resolve] ++ opts)
 
-    assert tsx.jsx =~ "onKeyDown={(e) => { if (!e.defaultPrevented && !e.isComposing) { "
+    assert tsx.jsx =~
+             "onKeyDown={(pyroEvent) => { if (!pyroEvent.defaultPrevented && !pyroEvent.isComposing) { "
 
     assert tsx.jsx =~
-             ~s|if ((e.key === "PageDown" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey)) { e.preventDefault(); props.onDateChange?.({ date: day }); } else if |
+             ~s|if ((pyroEvent.key === "PageDown" && !pyroEvent.ctrlKey && !pyroEvent.metaKey && !pyroEvent.altKey && !pyroEvent.shiftKey)) { pyroEvent.preventDefault(); pyroProps.onDateChange?.({ date: day }); } else if |
 
-    assert tsx.jsx =~ ~s|&& (props.editable)) { e.preventDefault(); props.onCreate?.(); }|
+    assert tsx.jsx =~
+             ~s|&& (pyroProps.editable)) { pyroEvent.preventDefault(); pyroProps.onCreate?.(); }|
+
     assert tsx.jsx =~ ~s|direction === "rtl" ? "ArrowRight" : "ArrowLeft"|
 
     # `.self` matches on the element itself; `|> pass()` does not prevent
     # the default. Keys on a component go to its root, through its rest.
     assert tsx.jsx =~
-             ~s|<Button\n    data-part="next"\n    onKeyDown={(e) => { if (!e.defaultPrevented && !e.isComposing) { if ((e.key === "ArrowDown" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.target === e.currentTarget)) { props.onCreate?.(); } } }}|
+             ~s|<Button\n    data-part="next"\n    onKeyDown={(pyroEvent) => { if (!pyroEvent.defaultPrevented && !pyroEvent.isComposing) { if ((pyroEvent.key === "ArrowDown" && !pyroEvent.ctrlKey && !pyroEvent.metaKey && !pyroEvent.altKey && !pyroEvent.shiftKey && pyroEvent.target === pyroEvent.currentTarget)) { pyroProps.onCreate?.(); } } }}|
 
     assert tsx.jsx =~
              ~s|data-keys-help={"[{\\"keys\\":\\"PageDown\\",\\"help\\":\\"Next month\\"}]"}|
@@ -295,6 +341,91 @@ defmodule Pyro.Emitter.Solid.TemplateTsxTest do
     tsx = Solid.template_tsx(nodes, [component: resolve] ++ opts)
 
     assert tsx.jsx =~ ~s|{ id: "name", label: "Name", children: (r) => <>{r.name}</> }|
-    assert tsx.jsx =~ ~s|...(props.wide ? [{ id: "id", label: "Id", numeric: true }] : [])|
+    assert tsx.jsx =~ ~s|...(pyroProps.wide ? [{ id: "id", label: "Id", numeric: true }] : [])|
+  end
+
+  # The Solid output names its own locals with a `pyro` prefix, so a
+  # variable may take the short names (`props`, `p`, `e`, `format`): inside
+  # the loop it is the item, and the props, the event and the formats are
+  # still reachable.
+  test "a variable named like a local of the Solid output does not hide it" do
+    opts = [
+      props: [items: {:list, {:map, [name: :string, at: :string]}}, title: :string],
+      events: [{:pick, [name: :string]}]
+    ]
+
+    nodes =
+      typed(
+        ~S"""
+        <ul>
+          <li :for={props <- items}><button :on-click={emit(:pick, name: props.name)}>{props.name} {title}</button></li>
+        </ul>
+        <ol>
+          <li :for={p <- items}>{p.name} {format(p.at, :date)}</li>
+        </ol>
+        <div :for={e <- items}>
+          <input :part="name" value={e.name} :on-input={emit(:pick, name: target_value())} />
+        </div>
+        <span :for={format <- items}>{format.name}</span>
+        """,
+        opts
+      )
+
+    tsx = Solid.template_tsx(nodes, [component: &resolve/1] ++ opts)
+
+    assert tsx.jsx =~ ~s|<For each={pyroProps.items}>\n      {(props) => (|
+    assert tsx.jsx =~ ~s|onClick={() => pyroProps.onPick?.({ name: props.name })}|
+    assert tsx.jsx =~ ~s|{props.name}|
+    assert tsx.jsx =~ ~s|{pyroProps.title}|
+    assert tsx.jsx =~ ~s|{(p) => (|
+    assert tsx.jsx =~ ~s|{pyroFormat.date(p.at)}|
+    assert tsx.jsx =~ ~s|{(e) => (|
+    assert tsx.jsx =~ ~s|value={e.name}|
+
+    # A controlled input: the handler's event and element are the output's,
+    # the value that it writes back is the loop's `e`.
+    assert tsx.jsx =~
+             ~s|onInput={(pyroEvent) => { const pyroEl = pyroEvent.currentTarget; if (!pyroProps.onPick) return; pyroProps.onPick({ name: pyroEl.value }); pyroOnFlush(() => { const pyroWant = e.name; if (pyroEl.value !== pyroWant) pyroEl.value = pyroWant; }); }}|
+
+    assert tsx.jsx =~ ~s|{(format) => (\n      <span>{format.name}</span>|
+    assert tsx.setup == ["const pyroFormat = pyroUseFormat();"]
+  end
+
+  # The output imports the runtime's lower-case functions under a `pyro`
+  # alias (`onFlush as pyroOnFlush`) and reads the browser's globals
+  # through `globalThis`, so a variable named like one (`on_flush`,
+  # `use_format`, `crypto`) hides none of them.
+  test "a variable named like an imported function or a global does not hide it" do
+    opts = [
+      props: [items: {:list, {:map, [name: :string, at: :string]}}],
+      events: [{:pick, [name: :string]}, {:add, [id: :string]}]
+    ]
+
+    nodes =
+      typed(
+        ~S"""
+        <div :for={on_flush <- items}>
+          <input :part="name" value={on_flush.name} :on-input={emit(:pick, name: target_value())} />
+        </div>
+        <p :for={use_format <- items}>{format(use_format.at, :date)}</p>
+        <button :for={crypto <- items} :part="add" :on-click={emit(:add, id: uid())}>{crypto.name}</button>
+        """,
+        opts
+      )
+
+    tsx = Solid.template_tsx(nodes, [component: &resolve/1] ++ opts)
+
+    assert tsx.jsx =~ ~s|{(onFlush) => (|
+    assert tsx.jsx =~ ~s|pyroOnFlush(() => { const pyroWant = onFlush.name;|
+    assert tsx.jsx =~ ~s|{(useFormat) => (|
+    assert tsx.jsx =~ ~s|{pyroFormat.date(useFormat.at)}|
+    assert tsx.jsx =~ ~s|{(crypto) => (|
+    assert tsx.jsx =~ ~s|pyroProps.onAdd?.({ id: globalThis.crypto.randomUUID() })|
+    assert tsx.setup == ["const pyroFormat = pyroUseFormat();"]
+
+    assert tsx.imports == [
+             ~s|import { For, onFlush as pyroOnFlush } from "solid-js";|,
+             ~s|import { useFormat as pyroUseFormat } from "@pyro/solid";|
+           ]
   end
 end

@@ -157,6 +157,9 @@ defmodule PyroManiac.Template.Ash.Fields do
   primary key of each record (which `selection/2` always loads), without
   the marker. A path that ends at a relationship (a record passed whole)
   has the relationship's public attributes, as `selection/2` loads them.
+  A public field that a template cannot read (a map, an INET address)
+  but that a column or an input loads is `{:optional, :unknown}`, so the
+  generated code that reads it type-checks.
   """
   def record_type(resource, paths), do: narrow(Schema.record_type(resource), paths)
 
@@ -168,14 +171,29 @@ defmodule PyroManiac.Template.Ash.Fields do
     pk = if resource, do: Enum.map(Ash.Resource.Info.primary_key(resource), &[&1]), else: []
     groups = Enum.group_by(Enum.reject(pk ++ paths, &(&1 == [])), &hd/1, &tl/1)
 
-    {:map,
-     for {k, t} <- fields, Map.has_key?(groups, k) do
-       rests = Enum.reject(Map.fetch!(groups, k), &(&1 == []))
-       {k, narrow(t, if(rests == [], do: whole(t), else: rests))}
-     end}
+    known =
+      for {k, t} <- fields, Map.has_key?(groups, k) do
+        rests = Enum.reject(Map.fetch!(groups, k), &(&1 == []))
+        {k, narrow(t, if(rests == [], do: whole(t), else: rests))}
+      end
+
+    unknown =
+      for {k, rests} <- groups,
+          Enum.all?(rests, &(&1 == [])),
+          not Keyword.has_key?(fields, k),
+          resource != nil and loaded_field?(resource, k),
+          do: {k, {:optional, :unknown}}
+
+    {:map, known ++ unknown}
   end
 
   defp narrow(t, _paths), do: t
+
+  defp loaded_field?(resource, name),
+    do:
+      (Ash.Resource.Info.public_attribute(resource, name) ||
+         Ash.Resource.Info.public_calculation(resource, name) ||
+         Ash.Resource.Info.public_aggregate(resource, name)) != nil
 
   # The paths of a record passed whole: its public attributes.
   defp whole({:list, t}), do: whole(t)

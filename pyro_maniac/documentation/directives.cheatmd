@@ -163,7 +163,7 @@ On a component.
 
 ### `:pm-realtime`
 
-How a `:pm-read` follows the changes of its resource: `:pm-realtime="create prepend, update replace, destroy remove"`, or `reload`.
+How a `:pm-read` follows the changes of its resource: `:pm-realtime="create prepend, update replace, destroy remove"`, `reload`, or `notify` (a notice, with Reload).
 
 On an element, a component.
 
@@ -310,6 +310,21 @@ On an element, a component.
 
 `PyroManiac.Directives.EachInput`
 
+### `:pm-input`
+
+Binds the one nested record of a managed map argument of the form: `:pm-input={address <- :address}`; `address[:street]` is its field.
+
+On an element, a component.
+
+```heex
+<FormGrid :pm-input={address <- :address}>
+  <TextInput :pm-field={address[:street]} />
+  <TextInput :pm-field={address[:city]} />
+</FormGrid>
+```
+
+`PyroManiac.Directives.Input`
+
 ### `:pm-inline-edit`
 
 An inline edit of a `:pm-column` column: `:pm-inline-edit={update(b)}`.
@@ -447,6 +462,22 @@ With: `:pm-group`.
 ```
 
 `PyroManiac.Directives.VisibleRange`
+
+### `:pm-tree`
+
+Nests the records of a TreeView's `:pm-read` by a `belongs_to` to the same resource: `<TreeView :pm-read="c <- Category.read sort name" :pm-tree={:parent} />`.
+
+On a component.
+
+```heex
+<TreeView label="Ingredient categories" grid :pm-reorder :pm-realtime="reload"
+  :pm-read="categories <- IngredientCategory.read" />
+
+<TreeView label="Locations" :pm-tree={:parent}
+  :pm-read="locations <- Location.read sort name" />
+```
+
+`PyroManiac.Directives.Tree`
 
 ### `pm_run(...)`
 

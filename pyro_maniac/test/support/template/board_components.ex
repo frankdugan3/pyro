@@ -160,3 +160,36 @@ defmodule PyroManiac.Fixtures.Lanes do
     """)
   end
 end
+
+defmodule PyroManiac.Fixtures.Tree do
+  @moduledoc false
+  # A tree, as TreeView: its items nest by `parent` and open.
+  use Pyro.Component, design: "test/support/template/design.json"
+
+  @node [
+    id: :string,
+    parent: {:optional, :string},
+    label: :string,
+    expandable: {:optional, :boolean},
+    expanded: {:optional, :boolean}
+  ]
+
+  component :fixture_tree do
+    description "A tree."
+    guide("A component whose items nest by `parent`, for the tests of `:pm-tree`.")
+
+    prop(:label, :string, text?: true, default: "Tree", doc: "The accessible name.")
+
+    collection :items do
+      doc("The items.")
+      shape(@node)
+      whole(true)
+    end
+
+    event(:toggle, detail: [id: :string, expanded: :boolean], doc: "An item opened or closed.")
+
+    template(~PYRO"""
+    <ul><li :for={item <- items} :key={item.id}>{item.label}</li></ul>
+    """)
+  end
+end

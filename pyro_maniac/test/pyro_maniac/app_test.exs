@@ -61,11 +61,11 @@ defmodule PyroManiac.AppTest do
     # The page reads its record by the route's param, and links back to the
     # list (the two pages link to each other).
     batch = files[dir <> "app-batch.tsx"]
-    assert batch =~ "filter: () => allOf([{ id: { eq: props.id } }]),"
+    assert batch =~ "filter: () => pyroAllOf([{ id: { eq: pyroProps.id } }]),"
 
     # The page's first `:pm-get` titles a layer that shows it: the record's label.
     assert batch =~ ~S|labels: {"$":"batchNumber"},|
-    assert batch =~ ~r/titleLayer\(\(\) => getL\d+C\d+\.record\?\.label\);/
+    assert batch =~ ~r/pyroTitleLayer\(\(\) => getL\d+C\d+\.record\?\.label\);/
     assert batch =~ ~s(\\"route\\":\\"/batches\\")
 
     assert files[dir <> "routes.tsx"] =~
@@ -83,15 +83,17 @@ defmodule PyroManiac.AppTest do
              ~s(fields: ["id", "kind", "testedAt", { reports: ["id", "url", { blob: ["id", "filename", "byteSize", "contentType"] }] }])
 
     assert tests =~ ~s(import { Time, AttachmentBadge } from "@fixtures-display/solid";)
+    # `<Show>` narrows the date-time in its callback (`string`, not `string | undefined`).
     assert tests =~ ~s(<Show when={pyroRow.testedAt}>)
-    assert tests =~ ~s(<Time value={pyroRow.testedAt} display="date" />)
+    assert tests =~ ~s|{(testedAt) => (|
+    assert tests =~ ~s(<Time value={testedAt\(\)} display="date" />)
     assert tests =~ ~s(<For each={pyroRow.reports} keyed={\(pyroFile\) => pyroFile.id}>)
     assert tests =~ ~s(name={pyroFile\(\).blob.filename})
     assert tests =~ ~s(size={pyroFile\(\).blob.byteSize})
     assert tests =~ ~s(contentType={pyroFile\(\).blob.contentType})
     assert tests =~ ~s(url={pyroFile\(\).url})
 
-    assert tests =~ ~S|presenter.present(pyroRow.kind, { type: "string" })|
+    assert tests =~ ~S|pyroPresenter.present(pyroRow.kind, { type: "string" })|
   end
 
   describe "errors" do

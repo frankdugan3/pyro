@@ -68,7 +68,7 @@ defmodule PyroManiac.Template.ActionsTest do
     test "`:pm-run`: the action, its handler, busy, and whether the actor may run it" do
       {page, _} = files()
 
-      assert page =~ ~S|const runL106C15 = createAction({|
+      assert page =~ ~S|const runL106C15 = pyroCreateAction({|
       assert page =~ ~S|    rpc: "batchAdvance",|
       assert page =~ ~S|<Show when={runL106C15.allowed(batch)}>|
 
@@ -86,13 +86,13 @@ defmodule PyroManiac.Template.ActionsTest do
       {page, _} = files()
 
       # `advance` sets nothing that Ash tells: it shows when it answers.
-      [advance] = Regex.run(~r/const runL106C15 = createAction\(\{.*?\}\);/s, page)
+      [advance] = Regex.run(~r/const runL106C15 = pyroCreateAction\(\{.*?\}\);/s, page)
       refute advance =~ "prediction:"
       assert advance =~ ~S|    version: "version",|
       assert advance =~ ~S|    read: "listBatches",|
 
       # The form of `dump` predicts its accepted attribute; the form reads its record already.
-      [dump] = Regex.run(~r/const runL108C15 = createAction\(\{.*?\}\);/s, page)
+      [dump] = Regex.run(~r/const runL108C15 = pyroCreateAction\(\{.*?\}\);/s, page)
 
       assert dump =~
                ~S|    prediction: { inputs: {"notes":"notes"}, values: {}, labels: { "notes": pyroManiacT("Notes") } },|
@@ -126,7 +126,7 @@ defmodule PyroManiac.Template.ActionsTest do
     test "`:pm-form`: the form's values, its submit, its notice, and its fragments" do
       {page, fields} = files()
 
-      assert page =~ ~S|const form = lazyForm(formL110C13, () => batch);|
+      assert page =~ ~S|const form = pyroLazyForm(formL110C13, () => batch);|
       # Its ref: Mod+S saves the focused form.
       assert page =~
                ~S|<form onSubmit={pyroField(form, "onSubmit", "")} ref={pyroField(form, "shortcut", "")}>|
@@ -137,9 +137,9 @@ defmodule PyroManiac.Template.ActionsTest do
       assert page =~ ~S|onInput={pyroField(form, "set", "brewDate")}|
 
       # The fragment's inputs read its `form` prop.
-      assert fields =~ ~S|value={pyroField(props.form, "text", "batchNumber")}|
+      assert fields =~ ~S|value={pyroField(pyroProps.form, "text", "batchNumber")}|
       assert fields =~ ~S|required={true}|
-      assert fields =~ ~S|<Show when={props.form.stage !== "planned"}>|
+      assert fields =~ ~S|<Show when={pyroProps.form.stage !== "planned"}>|
     end
 
     test "`:pm-each-input`: the rows of a managed argument, add and remove, and the parent's values" do
@@ -234,7 +234,7 @@ defmodule PyroManiac.Template.ActionsTest do
       {page, _} = files()
 
       assert page =~
-               ~S|const ifCanL109C15 = createCan({ resource: "PyroManiac.Fixtures.Brew.Batch", action: "destroy", kind: "destroy" });|
+               ~S|const ifCanL109C15 = pyroCreateCan({ resource: "PyroManiac.Fixtures.Brew.Batch", action: "destroy", kind: "destroy" });|
 
       assert page =~ ~S|onClick={pyroManiacGo(|
     end
@@ -464,7 +464,7 @@ defmodule PyroManiac.Template.OptionsReadTest do
       )
 
     assert tsx =~
-             ~r/const optionsL\d+C\d+ = \{\s+rpc: "listRecipes",\s+filter: \(\) => allOf\(\[\{ name: \{ notEq: "Old" \} \}\]\),\s+sort: \(\) => sortInput\(\["name"\]\),\s+\};/
+             ~r/const optionsL\d+C\d+ = \{\s+rpc: "listRecipes",\s+filter: \(\) => pyroAllOf\(\[\{ name: \{ notEq: "Old" \} \}\]\),\s+sort: \(\) => pyroSortInput\(\["name"\]\),\s+\};/
 
     assert tsx =~ ~r/pyroField\(form, "name", "recipeId", optionsL\d+C\d+\)/
     refute tsx =~ "createRead"
@@ -582,5 +582,112 @@ defmodule PyroManiac.Template.FormAttachmentsTest do
 
     assert tsx =~
              ~S|attachments: [{ name: "reports", label: pyroManiacT("Reports"), multiple: true, files: {"field":"reports","url":"url","blob":"blob","id":"id","filename":"filename","size":"byteSize","type":"contentType"} }]|
+  end
+end
+
+defmodule PyroManiac.Template.NestedInputTest do
+  # `:pm-input`: the one nested record of a managed map argument (a
+  # supplier's address), a field of kind `rows` with `one`.
+  use ExUnit.Case, async: true
+
+  defp compile(inner) do
+    name = "PyroManiac.Template.NestedInputTest.C#{System.unique_integer([:positive])}"
+
+    Code.compile_string(~s'''
+    defmodule #{name} do
+      use PyroManiac.Fixtures.UI, :component
+      alias PyroManiac.Fixtures.Brew.Supplier
+
+      component :nested_input_probe do
+        prop :supplier, Supplier, required?: true
+
+        template ~PYRO"""
+        <form :pm-form={f <- update(supplier)}>
+          <PyroManiac.Fixtures.Input :pm-field={:name} />
+          #{inner}
+        </form>
+        """
+      end
+    end
+    ''')
+    |> Enum.reverse()
+    |> hd()
+    |> elem(0)
+  end
+
+  defp tsx(module) do
+    files = Map.new(Pyro.App.files(PyroManiac.Fixtures.UI, [module]))
+    {_, tsx} = Enum.find(files, fn {path, _} -> String.ends_with?(path, "probe.tsx") end)
+    tsx
+  end
+
+  test "binds the nested record, whose fields are inputs" do
+    tsx =
+      tsx(
+        compile(
+          ~S|<div :pm-input={a <- :address}><PyroManiac.Fixtures.Input :pm-field={a[:street]} /></div>|
+        )
+      )
+
+    assert tsx =~ ~S|"address": {"kind":"rows","label":"Address","load":true,|
+    assert tsx =~ ~S|"one":true|
+    assert tsx =~ ~S|<For each={pyroField(f, "rows", "address")}>|
+    assert tsx =~ ~S|value={pyroField(a, "text", "street")}|
+  end
+
+  test "a map argument is not rows, and a list is not one record" do
+    e =
+      assert_raise Spark.Error.DslError, fn ->
+        compile(~S|<div :pm-each-input={a <- :address}></div>|)
+      end
+
+    assert e.message =~ "`address` is one map, not a list: `:pm-input={x <- :address}`"
+  end
+end
+
+defmodule PyroManiac.Template.ListInputTest do
+  # A list of texts (a tag input) and a list of enum values (a multi-select)
+  # on a Combobox with `:pm-field`.
+  use ExUnit.Case, async: true
+
+  test "a list field is a Combobox of several values; a list of texts takes free text" do
+    name = "PyroManiac.Template.ListInputTest.C#{System.unique_integer([:positive])}"
+
+    [{module, _} | _] =
+      Code.compile_string(~s'''
+      defmodule #{name} do
+        use PyroManiac.Fixtures.UI, :component
+        alias PyroManiac.Fixtures.Brew.Supplier
+
+        component :list_input_probe do
+          prop :supplier, Supplier, required?: true
+
+          template ~PYRO"""
+          <form :pm-form={f <- update(supplier)}>
+            <PyroManiac.Fixtures.Choice :pm-field={:tags} />
+            <PyroManiac.Fixtures.Choice :pm-field={:grades} />
+          </form>
+          """
+        end
+      end
+      ''')
+      |> Enum.reverse()
+
+    files = Map.new(Pyro.App.files(PyroManiac.Fixtures.ChoiceUI, [module]))
+    {_, tsx} = Enum.find(files, fn {path, _} -> String.ends_with?(path, "probe.tsx") end)
+
+    assert tsx =~ ~S|"tags": {"kind":"list","label":"Tags"|
+    assert tsx =~ ~S|"grades": {"kind":"list","label":"Grades"|
+    assert tsx =~ ~S|{"label":"Hops","value":"hops"}|
+
+    [tags, grades] =
+      tsx |> String.split("<FixtureChoice", trim: true) |> Enum.drop(1)
+
+    assert tags =~ ~S|selected={pyroField(f, "selected", "tags")}|
+    assert tags =~ "multiple={true}"
+    assert tags =~ "freeText={true}"
+    assert grades =~ ~S|options={pyroField(f, "searchOptions", "grades")}|
+    assert grades =~ "multiple={true}"
+    refute grades =~ "freeText"
   end
 end

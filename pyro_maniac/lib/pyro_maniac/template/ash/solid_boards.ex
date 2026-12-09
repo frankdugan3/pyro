@@ -3,9 +3,9 @@ defmodule PyroManiac.Template.Ash.SolidBoards do
   The Solid lowering of `:pm-lanes` and `:pm-visible-range` (`PyroManiac.Template.Ash.Boards`),
   through the read of the node (`createRead` of `pyro-maniac-solid`):
 
-      const readL4C9 = createRead({
+      const readL4C9 = pyroCreateRead({
         ...,
-        sort: () => sortInput(["kanbanPriority"]),
+        sort: () => pyroSortInput(["kanbanPriority"]),
         lanes: { field: "stage", rank: "kanbanPriority", values: [...], move: { rpc: "moveCardBatch", ... } },
       });
 
@@ -60,9 +60,8 @@ defmodule PyroManiac.Template.Ash.SolidBoards do
       %Directive{value: %Rows{group: %Group{attribute: a}}} ->
         [[a]]
 
-      %Directive{value: %Tree{resource: resource}} ->
-        %{scope: scope, attribute: rank} = PyroManiac.Ordering.Info.ordering(resource)
-        [[scope], [rank], [:label]]
+      %Directive{value: %Tree{attributes: attributes}} ->
+        Enum.map(attributes, &[&1]) ++ [[:label]]
 
       %Directive{value: %Group{attribute: a}} ->
         [[a]]
@@ -78,7 +77,7 @@ defmodule PyroManiac.Template.Ash.SolidBoards do
   def sort(%Component{ext: ext}) do
     Enum.flat_map(ext, fn
       %Directive{value: %Lanes{rank_client: rank}} -> [rank]
-      %Directive{value: %Tree{rank: rank}} -> [rank]
+      %Directive{value: %Tree{rank: rank}} when rank != nil -> [rank]
       _ -> []
     end)
   end
@@ -462,7 +461,7 @@ defmodule PyroManiac.Template.Ash.SolidBoards do
       options ++
         version ++ PyroManiac.Template.Ash.SolidActions.record_options(call, true, bound)
 
-    lines = ["const #{name} = createAction({"] ++ Enum.map(options, &"  #{&1},") ++ ["});"]
+    lines = ["const #{name} = pyroCreateAction({"] ++ Enum.map(options, &"  #{&1},") ++ ["});"]
 
     detail =
       {:map_lit, :map,

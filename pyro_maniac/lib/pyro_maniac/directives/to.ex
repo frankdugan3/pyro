@@ -6,7 +6,8 @@ defmodule PyroManiac.Directives.To do
       :pm-to="Page(param: {value}) with name.key == {value}"
       :pm-to="/sign-out"
 
-  The value names a component with `route/0`, its route params, and after
+  The value names a component with `route/0` (or a route module of the
+  server, `PyroManiac.ServerRoute`, loaded in full), its route params, and after
   `with` the values of the target's `:pm-bind` names
   (`PyroManiac.Template.Ash.To`). A path (`/sign-out`) is a route of the
   server, loaded in full. It fills the prop of the component's
@@ -73,8 +74,26 @@ defmodule PyroManiac.Directives.To do
 
   defp check_to(%Directive{value: %Target{} = to} = d, node, env) do
     with {:ok, to} <- Check.to(to, env),
+         :ok <- server_open_in(d, to, node),
          {:ok, node} <- fill_href(d, node, env) do
       Commands.check({:ok, Extension.put(node, %{d | value: to})}, d, env)
+    end
+  end
+
+  # A route module of the server (`use PyroManiac.ServerRoute`) loads in
+  # full, so it opens in no layer.
+  defp server_open_in(d, %Target{module: module, target: target}, node) do
+    if Enum.any?(node.ext, &(&1.name == :"open-in")) and
+         PyroManiac.ServerRoute.server_route?(module) do
+      {:error,
+       [
+         error(
+           d,
+           "`:pm-open-in` opens a page of the app; `#{Enum.join(target, ".")}` is a route of the server."
+         )
+       ]}
+    else
+      :ok
     end
   end
 

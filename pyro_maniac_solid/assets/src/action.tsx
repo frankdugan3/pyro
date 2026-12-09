@@ -339,8 +339,24 @@ export function pyroManiacGo(spec: string, ...values: unknown[]): () => void {
 
 // The routes of the server (`:pm-to="/sign-out"`): a link to one loads it in
 // full, past the app's router, after the guard of an open form.
-const serverRoutes = new Set<string>();
+// The routes, with their params (`/interfaces/:id`) as patterns.
+const serverRoutes = new Map<string, RegExp>();
 let serverClicks = false;
+
+const routePattern = (route: string): RegExp =>
+  new RegExp(
+    '^' +
+      route
+        .split(/(:[a-z_][a-z0-9_]*)/)
+        .map((part) => (part.startsWith(':') ? '[^/]+' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+        .join('') +
+      '/?$',
+  );
+
+const isServerRoute = (path: string): boolean => {
+  for (const pattern of serverRoutes.values()) if (pattern.test(path)) return true;
+  return false;
+};
 
 const pathOfHref = (href: string): string => {
   try {
@@ -349,6 +365,11 @@ const pathOfHref = (href: string): string => {
     return href;
   }
 };
+
+/** Whether `href` is a route of the server that a link or the navigation named (`pyroManiacServerRoute`). */
+export function isServerHref(href: string): boolean {
+  return isServerRoute(pathOfHref(href));
+}
 
 /** Loads a route of the server in full (`window.location`), after the guard (`setNavigator`'s `go`). */
 function loadServerRoute(path: string): void {
@@ -369,7 +390,7 @@ export function setServerGuard(ask: (() => Promise<boolean>) | null): void {
  * look for it among the app's pages.
  */
 export function pyroManiacServerRoute(path: string): void {
-  serverRoutes.add(path);
+  if (!serverRoutes.has(path)) serverRoutes.set(path, routePattern(path));
   if (serverClicks || typeof document === 'undefined') return;
   serverClicks = true;
   // Capture: before the router's listener on the document.
@@ -379,7 +400,7 @@ export function pyroManiacServerRoute(path: string): void {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const a = event.composedPath().find((el): el is HTMLAnchorElement => el instanceof HTMLAnchorElement);
       const href = a?.getAttribute('href');
-      if (!href || !serverRoutes.has(pathOfHref(href))) return;
+      if (!href || !isServerRoute(pathOfHref(href))) return;
       event.preventDefault();
       event.stopPropagation();
       loadServerRoute(href);
@@ -391,6 +412,14 @@ export function pyroManiacServerRoute(path: string): void {
 /** The handler of a `:pm-to` to a route of the server on an event (a Button's `click`). */
 export function pyroManiacGoServer(path: string): () => void {
   return () => loadServerRoute(path);
+}
+
+/**
+ * The handler of a `:pm-to` to a route module of the server with params
+ * (`use PyroManiac.ServerRoute`) on an event: the path that `spec` fills.
+ */
+export function pyroManiacGoServerHref(spec: string, ...values: unknown[]): () => void {
+  return () => loadServerRoute(untrack(() => pyroManiacHref(spec, ...values)));
 }
 
 // The action ---------------------------------------------------------------------------

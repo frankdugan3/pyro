@@ -312,10 +312,14 @@ defmodule Pyro.Emitter.LiveView do
              \"\"\"
              use Phoenix.Component
 
+             attr :nonce, :string,
+               default: nil,
+               doc: "The nonce of the page's content security policy (`script-src 'nonce-...'`)."
+
              @doc "A `<script>` that sets the saved preferences on `<html>`."
              def preferences_boot(assigns) do
                ~H\"\"\"
-               <script phx-no-curly-interpolation>
+               <script nonce={@nonce} phx-no-curly-interpolation>
            #{script |> String.split("\n") |> Enum.map_join("\n", &if(&1 == "", do: "", else: "      " <> &1))}
                </script>
                \"\"\"
@@ -712,7 +716,7 @@ defmodule Pyro.Emitter.LiveView do
     #{(nodes(c.template, Map.put(ctx, :root, c)) ++ Pyro.Emitter.LiveView.Hook.script(c)) |> lines(4)}
         \"\"\"
       end
-    #{Enum.join(fragments)}#{form_field_functions(c)}#{helper_functions(c)}#{builtin_functions(c, ctx)}#{Pyro.Emitter.LiveView.Hook.functions(c)}
+    #{Enum.join(fragments)}#{form_field_functions(c)}#{helper_functions(c)}#{builtin_functions(c, ctx)}#{Pyro.Emitter.LiveView.Hook.functions(c)}#{modal_functions(c)}
     """
 
     # Only the server's code reads `Functions`: an Expr function that only
@@ -1949,6 +1953,30 @@ defmodule Pyro.Emitter.LiveView do
   defp handled_in(_), do: MapSet.new()
 
   # `alias Phoenix.LiveView.JS` when an event pushes a detail.
+  # `show/2` and `hide/2` of a modal dialog: a `%JS{}` that opens or closes
+  # the dialog of an id on the client, by the hook's `pyro:show` and
+  # `pyro:hide`.
+  defp modal_functions(%IR.Component{modal: nil}), do: ""
+
+  defp modal_functions(%IR.Component{}) do
+    """
+
+      @doc \"\"\"
+      Opens the dialog of `id` on the client, without a round trip: a
+      `%JS{}` for an event attr, such as `phx-click={show("wish")}`. The
+      server's `open` stays as it was; only a change of it shows or hides
+      the dialog again. Pass `hide/2` as its `on_dismiss` to close it on the
+      client too.
+      \"\"\"
+      def show(js \\\\ %Phoenix.LiveView.JS{}, id) when is_binary(id),
+        do: Phoenix.LiveView.JS.dispatch(js, "pyro:show", to: "#" <> id)
+
+      @doc "Closes the dialog of `id` on the client, as `show/2` opens it."
+      def hide(js \\\\ %Phoenix.LiveView.JS{}, id) when is_binary(id),
+        do: Phoenix.LiveView.JS.dispatch(js, "pyro:hide", to: "#" <> id)
+    """
+  end
+
   defp js_alias(c) do
     if pushes_detail?({c.template, c.fragments}) or keeps?({c.template, c.fragments}),
       do: "\n  alias Phoenix.LiveView.JS",
@@ -2250,7 +2278,8 @@ defmodule Pyro.Emitter.LiveView do
 
   # A `form_field` component inside `<.form>`: `field={f[:field]}` fills
   # its id, name and value, and the errors of a used field show. The props
-  # of the first story fill the rest.
+  # of the first story fill the rest. The name is a prefix: the inputs of
+  # a composite may be `user[field][from]`.
   defp form_tests(%IR.Component{form_field: nil}), do: []
   defp form_tests(%IR.Component{stories: []}), do: []
 
@@ -2275,7 +2304,7 @@ defmodule Pyro.Emitter.LiveView do
       |> String.replace_prefix("<.#{c.name}", "<.#{c.name} field={f[:field]}")
 
     asserts =
-      [~s|assert html =~ ~s(name="#{name}")|, ~s|assert html =~ ~s(id="user_field)|] ++
+      [~s|assert html =~ ~s(name="#{name})|, ~s|assert html =~ ~s(id="user_field)|] ++
         if f.errors, do: [~s|assert html =~ "is invalid"|], else: []
 
     [

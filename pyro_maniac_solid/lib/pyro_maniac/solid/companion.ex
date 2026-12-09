@@ -289,16 +289,17 @@ defmodule PyroManiac.Solid.Companion do
   "orientation" => "vertical" | "horizontal", "palette" => palette}`.
 
   An entry of `"tree"` is an item, `%{"kind" => "item", "name", "label",
-  "href", "external", "icon", "image", "imageAlt", "decoration", "count"}`
-  (`href` is the route of a `page` item, the `path` of a `module` item, or
-  the URL of an `href` item, which is `external`; `count` is nil, or the
+  "href", "external", "server", "icon", "image", "imageAlt", "decoration",
+  "count"}` (`href` is the route of a `page` item, the `path` of a `module`
+  item, which is `server` (a route of the server, which opens with a full
+  navigation), or the URL of an `href` item, which is `external`; `count` is nil, or the
   item's count badge when the actor may run its read, `%{"resource",
   "label", "decoration"}`, whose number `nav_counts/3` gives), or a group, `%{"kind" =>
   "group", "name", "label", "icon", "image", "imageAlt", "decoration",
   "open", "items" => [entry]}`. `"palette"` is `nil` when the navigation
   has no command palette, else `%{"hotkey", "placeholder", "navigation",
   "commands" => [%{"name", "label", "description", "group", "keywords",
-  "icon", "href", "external"}]}`.
+  "icon", "href", "external", "server"}]}` (a `module` command is `server`).
 
   Params: `navigation`.
   """
@@ -351,6 +352,7 @@ defmodule PyroManiac.Solid.Companion do
       "label" => item.label,
       "href" => item_href(item),
       "external" => item.href != nil,
+      "server" => item.page == nil and item.href == nil,
       "icon" => Json.encode(item.icon),
       "image" => item.image,
       "imageAlt" => item.image_alt,
@@ -455,11 +457,39 @@ defmodule PyroManiac.Solid.Companion do
             "keywords" => command.keywords || [],
             "icon" => Json.encode(command.icon),
             "href" => command.href || command.path,
-            "external" => command.href != nil
+            "external" => command.href != nil,
+            "server" => command.module != nil
           }
         end)
     }
   end
+
+  @doc """
+  Whether the actor may open the page of a route (`"/batches/:id"`, the
+  `path` of the app's page route): `%{"allowed" => boolean}`. The page's
+  `authorize_with` (`PyroManiac.Navigation.Authorization.authorized?/2`)
+  and the `authorizer` of each navigation item that opens it
+  (`PyroManiac.Navigation.Authorization.page_allowed?/3`) decide, as they
+  decide whether the navigation shows the item. A route of no page is
+  allowed. The data stays protected by the policies in any case.
+
+  Params: `route`.
+  """
+
+  def page(otp_app, %{"route" => route}, scope) when is_binary(route) do
+    allowed =
+      otp_app
+      |> PyroManiac.Helpers.app_modules()
+      |> Enum.filter(&(Page.page?(&1) and &1.route() == route))
+      |> Enum.all?(fn page ->
+        Authorization.authorized?(page, scope.actor) and
+          Authorization.page_allowed?(otp_app, page, scope.actor)
+      end)
+
+    {:ok, %{"allowed" => allowed}}
+  end
+
+  def page(_otp_app, _params, _scope), do: {:error, 400, "route must be a string"}
 
   defp command_allowed?(command, actor) do
     cond do

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createRoot, createSignal, flush } from 'solid-js';
 import type { Socket } from 'phoenix';
-import { createRead, type ReadCalls } from '../src/read';
+import { createGet, createRead, type ReadCalls } from '../src/read';
+import { toast, toastShown } from '../src/pyro';
 import { PyroManiacProvider } from '../src/context';
 import { render } from './support/render';
 import type { ReadArgs } from '../src/rpc';
@@ -17,6 +18,12 @@ import {
   trackPresence,
 } from '../src/live';
 import { appRoot, currentItem, isHotkey, matchEntries, navItems, type NavEntry } from '../src/navigation'
+
+// The notices of `notify`: the real toasts (`toastShown`), and who asked.
+vi.mock('../src/pyro', async (original) => {
+  const pyro = await original<typeof import('../src/pyro')>();
+  return { ...pyro, toast: vi.fn(pyro.toast) };
+});
 
 type Row = { id: string; name: string };
 
@@ -197,6 +204,132 @@ describe(':realtime', () => {
     createRoot(() => createRead({ ...options, resource: 'B' }));
     await settle();
     expect(open().map((c) => c.payload.resources)).toEqual([['A', 'B']]);
+  });
+});
+
+describe(':realtime="notify"', () => {
+  it('keeps the rows, shows one notice for several changes, and its Reload reads again on the same page', async () => {
+    vi.mocked(toast).mockClear();
+    const { socket, open } = fakeSocket();
+    setLive({ socket });
+    let db: Row[] = [
+      { id: '1', name: 'B-1' },
+      { id: '2', name: 'B-2' },
+    ];
+    const { api, calls } = fakeCalls(() => db);
+    let read!: ReturnType<typeof createRead<Row>>;
+    createRoot(() => {
+      read = createRead<Row>({
+        action: 'listBatches',
+        resource: 'Brewery.Batch',
+        fields: ['id', 'name'],
+        page: () => ({ limit: 10, offset: 20 }),
+        realtime: { notify: true },
+        channel: 'BreweryWeb.NotifyPage',
+        calls: api,
+      });
+    });
+    await settle();
+    expect(read.stale).toBe(false);
+    const change = open()[0].handlers.get('change')!;
+
+    // A burst: the rows stay, nothing reads, one notice.
+    db = [{ id: '3', name: 'B-3' }, { id: '1', name: 'B-1 dry hopped' }];
+    change({ resource: 'Brewery.Batch', type: 'create', id: '3' });
+    change({ resource: 'Brewery.Batch', type: 'update', id: '1' });
+    change({ resource: 'Brewery.Batch', type: 'destroy', id: '2' });
+    await settle(80);
+    expect(read.rows.map((r) => r.name)).toEqual(['B-1', 'B-2']);
+    expect(calls.length).toBe(1);
+    expect(read.stale).toBe(true);
+    expect(toast).toHaveBeenCalledTimes(1);
+    const notice = vi.mocked(toast).mock.calls[0][0];
+    expect(notice).toMatchObject({
+      id: 'pyro-realtime-BreweryWeb.NotifyPage-Brewery.Batch',
+      decoration: 'info',
+      message: 'This list has new changes.',
+      action: { label: 'Reload' },
+    });
+    expect(toastShown(notice.id!)).toBe(true);
+
+    // A change while the notice shows: no second notice.
+    change({ resource: 'Brewery.Batch', type: 'update', id: '3' });
+    await settle(80);
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(read.rows.map((r) => r.id)).toEqual(['1', '2']);
+
+    // Reload: the read again, with its page; the notice closes.
+    notice.action!.onClick();
+    await settle();
+    expect(calls.length).toBe(2);
+    expect(calls[1].page).toEqual({ limit: 10, offset: 20 });
+    expect(read.rows.map((r) => r.name)).toEqual(['B-3', 'B-1 dry hopped']);
+    expect(read.stale).toBe(false);
+    expect(toastShown(notice.id!)).toBe(false);
+  });
+
+  it('per kind: `create notify` tells, `update replace` replaces', async () => {
+    vi.mocked(toast).mockClear();
+    const { socket, open } = fakeSocket();
+    setLive({ socket });
+    let db: Row[] = [{ id: '1', name: 'B-1' }];
+    const { api } = fakeCalls(() => db);
+    let read!: ReturnType<typeof createRead<Row>>;
+    createRoot(() => {
+      read = createRead<Row>({
+        action: 'listBatches',
+        resource: 'Brewery.Batch',
+        fields: ['id', 'name'],
+        realtime: { create: 'notify', update: 'replace' },
+        channel: 'BreweryWeb.KindsPage',
+        calls: api,
+      });
+    });
+    await settle();
+    const change = open()[0].handlers.get('change')!;
+    db = [{ id: '1', name: 'B-1 racked' }];
+    change({ resource: 'Brewery.Batch', type: 'update', id: '1' });
+    await settle(80);
+    expect(read.rows.map((r) => r.name)).toEqual(['B-1 racked']);
+    expect(read.stale).toBe(false);
+    expect(toast).not.toHaveBeenCalled();
+
+    db = [...db, { id: '2', name: 'B-2' }];
+    change({ resource: 'Brewery.Batch', type: 'create', id: '2' });
+    await settle(80);
+    expect(read.rows.map((r) => r.id)).toEqual(['1']);
+    expect(read.stale).toBe(true);
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  it('a get tells only of its own record', async () => {
+    vi.mocked(toast).mockClear();
+    const { socket, open } = fakeSocket();
+    setLive({ socket });
+    const { api } = fakeCalls(() => [{ id: '1', name: 'B-1' }]);
+    let get!: ReturnType<typeof createGet<Row>>;
+    createRoot(() => {
+      get = createGet<Row>({
+        action: 'listBatches',
+        resource: 'Brewery.Batch',
+        fields: ['id', 'name'],
+        filter: () => ({ id: { eq: '1' } }),
+        realtime: { notify: true },
+        channel: 'BreweryWeb.BatchPage',
+        calls: api,
+      });
+    });
+    await settle();
+    const change = open()[0].handlers.get('change')!;
+    change({ resource: 'Brewery.Batch', type: 'update', id: '2' });
+    await settle(80);
+    expect(get.stale).toBe(false);
+    expect(toast).not.toHaveBeenCalled();
+
+    change({ resource: 'Brewery.Batch', type: 'update', id: '1' });
+    await settle(80);
+    expect(get.stale).toBe(true);
+    expect(vi.mocked(toast).mock.calls[0][0].message).toBe('This record has new changes.');
   });
 });
 

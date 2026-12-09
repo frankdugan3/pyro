@@ -1941,18 +1941,55 @@ defmodule Pyro.Template.ErrorsTest do
       e =
         error(~S'''
             prop :items, {:list, :string}, required?: true, doc: "The items."
-            template ~PYRO"<ul><li :for={p <- items}>{p}</li></ul>"
+            template ~PYRO"<ul><li :for={pyro_item <- items}>{pyro_item}</li></ul>"
         ''')
 
-      assert e.message =~ "`p` is a name of the generated Solid code"
+      assert e.message =~ "`pyro_item` is a name of the generated Solid code"
 
       e =
         error(~S'''
             prop :items, {:list, :string}, required?: true, doc: "The items."
-            template ~PYRO"<div><p :if={Enum.any?(items, fn m -> m == \"a\" end)}>a</p></div>"
+            template ~PYRO"<ul><li :for={global_this <- items}>{global_this}</li></ul>"
         ''')
 
-      assert e.message =~ "`m` is a name of the generated Solid code"
+      assert e.message =~ "`global_this` is a name of the generated Solid code"
+    end
+
+    test "are not a reserved word of JavaScript" do
+      e =
+        error(~S'''
+            prop :items, {:list, :string}, required?: true, doc: "The items."
+            template ~PYRO"<ul><li :for={class <- items}>{class}</li></ul>"
+        ''')
+
+      assert e.message =~
+               "`class` is a reserved word of JavaScript; give the variable another name."
+
+      e =
+        error(~S'''
+            prop :items, {:list, :string}, required?: true, doc: "The items."
+            template ~PYRO"<div><p :if={Enum.any?(items, fn default -> default == \"a\" end)}>a</p></div>"
+        ''')
+
+      assert e.message =~ "`default` is a reserved word of JavaScript"
+
+      e =
+        error(~S'''
+            prop :items, {:list, :string}, required?: true, doc: "The items."
+            template ~PYRO"<ul><li :for={{new, i} <- Enum.with_index(items)}>{new} {i}</li></ul>"
+        ''')
+
+      assert e.message =~ "`new` is a reserved word of JavaScript"
+    end
+
+    test "may be named like a function that the Solid output imports" do
+      # The runtime's functions are imported under a `pyro` alias
+      # (`untrack as pyroUntrack`), so these hide none of them.
+      assert %Pyro.IR.Component{} =
+               ir(~S'''
+                   prop :items, {:list, :string}, required?: true, doc: "The items."
+                   template ~PYRO"<ul><li :for={untrack <- items}><b :if={Enum.any?(items, fn zoned_value -> zoned_value == untrack end)}>{untrack}</b></li></ul>"
+               ''')
     end
   end
 

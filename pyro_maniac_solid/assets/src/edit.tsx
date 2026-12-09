@@ -179,6 +179,24 @@ function CellEditor(props: {
     >
       {spec.kind === 'boolean' ? (
         <ui.Checkbox {...common} checked={value() === true} onChange={(v: boolean) => commit(v)} />
+      ) : spec.kind === 'list' ? (
+        // A list of enum values (a multi-select) or of texts (a tag input):
+        // the chips change the value; Enter or leaving the cell saves it.
+        <ui.Combobox
+          {...common}
+          multiple
+          freeText={!spec.options || undefined}
+          selected={((value() as string[]) ?? []).map((v) => ({ value: v, label: spec.options?.find((o) => o.value === v)?.label ?? v }))}
+          search={async (text: string) => {
+            const query = text.trim().toLowerCase();
+            const all = spec.options ?? [];
+            return query ? all.filter((o) => o.label.toLowerCase().includes(query)) : all;
+          }}
+          onChange={(selected: { value: string }[]) => {
+            setValue(selected.map((o) => o.value));
+            props.track(value);
+          }}
+        />
       ) : choice ? (
         <Input
           {...common}

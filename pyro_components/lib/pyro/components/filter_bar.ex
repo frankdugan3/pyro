@@ -85,7 +85,8 @@ defmodule Pyro.Components.FilterBar do
     With `value`, the `search` entries are the searches of the list, after
     the quick chips: each has a `name` (its `id` in `searches`) and a
     `label`. A search with `input` is a search box, named by its label,
-    with its `placeholder`: typing sends `change` with its text in
+    with its `placeholder` (else its label, so an empty box shows what it
+    searches): typing sends `change` with its text in
     `query` (an empty box turns the search off). A search without `input`
     is a quick chip that turns it on or off. A search with `inputs` (each
     `%{name, label, type}`, `type` an input type such as `date`) is a
@@ -407,6 +408,7 @@ defmodule Pyro.Components.FilterBar do
                 :concept={field(:standard, nil, :sm)}
                 type={i.type}
                 aria-label={s.label <> ": " <> i.label}
+                placeholder={i.label}
                 data-key={i.name}
                 value={input_value(value, s.name, i.name)}
                 :on-input={emit(:change, value: set_input(value, s.name, i.name, target_value()))}
@@ -418,7 +420,7 @@ defmodule Pyro.Components.FilterBar do
               :concept={field(:standard, nil, :sm)}
               type="search"
               aria-label={s.label}
-              placeholder={s.placeholder}
+              placeholder={if s.placeholder != nil, do: s.placeholder, else: s.label}
               value={search_query(value, s.name)}
               :on-input={emit(:change, value: set_search(value, s.name, target_value()))}
             />

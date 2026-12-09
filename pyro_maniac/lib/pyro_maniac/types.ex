@@ -85,7 +85,7 @@ defmodule PyroManiac.Types do
         name = Atom.to_string(field.name),
         not String.ends_with?(name, "!"),
         not String.ends_with?(name, "?") or question_named?(resource, field.name),
-        t = field_type(field),
+        t = field_type(resource, field),
         t != nil,
         do: {field.name, t}
   end
@@ -99,16 +99,30 @@ defmodule PyroManiac.Types do
       else: true
   end
 
-  defp field_type(%Ash.Resource.Aggregate{kind: :count}), do: :integer
+  defp field_type(_resource, %Ash.Resource.Aggregate{kind: :count}), do: :integer
 
-  defp field_type(%Ash.Resource.Aggregate{} = aggregate) do
-    case type(aggregate.type, aggregate.constraints || []) do
+  # The type of an aggregate of a field (`first`, `max`, `list`) is the
+  # field's, which only the resource resolves.
+  defp field_type(resource, %Ash.Resource.Aggregate{} = aggregate) do
+    {type, constraints} =
+      case aggregate.type do
+        nil ->
+          case Ash.Resource.Info.aggregate_type(resource, aggregate) do
+            {:ok, type} -> {type, aggregate.constraints || []}
+            _ -> {nil, []}
+          end
+
+        type ->
+          {type, aggregate.constraints || []}
+      end
+
+    case type && type(type, constraints) do
       nil -> nil
       t -> {:optional, t}
     end
   end
 
-  defp field_type(field) do
+  defp field_type(_resource, field) do
     case type(field.type, field.constraints || []) do
       nil -> nil
       t -> if Map.get(field, :allow_nil?, true), do: {:optional, t}, else: t

@@ -12,7 +12,13 @@ defmodule Pyro.Components.Dialog do
     backdrop and the Back button send `dismiss` with their reason; the
     caller then sets `open` to false, or keeps the dialog open, for example
     to ask about unsaved changes. The content renders only while the
-    dialog is open.
+    dialog is open, unless `keep_content` is true.
+
+    On LiveView, a dialog may also open on the client, without a round
+    trip. `show/2` and `hide/2` of its module give a `%JS{}`. Use
+    `phx-click={Dialog.show("wish")}` on the opener and
+    `on_dismiss={Dialog.hide("wish")}` on the dialog. Set `keep_content`,
+    so the content is there before the server opens it.
 
     The browser makes the page behind the dialog inert and gives the focus
     to the element with `autofocus`, else to the first control; it gives
@@ -31,6 +37,11 @@ defmodule Pyro.Components.Dialog do
     """
 
     prop :open, :boolean, default: false, doc: "When true, the dialog shows. The caller sets it."
+
+    prop :keep_content, :boolean,
+      default: false,
+      doc:
+        "When true, the dialog renders its content while closed, as for a dialog that opens on the client (LiveView's `show/2`)."
 
     prop :title, :string,
       text?: true,
@@ -110,7 +121,7 @@ defmodule Pyro.Components.Dialog do
         aria-labelledby={id_of(:heading)}
         aria-describedby={slotted?(:description) and id_of(:description)}
       >
-        <div :if={open} :part="surface">
+        <div :if={open or keep_content} :part="surface">
           <div :part="header">
             <div :part="heading_group">
               <div :if={slotted?(:trail)} :part="trail"><:slot name="trail" /></div>
@@ -415,6 +426,12 @@ defmodule Pyro.Components.Dialog do
         props title: "Hidden"
         slots inner_block: "Hidden content"
         no_part :surface
+      end
+
+      story :closed_with_content do
+        props title: "Send a wish", keep_content: true
+        slots inner_block: "What should the page do?"
+        part :surface
       end
 
       story :german do

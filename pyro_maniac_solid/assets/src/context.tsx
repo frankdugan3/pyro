@@ -12,8 +12,8 @@ import { loadMessages, useFormat, useLocale, type Catalog } from '@pyro/solid';
 import { createPresenter, presentText, setTextPresenter } from './format';
 import { pyroComponents, ToastHost } from './pyro';
 import { createTranslate, messagesOf, MessagesProvider, type MessageKey, type Translate } from './messages';
-import { ActionHost, setNavigator, setServerGuard } from './action';
-import { setAppLocation } from './layers';
+import { ActionHost, isServerHref, setNavigator, setServerGuard } from './action';
+import { matchRoute, setAppLocation, type LayerRoute } from './layers';
 import { setLive } from './live';
 import { followPreferences, type PreferencesConfig } from './preferences';
 
@@ -50,6 +50,13 @@ export interface PyroManiacConfig {
   /** The module of the generated RPC functions (`import * as rpc from "./generated/ash_rpc"`). */
   rpc: RpcModule;
   router: RouterAdapter;
+  /**
+   * The pages of the app (`routes` of the generated `routes.tsx`). With
+   * them, a path that no page route matches is a route of the server: `go`
+   * loads it with a full navigation, not with the router (a LiveView of the
+   * same server); `PageAccess` checks the page of the route.
+   */
+  routes?: LayerRoute[];
   /** The path of the companion endpoints (default `/pyro_maniac`). */
   companionPath?: string;
   /** The path of the upload endpoint of `PyroManiac.Storage.Plug` (default `/pyro_maniac/storage`). */
@@ -126,6 +133,24 @@ export interface PyroManiacContextValue extends PyroManiacConfig {
 
 const Context = createContext<PyroManiacContextValue>();
 
+/**
+ * Whether `href` is a route of the server, which the app's router does not
+ * open: a route that a link or the navigation names as the server's
+ * (`pyroManiacServerRoute`), or, given the app's pages, a path that none of
+ * them matches.
+ */
+export function serverHref(href: string, routes?: LayerRoute[]): boolean {
+  if (isServerHref(href)) return true;
+  if (routes === undefined) return false;
+  let path = href;
+  try {
+    path = new URL(href, typeof document !== 'undefined' ? document.baseURI : 'http://localhost/').pathname;
+  } catch {
+    // Not a URL: matched as written.
+  }
+  return matchRoute(routes, path) === null;
+}
+
 /** Whether `href` leaves the app: an absolute URL of another origin (`https://…`, `mailto:`). */
 export function externalHref(href: string): boolean {
   if (typeof window === 'undefined') return /^[a-z][a-z\d+.-]*:/i.test(href) || href.startsWith('//');
@@ -190,6 +215,9 @@ export function PyroManiacProvider(props: PyroManiacConfig & { children: JSX.Ele
     get rpc() {
       return props.rpc;
     },
+    get routes() {
+      return props.routes;
+    },
     get router() {
       return props.router;
     },
@@ -219,9 +247,12 @@ export function PyroManiacProvider(props: PyroManiacConfig & { children: JSX.Ele
     ask,
     go: async (href, options) => {
       if (!options?.skipGuard && !(await guard.confirmLeave())) return;
-      // The app's router knows only its own paths: another origin loads in full.
-      if (externalHref(href)) window.location.assign(href);
-      else props.router.navigate(href, options);
+      // The app's router knows only its own paths: another origin, a route
+      // of the server, and a path of no page of the app load in full.
+      if (externalHref(href) || serverHref(href, props.routes)) {
+        if (options?.replace) window.location.replace(href);
+        else window.location.assign(href);
+      } else props.router.navigate(href, options);
     },
   };
 

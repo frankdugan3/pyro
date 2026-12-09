@@ -150,12 +150,14 @@ defmodule PyroManiac.Template.Ash.Boards do
 
   defmodule Tree do
     @moduledoc """
-    The tree of a `:pm-read` on a TreeView (a resource with
-    `PyroManiac.Ordering`'s `parent`): the client names of the parent
-    attribute (`parent`) and of the rank (`rank`). A `:pm-reorder` beside it
-    holds the move.
+    The tree of a `:pm-read` on a TreeView: a resource with
+    `PyroManiac.Ordering`'s `parent`, or a `belongs_to` of the resource to
+    itself (`:pm-tree={:parent}`). The client names of the parent attribute
+    (`parent`) and of the rank (`rank`, nil without the Ordering: the
+    read's sort orders the siblings), and the attributes (`attributes`).
+    A `:pm-reorder` beside it holds the move.
     """
-    defstruct [:resource, :parent, :rank]
+    defstruct [:resource, :parent, :rank, attributes: []]
   end
 
   defmodule Run do
@@ -806,7 +808,7 @@ defmodule PyroManiac.Template.Ash.Boards do
       Enum.any?(ext, &(&1.name == :lanes)) ->
         {:lanes, {:list, lane_type(record)}}
 
-      tree_component?(module, env) and tree_resource(record) != nil ->
+      tree_component?(module, env) and tree_of(ext, record) != nil ->
         {:items, {:list, tree_item_type(record)}}
 
       Enum.any?(ext, &(&1.name == :"visible-range")) ->
@@ -844,11 +846,56 @@ defmodule PyroManiac.Template.Ash.Boards do
     end
   end
 
-  defp tree_resource(record) do
-    with resource when resource != nil <- Schema.resource_of(record),
-         %{parent: parent} when parent != nil <- PyroManiac.Ordering.Info.ordering(resource),
-         do: resource,
-         else: (_ -> nil)
+  # `{resource, parent attribute, rank attribute}` of a tree: the
+  # Ordering's `parent`, or else the `belongs_to` of `:pm-tree={:parent}`
+  # (no rank). Nil for a read that is not a tree.
+  defp tree_of(ext, record) do
+    with resource when resource != nil <- Schema.resource_of(record) do
+      case {PyroManiac.Ordering.Info.ordering(resource), written_tree(ext)} do
+        {%{parent: parent, scope: scope, attribute: rank}, nil} when parent != nil ->
+          {resource, scope, rank}
+
+        {_, field} when is_atom(field) and field != nil ->
+          case tree_parent(resource, field) do
+            {:ok, attribute} -> {resource, attribute, nil}
+            {:error, _} -> nil
+          end
+
+        _ ->
+          nil
+      end
+    end
+  end
+
+  defp written_tree(ext) do
+    Enum.find_value(ext, fn
+      %Directive{name: :tree, value: %Expr{quoted: field}} -> field
+      _ -> nil
+    end)
+  end
+
+  @doc """
+  The parent attribute of `:pm-tree={:field}` on a read of `resource`:
+  `field` is a `belongs_to` of the resource to itself. `{:ok, attribute}`
+  or `{:error, message}`.
+  """
+  def tree_parent(resource, field) do
+    case Ash.Resource.Info.relationship(resource, field) do
+      %{type: :belongs_to, destination: ^resource, source_attribute: attribute} ->
+        {:ok, attribute}
+
+      %{type: :belongs_to} ->
+        {:error,
+         "`#{field}` of #{Schema.short(resource)} relates another resource; `:pm-tree` nests the records by a `belongs_to` of #{Schema.short(resource)} to itself."}
+
+      %{} ->
+        {:error,
+         "`#{field}` of #{Schema.short(resource)} is not a `belongs_to`; `:pm-tree` nests the records by a `belongs_to` of #{Schema.short(resource)} to itself (`belongs_to :parent, #{Schema.short(resource)}`)."}
+
+      nil ->
+        {:error,
+         "#{Schema.short(resource)} has no relationship `#{field}`; `:pm-tree` nests the records by a `belongs_to` of #{Schema.short(resource)} to itself (`belongs_to :parent, #{Schema.short(resource)}`)."}
+    end
   end
 
   # A record as an item of a tree: its parent's id, whether it has children
@@ -861,23 +908,60 @@ defmodule PyroManiac.Template.Ash.Boards do
 
   @doc """
   The tree of a `:pm-read` on a TreeView of a resource with
-  `PyroManiac.Ordering`'s `parent` (nil for another read): a `Tree`, which
-  the read's lowering takes from the node.
+  `PyroManiac.Ordering`'s `parent`, or with `:pm-tree={:parent}` (nil for
+  another read): a `Tree`, which the read's lowering takes from the node.
   """
-  def tree(%Component{module: module}, record, env) do
+  def tree(%Component{module: module, ext: ext}, record, env) do
     with true <- tree_component?(module, env),
-         resource when resource != nil <- tree_resource(record) do
-      %{scope: scope, attribute: rank} = PyroManiac.Ordering.Info.ordering(resource)
-
+         {resource, parent, rank} <- tree_of(ext, record) do
       %Tree{
         resource: resource,
-        parent: Schema.client(resource, scope),
-        rank: Schema.client(resource, rank)
+        parent: Schema.client(resource, parent),
+        rank: rank && Schema.client(resource, rank),
+        attributes: Enum.reject([parent, rank], &is_nil/1)
       }
     else
       _ -> nil
     end
   end
+
+  @doc """
+  Checks a written `:pm-tree={:parent}`: the TreeView's `:pm-read` made it
+  a `Tree`, or this says why it did not.
+  """
+  def check_tree(%Directive{value: %Tree{}}, node, _env), do: {:ok, node}
+
+  def check_tree(%Directive{value: %Expr{quoted: field}} = d, %Component{} = node, env)
+      when is_atom(field) and field not in [nil, true, false] do
+    with {:ok, resource} <- read_resource(d, node, ":pm-tree") do
+      case tree_parent(resource, field) do
+        {:error, message} ->
+          {:error, [err(d, message)]}
+
+        {:ok, _} ->
+          if tree_component?(node.module, env),
+            do: {:ok, node},
+            else:
+              {:error,
+               [
+                 err(
+                   d,
+                   "`:pm-tree` nests the items of a component whose items have a `parent` and `expanded` (a TreeView); #{short(node.module)} has none."
+                 )
+               ]}
+      end
+    end
+  end
+
+  def check_tree(d, _node, _env),
+    do:
+      {:error,
+       [
+         err(
+           d,
+           "`:pm-tree` names the `belongs_to` of the read's resource to itself that nests the items of a TreeView: `<TreeView :pm-read=\"c <- Category.read\" :pm-tree={:parent} />`."
+         )
+       ]}
 
   @doc """
   Checks `:pm-reorder` on a TreeView with a `:pm-read` of a tree (a resource with

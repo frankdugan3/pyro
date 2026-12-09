@@ -11,7 +11,7 @@ defmodule PyroManiac.Template.Ash.SolidLive do
     * A read with `:pm-realtime="create prepend, update replace"` gets
       `realtime: { create: "prepend", update: "replace" }` and `channel:
       "MyAppWeb.BatchesPage"` (`createRead`); `reload` is `realtime: {
-      reload: true }`.
+      reload: true }`, `notify` is `realtime: { notify: true }`.
     * `<AvatarStack :pm-presence={b} />` is `<Show when={pyroManiacPresent(channel,
       resource, b.id)}><AvatarStack users={pyroManiacPresence(...).users}
       label={pyroManiacPresence(...).label} /></Show>`, with
@@ -46,6 +46,7 @@ defmodule PyroManiac.Template.Ash.SolidLive do
   end
 
   defp modes(%Realtime{reload: true}), do: "{ reload: true }"
+  defp modes(%Realtime{notify: true}), do: "{ notify: true }"
 
   defp modes(%Realtime{on: on}),
     do: "{ " <> Enum.map_join(on, ", ", fn {kind, mode} -> ~s(#{kind}: "#{mode}") end) <> " }"
@@ -66,7 +67,7 @@ defmodule PyroManiac.Template.Ash.SolidLive do
         condition: %Expr{typed: present},
         then: %{node | attrs: presence_attrs(node, d, call)}
       },
-      setup: ["followPage(#{Jason.encode!(channel(ctx))});"],
+      setup: ["pyroFollowPage(#{Jason.encode!(channel(ctx))});"],
       imports: [
         ~s(import { followPage, pyroManiacPagePresence, pyroManiacPagePresent } from "#{Solid.package()}";)
       ]
@@ -88,10 +89,10 @@ defmodule PyroManiac.Template.Ash.SolidLive do
 
     {setup, hook} =
       if get_record?(typed, ctx) do
-        {"trackPresence(#{Jason.encode!(channel(ctx))}, #{Jason.encode!(inspect(resource))}, () => #{ctx.ts.(id)});",
+        {"pyroTrackPresence(#{Jason.encode!(channel(ctx))}, #{Jason.encode!(inspect(resource))}, () => #{ctx.ts.(id)});",
          "trackPresence"}
       else
-        {"followPresence(#{Jason.encode!(channel(ctx))}, #{Jason.encode!(inspect(resource))});",
+        {"pyroFollowPresence(#{Jason.encode!(channel(ctx))}, #{Jason.encode!(inspect(resource))});",
          "followPresence"}
       end
 
@@ -135,7 +136,7 @@ defmodule PyroManiac.Template.Ash.SolidLive do
 
       %{
         node: %{node | attrs: node.attrs ++ attrs},
-        setup: ["const #{const} = createShellMenu();"],
+        setup: ["const #{const} = pyroCreateShellMenu();"],
         imports: [~s(import { PyroManiacNavigation, createShellMenu } from "#{Solid.package()}";)]
       }
     else

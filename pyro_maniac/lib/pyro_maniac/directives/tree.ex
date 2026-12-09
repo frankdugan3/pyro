@@ -1,10 +1,15 @@
 defmodule PyroManiac.Directives.Tree do
   @moduledoc """
-  `:pm-tree` is internal: the check of a `:pm-read` on a TreeView adds it
-  for a resource with `PyroManiac.Ordering` and a `parent`, and the read's
-  lowering fills the TreeView's items as a tree.
+  `:pm-tree` nests the records of a TreeView's `:pm-read` by a `belongs_to`
+  of their resource to itself.
 
-  An app does not write it.
+      :pm-tree={:parent}
+
+  A resource with `PyroManiac.Ordering` and a `parent` needs no
+  `:pm-tree`: the check of the read adds it, with the Ordering's rank, and
+  `:pm-reorder` moves the items. With `:pm-tree`, the read's `sort` orders
+  the siblings, and the tree does not move its items (a read-only
+  hierarchy).
 
   **Where:** a TreeView with `:pm-read`.
 
@@ -14,7 +19,11 @@ defmodule PyroManiac.Directives.Tree do
       <TreeView label="Ingredient categories" grid :pm-reorder :pm-realtime="reload"
         :pm-read="categories <- IngredientCategory.read" />
 
-  **Errors:** none of its own.
+      <TreeView label="Locations" :pm-tree={:parent}
+        :pm-read="locations <- Location.read sort name" />
+
+  **Errors:** a field that is not a `belongs_to` of the resource to itself;
+  a component that is not a tree; no `:pm-read`.
 
   **Runtime:** `views.ts`.
 
@@ -24,12 +33,14 @@ defmodule PyroManiac.Directives.Tree do
     name: :tree,
     on: [:component],
     group: :boards,
-    internal: true,
-    listed: false,
     runtime: ["views.ts"],
-    doc: "The tree of a TreeView's `:pm-read` (added by the read)."
+    doc:
+      "Nests the records of a TreeView's `:pm-read` by a `belongs_to` to the same resource: `<TreeView :pm-read=\"c <- Category.read sort name\" :pm-tree={:parent} />`."
 
-  alias PyroManiac.Template.Ash.SolidBoards
+  alias PyroManiac.Template.Ash.{Boards, SolidBoards}
+
+  @impl true
+  def check(d, node, env), do: Boards.check_tree(d, node, env)
 
   @impl true
   def solid(d, node, ctx), do: SolidBoards.lower(d, node, ctx)

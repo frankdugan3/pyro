@@ -147,6 +147,16 @@ msgctxt "preferences"
 msgid "Keyboard shortcuts"
 msgstr ""
 
+#. The default name of the button.
+msgctxt "copy_button"
+msgid "Copy"
+msgstr ""
+
+#. The status after a copy.
+msgctxt "copy_button"
+msgid "Copied"
+msgstr ""
+
 #. The hidden text of the error marker. (plural: one)
 msgctxt "tab"
 msgid "%{count} error"
@@ -1805,6 +1815,16 @@ msgstr ""
 #. The unit years, in the unit's select.
 msgctxt "duration_input"
 msgid "years"
+msgstr ""
+
+#. The accessible name of the start of the range.
+msgctxt "range_input"
+msgid "From"
+msgstr ""
+
+#. The accessible name of the end of the range.
+msgctxt "range_input"
+msgid "To"
 msgstr ""
 
 #. The hidden text after the name of a link.

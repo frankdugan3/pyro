@@ -124,6 +124,12 @@ defmodule Pyro.Template.Extension do
       for Solid also `:setup`, lines that run in
       the component's body before the JSX, and `:imports`, import lines
       (merged with the component's, the names of one module in one line).
+      A lower-case name that a line imports is imported under its `pyro`
+      alias (`import { allOf } from "x";` becomes `import { allOf as
+      pyroAllOf } from "x";`, `alias_imports/1`), so that no variable of
+      the template hides it: the node and the setup call `pyroAllOf(...)`
+      (`Pyro.IR.Names.pyro/1`). A capitalized name (a component, `<Show>`)
+      and a type stay as they are.
       For LiveView only `:node` (a template-wide binding is the assign
       `@name`). `ctx` has `:component` (the `Pyro.IR.Component`), `:bound`,
       and for Solid `:ts`, a function from a typed expression
@@ -954,6 +960,42 @@ defmodule Pyro.Template.Extension do
       line ->
         line
     end)
+  end
+
+  @doc """
+  Merges import lines (`merge_imports/1`) and imports each lower-case
+  name of a named import under its `pyro` alias (`Pyro.IR.Names.pyro/1`):
+
+      import { allOf, Show, type Row } from "x";
+
+  becomes
+
+      import { allOf as pyroAllOf, Show, type Row } from "x";
+
+  A capitalized name (a component), a type, a name that already has the
+  prefix (`pyroField`) and a name with its own alias (`a as b`) stay.
+  The generated code calls the alias, so a variable of the template
+  (`:for={all_of <- ...}`, `allOf` in TypeScript) does not hide it.
+  """
+  def alias_imports(lines) do
+    lines
+    |> merge_imports()
+    |> Enum.map(fn line ->
+      case Regex.run(~r/^import \{ (.+) \} from "([^"]+)";$/, line) do
+        [_, list, from] ->
+          names = list |> String.split(", ") |> Enum.map(&alias_import/1) |> Enum.uniq()
+          ~s(import { #{Enum.join(names, ", ")} } from "#{from}";)
+
+        _ ->
+          line
+      end
+    end)
+  end
+
+  defp alias_import(name) do
+    if name =~ ~r/^[a-z][A-Za-z0-9_$]*$/ and not Pyro.IR.Names.pyro?(name),
+      do: "#{name} as #{Pyro.IR.Names.pyro(name)}",
+      else: name
   end
 
   defp merge_import(line, {order, names}) do

@@ -65,10 +65,10 @@ defmodule PyroManiac.Template.ListsTest do
     test "creates every list value once, before the reads", %{tsx: tsx} do
       [values, reads] = String.split(tsx, "const readL6C59 =", parts: 2)
 
-      assert values =~ ~S|const f = createFilterValue({|
-      assert values =~ ~S|const table = createTableValue({|
-      assert values =~ ~S|const pager = createPageValue({|
-      assert values =~ ~S|const presenter = usePresenter();|
+      assert values =~ ~S|const f = pyroCreateFilterValue({|
+      assert values =~ ~S|const table = pyroCreateTableValue({|
+      assert values =~ ~S|const pager = pyroCreatePageValue({|
+      assert values =~ ~S|const pyroPresenter = pyroUsePresenter();|
       refute reads =~ "createFilterValue"
     end
 
@@ -95,12 +95,12 @@ defmodule PyroManiac.Template.ListsTest do
     end
 
     test "the read takes the filter, the sort and the page", %{tsx: tsx} do
-      assert tsx =~ ~S|filter: () => allOf([f.filter()])|
-      assert tsx =~ ~S|sort: () => sortInput([table.sortInput(), "-batchNumber"])|
-      assert tsx =~ ~S|page: () => pageOf(pager.value(), true)|
+      assert tsx =~ ~S|filter: () => pyroAllOf([f.filter()])|
+      assert tsx =~ ~S|sort: () => pyroSortInput([table.sortInput(), "-batchNumber"])|
+      assert tsx =~ ~S|page: () => pyroPageOf(pager.value(), true)|
 
       assert tsx =~
-               ~S|followRead(readL6C59, { page: pager, resets: [f, table.sort], selection: table });|
+               ~S|pyroFollowRead(readL6C59, { page: pager, resets: [f, table.sort], selection: table });|
     end
 
     test "a Pagination with :pm-bind turns the pages", %{tsx: tsx} do
@@ -121,7 +121,7 @@ defmodule PyroManiac.Template.ListsTest do
       assert tsx =~ ~S|sort: table.col("batch_number").sort|
 
       assert tsx =~
-               ~S|{ id: "brewer", label: pyroManiacT("Brewer"), children: (pyroRow) => <>{presenter.present(pyroRow.brewer, { labelKey: "label" })}</> }|
+               ~S|{ id: "brewer", label: pyroManiacT("Brewer"), children: (pyroRow) => <>{pyroPresenter.present(pyroRow.brewer, { labelKey: "label" })}</> }|
 
       assert tsx =~ ~S|children: (b) => <>{b.brewDate}</>|
       assert tsx =~ ~S|{ show: "optional", id: "notes", label: pyroManiacT("Notes")|
@@ -147,6 +147,84 @@ defmodule PyroManiac.Template.ListsTest do
     end
   end
 
+  test "a search with `or` imports anyOf, though no read calls it" do
+    tsx =
+      tsx(~S"""
+      <PyroManiac.Fixtures.Filter :pm-bind="f">
+        <:search name="text" label="Text" :pm-where="contains(batch_number, {input}) or late? == true" />
+      </PyroManiac.Fixtures.Filter>
+      <PyroManiac.Fixtures.Grid :pm-read="batches <- Brew.Batch.read where {f}">
+        <:col :pm-column={:batch_number} />
+      </PyroManiac.Fixtures.Grid>
+      """)
+
+    assert tsx =~ "pyroAnyOf([{ batchNumber: { contains: input } }, { isLate: { eq: true } }])"
+    assert [imports] = Regex.run(~r/import \{[^}]*createFilterValue[^}]*\}/, tsx)
+    assert imports =~ "anyOf"
+  end
+
+  # The row type of a read has every field that its columns load: an
+  # aggregate typed by its field (`first`), and a field that a template
+  # cannot read (a map) as `unknown`.
+  test "the row type of a read has the aggregates and the unreadable fields" do
+    tsx =
+      tsx(~S"""
+      <PyroManiac.Fixtures.Grid :pm-read="batches <- Brew.Batch.read">
+        <:col :pm-column={:recipe_name} />
+        <:col :pm-column={:extras} />
+      </PyroManiac.Fixtures.Grid>
+      """)
+
+    assert tsx =~ ~S|fields: ["id", "recipeName", "extras", "version"]|
+    assert tsx =~ "recipeName?: string"
+    assert tsx =~ "extras?: unknown"
+  end
+
+  # A read with keyset pagination only (Task): the pager turns to the page
+  # before or after by the read's keysets; no page links.
+  test "a pager of a keyset read turns the pages by keyset" do
+    tsx =
+      tsx(~S"""
+      <ul :pm-read="tasks <- Brew.Task.read page {pager}"><li :for={t <- tasks}>{t.title}</li></ul>
+      <PyroManiac.Fixtures.Pager :pm-bind="pager" />
+      """)
+
+    assert tsx =~ ~S|keyset: true,|
+    assert tsx =~ ~S|page: () => pyroPageOf(pager.value(), true)|
+    assert tsx =~ ~S|hasPrevious={pager.hasPrevious()}|
+    assert tsx =~ ~S|hasNext={pager.hasNext()}|
+    refute tsx =~ "pageHref="
+  end
+
+  # `sortable={false}` / `filterable={false}` on a column narrow what the
+  # resource exposes: the column does not sort, the FilterBar does not offer it.
+  test "a column turns off its sort and its filter" do
+    tsx =
+      @page
+      |> String.replace(
+        ~S|<:col :pm-column={:batch_number} label="Batch" :pm-visibility="always" />|,
+        ~S|<:col :pm-column={:batch_number} label="Batch" :pm-visibility="always" sortable={false} />|
+      )
+      |> String.replace(
+        ~S|<:col :pm-column={:brew_date} :let={b}>|,
+        ~S|<:col :pm-column={:volume_l} filterable={false} /><:col :pm-column={:brew_date} :let={b}>|
+      )
+      |> tsx()
+
+    refute tsx =~ ~S|"batch_number": "batchNumber"|
+    assert tsx =~ ~S|"stage": "stage"|
+    refute tsx =~ ~S|"volume_l": { client: "volumeL"|
+    assert tsx =~ ~S|"late?": { client: "isLate"|
+    refute tsx =~ "filterable"
+  end
+
+  test "a column flag other than false is an error" do
+    assert [message] =
+             messages(batches(~S|<:col :pm-column={:batch_number} sortable={true} />|))
+
+    assert message =~ "only turns off what the resource exposes: `sortable={false}`"
+  end
+
   test "the template checks without errors, and types the values" do
     assert {_nodes, []} = check(@page)
 
@@ -159,6 +237,52 @@ defmodule PyroManiac.Template.ListsTest do
   defp batches(cols),
     do:
       ~s|<PyroManiac.Fixtures.Grid :pm-read="batches <- Brew.Batch.read">#{cols}</PyroManiac.Fixtures.Grid>|
+
+  # A `:let` that only names the row for `:pm-inline-edit` is not content:
+  # the cell still shows the field (Attendance Records showed empty In/Out).
+  test "an entry with a :let and no content shows the field" do
+    tsx =
+      tsx(batches(~S|<:col :pm-column={:notes} :let={b} :pm-inline-edit={update(b)} />|))
+
+    assert tsx =~ ~S|id: "notes"|
+    assert tsx =~ ~S|pyroPresenter.present(pyroRow.notes, { type: "string" })|
+  end
+
+  # A number column aligns to the end; another column, or one that sets
+  # `align`, keeps its own.
+  test "a number column is aligned to the end" do
+    tsx =
+      tsx(
+        batches(
+          ~S|<:col :pm-column={:volume_l} /><:col :pm-column={:test_count} align={:center} /><:col :pm-column={:notes} />|
+        )
+      )
+
+    assert tsx =~ ~S|id: "volume_l", label: pyroManiacT("Volume l"), align: "end"|
+    assert tsx =~ ~S|align: "center"|
+    refute tsx =~ ~r/id: "notes"[^}]*align/
+  end
+
+  # The number options of `format/3` on a number column go to its presenter.
+  test "a number column takes the digits after the point" do
+    tsx =
+      tsx(batches(~S|<:col :pm-column={:volume_l} min_fraction={2} max_fraction={2} />|))
+
+    assert tsx =~
+             ~S|pyroPresenter.present(pyroRow.volumeL, { type: "integer", maxFraction: 2, minFraction: 2 })|
+
+    refute tsx =~ "min_fraction"
+
+    assert [msg | _] = messages(batches(~S|<:col :pm-column={:notes} min_fraction={2} />|))
+    assert msg =~ "`min_fraction` formats a number column; this column is not a number."
+
+    assert [msg | _] =
+             messages(
+               batches(~S|<:col :pm-column={:volume_l} min_fraction={3} max_fraction={1} />|)
+             )
+
+    assert msg =~ "`min_fraction` (3) is more than `max_fraction` (1)."
+  end
 
   describe "errors" do
     test "a FilterBar takes the reads of one resource" do
@@ -274,7 +398,7 @@ defmodule PyroManiac.Template.ListsTest do
       tsx = tsx(@named)
 
       assert tsx =~
-               ~S|"brewed": (input: Record<string, string>) => (allOf([{ brewDate: { greaterThanOrEqual: input["from"] } }, { brewDate: { lessThanOrEqual: input["to"] } }]))|
+               ~S|"brewed": (input: Record<string, string>) => (pyroAllOf([{ brewDate: { greaterThanOrEqual: input["from"] } }, { brewDate: { lessThanOrEqual: input["to"] } }]))|
 
       assert tsx =~
                ~S|"bigger": (input: Record<string, string>) => ({ volumeL: { greaterThanOrEqual: Number(input["min"]) } })|
@@ -378,15 +502,15 @@ defmodule PyroManiac.Template.ListsTest do
       assert messages(~S|<PyroManiac.Fixtures.Sorter :pm-bind="s" /><p>{s.nope}</p>|) != []
 
       tsx = tsx(@sorted)
-      assert tsx =~ ~S|const s = createSortValue({|
+      assert tsx =~ ~S|const s = pyroCreateSortValue({|
 
       assert tsx =~
                ~S|{ key: "batch_number", client: "batchNumber", label: pyroManiacT("Batch Number") }|
 
       refute tsx =~ ~S|key: "id"|
       refute tsx =~ ~S|key: "recipe_id"|
-      assert tsx =~ ~S|sort: () => sortInput([s.sortInput(), "-batchNumber"])|
-      assert tsx =~ ~S|followRead(readL2C27, { resets: [s] });|
+      assert tsx =~ ~S|sort: () => pyroSortInput([s.sortInput(), "-batchNumber"])|
+      assert tsx =~ ~S|pyroFollowRead(readL2C27, { resets: [s] });|
       assert tsx =~ ~S|value={s.items()}|
       assert tsx =~ ~S|fields={s.fields()}|
       assert tsx =~ ~S|onChange={s.on().change}|

@@ -16,13 +16,16 @@
 import { createEffect, createMemo, createProjection, createSignal, getOwner, onCleanup, runWithOwner, untrack } from 'solid-js';
 import { useLocale } from '@pyro/solid';
 import { usePyro } from './context';
+import { withoutNulls } from './nil';
 import { createQuery, type Query } from './query';
 import { createStamps, holdRecords, stamp, withChanges } from './optimistic';
 import { errorMessage, type ReadArgs, type ReadPage, type RpcResult } from './rpc';
 import { layerHref, registerList, pagerOf, useLayerDepth, type LayerOpen } from './layers';
 import { followLive } from './live';
+import { englishMessages, useMessages, type Messages } from './messages';
+import { dismissToast, toast, toastShown } from './pyro';
 import { laneKeyOf, lanePagesOf, NIL, type LanePage, type LanePages } from './board';
-import type { Change } from './realtime';
+import type { BulkChange, Change } from './realtime';
 import type { Selection } from './types';
 import { createDays, zoneDay, createGroups, createItemPresence, createLanes, createTree, groupedRows, itemsOf, rangeFilter, type TreeMove } from './views';
 
@@ -88,6 +91,11 @@ export interface ReadOptions {
   realtime?: RealtimeModes;
   /** The channel of the component (`followLive`). */
   channel?: string;
+  /**
+   * The read of one record (`createGet`): with `notify`, only a change of
+   * its record tells the user.
+   */
+  one?: boolean;
   /** A board (`:pm-lanes`): the rows grouped into lanes, and the move of a card. */
   lanes?: LanesOptions;
   /** A time axis (`:pm-visible-range`): the read limited to the shown days. */
@@ -113,7 +121,8 @@ export interface ReadOptions {
 export interface TreeOptions {
   resource: string;
   parent: string;
-  rank: string;
+  /** The rank of an ordered tree; none: the read's sort orders the siblings. */
+  rank: string | null;
   move: MoveAction | null;
 }
 
@@ -271,16 +280,18 @@ export interface BoardRow<T> {
 /**
  * What each kind of change does to a read's rows (`:pm-realtime="create
  * prepend, update replace, destroy remove"`), or `reload: true` (any change
- * reads again). A kind that is not given changes nothing. A record is never
- * pushed: `prepend`, `append` and `replace` read the changed record with the
- * read's own filter (so it shows only when it matches, and as the actor
- * may read it), `remove` drops the row.
+ * reads again), or `notify: true` (any change keeps the rows, and a notice
+ * says that they changed, with Reload). A kind that is not given changes
+ * nothing. A record is never pushed: `prepend`, `append` and `replace` read
+ * the changed record with the read's own filter (so it shows only when it
+ * matches, and as the actor may read it), `remove` drops the row.
  */
 export interface RealtimeModes {
   reload?: boolean;
-  create?: 'prepend' | 'append' | 'reload';
-  update?: 'replace' | 'reload';
-  destroy?: 'remove' | 'reload';
+  notify?: boolean;
+  create?: 'prepend' | 'append' | 'reload' | 'notify';
+  update?: 'replace' | 'reload' | 'notify';
+  destroy?: 'remove' | 'reload' | 'notify';
 }
 
 /** The state of a read. Each field is reactive. */
@@ -292,8 +303,14 @@ export interface Read<T> {
   readonly loading: boolean;
   /** A read again, with the last rows on the screen. */
   readonly refreshing: boolean;
+  /** A change came that the rows do not show (`:pm-realtime="notify"`), until the read runs again (`refetch`). */
+  readonly stale: boolean;
   readonly error: string | undefined;
   readonly hasMore: boolean;
+  /** The keyset of the page's first record (keyset pagination), the `before` of the page before it. */
+  readonly previousPage: string | null;
+  /** The keyset of the page's last record (keyset pagination), the `after` of the page after it. */
+  readonly nextPage: string | null;
   /** The filter that the read sends now (a selection of every matching record reads it). */
   filter(): unknown;
   /** The arguments of the read's action that it sends now (its aggregates and its export send them too). */
@@ -390,7 +407,7 @@ export interface GetOptions {
   page?: () => PageInput | undefined;
   enabled?: () => boolean;
   calls?: ReadCalls;
-  /** How the record follows its changes (`:pm-realtime` beside a `:pm-get`: `update replace`, `destroy remove`, or `reload`). */
+  /** How the record follows its changes (`:pm-realtime` beside a `:pm-get`: `update replace`, `destroy remove`, `reload` or `notify`). */
   realtime?: RealtimeModes;
   /** The channel of the component (`followLive`). */
   channel?: string;
@@ -402,6 +419,8 @@ export interface Get<T> {
   /** The record is there. */
   readonly found: boolean;
   readonly loading: boolean;
+  /** The record changed since it was read (`:pm-realtime="notify"`), until it is read again (`refetch`). */
+  readonly stale: boolean;
   readonly error: string | undefined;
   refetch(): void;
 }
@@ -438,21 +457,8 @@ export function withLabels(value: unknown, labels: Labels | undefined): unknown 
   return record;
 }
 
-/**
- * A value of AshTypescript with each `null` as `undefined`: a missing field
- * is typed `field?: T`, which TypeScript reads as `undefined`, and the
- * template compares it with `nil` as `undefined`.
- */
-export function withoutNulls<T>(value: T): T {
-  if (value === null) return undefined as T;
-  if (Array.isArray(value)) return value.map((item) => withoutNulls(item)) as T;
-  if (typeof value === 'object' && value !== undefined && Object.getPrototypeOf(value) === Object.prototype) {
-    const out: Record<string, unknown> = {};
-    for (const [key, inner] of Object.entries(value as Record<string, unknown>)) out[key] = withoutNulls(inner);
-    return out as T;
-  }
-  return value;
-}
+// A value of AshTypescript with each `null` as `undefined` (`./nil`).
+export { withoutNulls };
 
 // The reads of each resource that are on the screen, for `refreshResource`.
 const reads = new Map<string, Set<() => void>>();
@@ -552,9 +558,14 @@ export function createRead<T = Record<string, any>>(options: ReadOptions): Read<
   };
   let lastText: string | null = null;
   let shownPage: () => unknown = () => undefined;
+  // `notify`: the changes that the rows do not show, until a read that
+  // started after the last of them.
+  const [stale, setStale] = createSignal(false);
+  let changes = 0;
   const fetched = createQuery<string, ReadPage<T>>(key, (text) => {
     const { days: asked, ...args } = JSON.parse(text) as Omit<ReadArgs, 'fields'> & { days?: DayRange };
     const at = stamp();
+    const seen = changes;
     const before = text === lastText ? lanePagesOf(untrack(shownPage)) : undefined;
     lastText = text;
     const read = paged
@@ -565,6 +576,7 @@ export function createRead<T = Record<string, any>>(options: ReadOptions): Read<
     return read.then((page) => {
       if (asked) days?.setLoaded(asked);
       stamps.loaded(at);
+      if (seen === changes && untrack(stale)) setStale(false);
       return { ...page, results: labelled(page.results) };
     });
   });
@@ -629,7 +641,12 @@ export function createRead<T = Record<string, any>>(options: ReadOptions): Read<
   }
 
   if (options.realtime && resource) {
-    followRealtime(options, resource, options.realtime, key, fetched, calls, stamps);
+    const notified = () => {
+      changes += 1;
+      setStale(true);
+    };
+    const m = (getOwner() ? useMessages() : englishMessages).m;
+    followRealtime(options, resource, options.realtime, key, fetched, calls, stamps, { stale, notified, m });
   }
 
   const listKey = options.list ? `${getOwner() ? useLayerDepth() : 0}:${options.list}` : undefined;
@@ -670,11 +687,20 @@ export function createRead<T = Record<string, any>>(options: ReadOptions): Read<
     get refreshing() {
       return query.refreshing();
     },
+    get stale() {
+      return stale();
+    },
     get error() {
       return messageOf(query.error());
     },
     get hasMore() {
       return Boolean(query.data()?.hasMore);
+    },
+    get previousPage() {
+      return query.data()?.previousPage ?? null;
+    },
+    get nextPage() {
+      return query.data()?.nextPage ?? null;
     },
     filter: () => options.filter?.(),
     input: () => options.input?.(),
@@ -868,9 +894,52 @@ function withLanePage<T>(page: ReadPage<T>, lane: string, rows: T[], next: ReadP
   return { ...page, results: [...page.results, ...added], lanes: { ...lanes, [lane]: after } };
 }
 
+// The reads with a notice of `notify` (`:pm-realtime="notify"`), by the
+// notice: one notice for the reads of a resource on a component's channel,
+// whose Reload reads each of them again.
+const notices = new Map<string, Set<() => void>>();
+
+/** Shows the notice `id` for a read that changed (once while it shows); its Reload reads the reads of the notice again. */
+function showNotice(id: string, reload: () => void, message: string, label: string): void {
+  const reads = notices.get(id) ?? new Set();
+  notices.set(id, reads);
+  reads.add(reload);
+  if (toastShown(id)) return;
+  toast({
+    id,
+    decoration: 'info',
+    message,
+    action: {
+      label,
+      onClick: () => {
+        notices.delete(id);
+        dismissToast(id);
+        reads.forEach((again) => again());
+      },
+    },
+  });
+}
+
+/** The read no longer needs the notice `id` (it read again, or is gone): the last one closes it. */
+function dropNotice(id: string, reload: () => void): void {
+  const reads = notices.get(id);
+  if (!reads?.delete(reload) || reads.size > 0) return;
+  notices.delete(id);
+  dismissToast(id);
+}
+
+/** The state of `notify`: whether the rows miss a change, the setter, and the messages. */
+interface Notify {
+  stale: () => boolean;
+  notified: () => void;
+  m: Messages['m'];
+}
+
 /**
  * Applies the changes of a read's resource to its rows (`RealtimeModes`).
- * The reads again of a burst of changes wait a little, as one.
+ * The reads again of a burst of changes wait a little, as one; so does
+ * the notice of `notify`, which keeps the rows and shows one notice with
+ * Reload (a change while it shows adds none).
  */
 function followRealtime<T>(
   options: ReadOptions,
@@ -880,6 +949,7 @@ function followRealtime<T>(
   query: Query<ReadPage<T>>,
   calls: ReadCalls,
   stamps: ReturnType<typeof createStamps>,
+  notify: Notify,
 ): void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const reload = () => {
@@ -887,6 +957,29 @@ function followRealtime<T>(
     timer = setTimeout(() => query.refetch(), 50);
   };
   if (getOwner()) onCleanup(() => clearTimeout(timer));
+
+  const noticeId = `pyro-realtime-${options.channel ?? 'app'}-${resource}`;
+  const again = () => query.refetch();
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+  const notified = () => {
+    notify.notified();
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => {
+      if (!untrack(notify.stale)) return;
+      const message = notify.m(options.one ? 'recordHasChanges' : 'listChanged');
+      showNotice(noticeId, again, message, notify.m('reload'));
+    }, 50);
+  };
+  // Read again (Reload, or any other read): the notice is no longer this read's.
+  if (getOwner() && (modes.notify || Object.values(modes).includes('notify'))) {
+    createEffect(notify.stale, (isStale) => {
+      if (!isStale) dropNotice(noticeId, again);
+    });
+    onCleanup(() => {
+      clearTimeout(noticeTimer);
+      dropNotice(noticeId, again);
+    });
+  }
 
   const has = (id: string) => (query.data()?.results ?? []).some((row) => idOf(row) === id);
   // A board that reads its lanes page by page counts the cards that it
@@ -912,8 +1005,10 @@ function followRealtime<T>(
 
   const change = (change: Change) => {
     const id = change.id === null || change.id === undefined ? undefined : String(change.id);
-    const mode = modes.reload ? 'reload' : modes[change.type as 'create' | 'update' | 'destroy'];
+    const mode = modes.reload ? 'reload' : modes.notify ? 'notify' : modes[change.type as 'create' | 'update' | 'destroy'];
     if (!mode) return;
+    // A get: a change of another record is not its.
+    if (mode === 'notify') return options.one && id !== undefined && !has(id) ? undefined : notified();
     if (mode === 'reload' || id === undefined) return reload();
 
     if (mode === 'remove') {
@@ -979,7 +1074,9 @@ function followRealtime<T>(
     );
   };
 
-  followLive(options.channel ?? 'app', { resource, change, bulk: reload });
+  const bulk = (bulk: BulkChange) =>
+    modes.notify || modes[bulk.type as 'create' | 'update' | 'destroy'] === 'notify' ? notified() : reload();
+  followLive(options.channel ?? 'app', { resource, change, bulk });
 }
 
 /**
@@ -988,7 +1085,7 @@ function followRealtime<T>(
  * action paginates).
  */
 export function createGet<T = Record<string, any>>(options: GetOptions): Get<T> {
-  const read = createRead<T>(options);
+  const read = createRead<T>({ ...options, one: true });
   return {
     get record() {
       return read.rows[0];
@@ -998,6 +1095,9 @@ export function createGet<T = Record<string, any>>(options: GetOptions): Get<T> 
     },
     get loading() {
       return read.loading;
+    },
+    get stale() {
+      return read.stale;
     },
     get error() {
       return read.error;
@@ -1160,13 +1260,24 @@ export function sortInput(items: (string | string[] | null | undefined)[]): stri
   return parts.length ? parts.join(',') : undefined;
 }
 
-/** A page of a Pagination's value (`{ page, size }`, from 1) or `{ limit, offset }`. */
+/**
+ * A page of a Pagination's value (`{ page, size }`, from 1) or `{ limit,
+ * offset }`. A keyset pager's value (`keyset`) gives the keyset of its page
+ * (`{ limit, after }`), and no offset.
+ */
 export function pageOf(
-  value: { page?: number; size?: number; limit?: number; offset?: number } | null | undefined,
+  value:
+    | { page?: number; size?: number; limit?: number; offset?: number; keyset?: boolean; after?: string; before?: string }
+    | null
+    | undefined,
   count = false,
 ): PageInput | undefined {
   if (!value) return undefined;
   const extra = count ? { count: true } : {};
+  if (value.keyset && value.size !== undefined) {
+    const at = value.after ? { after: value.after } : value.before ? { before: value.before } : {};
+    return { limit: value.size, ...at, ...extra };
+  }
   if (value.size !== undefined) {
     const page = Math.max(1, value.page ?? 1);
     return { limit: value.size, offset: (page - 1) * value.size, ...extra };

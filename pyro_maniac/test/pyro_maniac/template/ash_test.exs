@@ -59,6 +59,15 @@ defmodule PyroManiac.Template.AshTest do
   end
 
   describe "the syntax of `:pm-read`" do
+    # An enum's values may be capitalized (`:Pending`), as Elixir's atoms.
+    test "an atom may start with a capital letter" do
+      {:ok, [%Element{ext: [d]}]} =
+        parse(~S|<div :pm-read="bs <- Brew.Batch.read where stage == :Pending"></div>|)
+
+      assert {:cmp, :==, %{names: [:stage]}, {:lit, :atom, :Pending, ":Pending", _}} =
+               d.value.where
+    end
+
     test "the clauses: source, where, sort and page" do
       {:ok, [%Element{ext: [d]} | _]} =
         parse(~S"""
@@ -289,6 +298,63 @@ defmodule PyroManiac.Template.AshTest do
                )
     end
 
+    # A many-to-many: the destination's read filters by the relationship
+    # back to the record (`Recipe.tasters`).
+    test "a read of a many-to-many relationship" do
+      out =
+        tsx(
+          ~S|<div :pm-get="t <- PyroManiac.Fixtures.Brew.Taster.read where id == {id}"><PyroManiac.Fixtures.Box :pm-read="rs <- {t}.recipes"><p :for={r <- rs}>{r.name}</p></PyroManiac.Fixtures.Box></div>|,
+          id: :id
+        )
+
+      assert Enum.any?(out.setup, &(&1 =~ ~s|action: "listRecipes"|))
+      assert Enum.any?(out.setup, &(&1 =~ "filter: () => pyroAllOf([{ tasters: { id: { eq: "))
+    end
+
+    # The rows of a relationship read are records of its destination, which
+    # the column edits with the destination's update.
+    test "inline edit on the rows of a relationship read" do
+      out =
+        tsx(
+          ~S|<div :pm-get="r <- Brew.Recipe.read where id == {id}"><PyroManiac.Fixtures.Grid :pm-read="bs <- {r}.batches"><:col :pm-column={:notes} :let={b} :pm-inline-edit={update(b)} /></PyroManiac.Fixtures.Grid></div>|,
+          id: :id
+        )
+
+      assert Enum.any?(
+               out.setup,
+               &(&1 =~
+                   ~s|"notes": { resource: "PyroManiac.Fixtures.Brew.Batch", action: "update", rpc: "updateBatch"|)
+             )
+    end
+
+    # A list of enum values: the cell edits it with a multi-select (kind
+    # `list`, the enum's options).
+    test "inline edit of a list of enum values" do
+      out =
+        tsx(
+          ~S|<PyroManiac.Fixtures.Grid :pm-read="ss <- Brew.Supplier.read"><:col :pm-column={:grades} :let={s} :pm-inline-edit={update(s)} /></PyroManiac.Fixtures.Grid>|,
+          []
+        )
+
+      assert Enum.any?(
+               out.setup,
+               &(&1 =~
+                   ~s|"grades": { resource: "PyroManiac.Fixtures.Brew.Supplier", action: "update"|)
+             )
+
+      assert Enum.any?(out.setup, &(&1 =~ ~s|"kind":"list"|))
+      assert Enum.any?(out.setup, &(&1 =~ ~s|{"label":"Malt","value":"malt"}|))
+    end
+
+    # `Taster has_one :card`: a card's `taster_id` is unique through the
+    # relationship, so a get may read by it.
+    test "a get by the key of a has_one" do
+      assert messages(
+               ~S|<div :pm-get="c <- PyroManiac.Fixtures.Brew.TasterCard.read where taster_id == {id}" />|,
+               id: :id
+             ) == []
+    end
+
     test "the source: resources, actions and the surface" do
       cases = [
         {~S|<div :pm-read="b <- Batch.read" />|,
@@ -465,6 +531,78 @@ defmodule PyroManiac.Template.AshTest do
       end
     end
 
+    # A boolean calculation with arguments: Ash's `{ calc: { input: {...}, eq: true } }`.
+    test "a condition calls a calculation with arguments" do
+      read =
+        &~s|<div :pm-read="ts <- PyroManiac.Fixtures.Brew.Taster.read where #{&1}"><p :for={t <- ts}>{t.first_name}</p></div>|
+
+      assert ~s|  filter: () => pyroAllOf([{ isNamed: { input: { first: pyroProps.name }, eq: true } }]),| in tsx(
+               read.("named?(first: {name})"),
+               name: :string
+             ).setup
+
+      assert [
+               "`named?` has no argument `last`; its arguments: `first`.",
+               "`named?(...)` needs its argument `first`." | _
+             ] = messages(read.("named?(last: 'x')"))
+
+      assert [
+               "`full_name(...)` calls a calculation of Taster with arguments, and `full_name` is not one."
+               | _
+             ] =
+               messages(read.("full_name(x: 'y')"))
+    end
+
+    # A list field compares with `[]`: AshTypescript's `eq: []`.
+    test "a list field compares with the empty list" do
+      read =
+        &~s|<div :pm-read="bs <- Brew.Batch.read where #{&1}"><p :for={b <- bs}>{b.batch_number}</p></div>|
+
+      assert ~s|  filter: () => pyroAllOf([{ tags: { eq: [] } }]),| in tsx(
+               read.("tags == []"),
+               []
+             ).setup
+
+      assert ~s|  filter: () => pyroAllOf([{ tags: { notEq: [] } }]),| in tsx(
+               read.("tags != []"),
+               []
+             ).setup
+
+      assert [
+               "A list field compares with `[]` only (`tags == []`); a calculation on the resource can test its items."
+               | _
+             ] = messages(read.("tags == ['a']"))
+    end
+
+    # A route module of the server (`use PyroManiac.ServerRoute`): the link
+    # checks its params, fills its path, and loads it in full.
+    test "a link to a route module of the server" do
+      dash = "PyroManiac.Fixtures.BatchDashboard"
+
+      assert messages(~s|<a :pm-to="#{dash}">x</a>|) ==
+               [
+                 "The route of #{dash}, `/batches/:id/dashboard`, needs `id`: `#{dash}(id: {...})`."
+               ]
+
+      assert messages(~s|<a :pm-to="#{dash}(id: {id})" :pm-open-in="modal">x</a>|, id: :id) ==
+               ["`:pm-open-in` opens a page of the app; `#{dash}` is a route of the server."]
+
+      link = tsx(~s|<a :pm-to="#{dash}(id: {id})">x</a>|, id: :id)
+      assert ~s|pyroManiacServerRoute("/batches/:id/dashboard");| in link.setup
+
+      assert link.jsx =~
+               ~s|href={pyroManiacHref("{\\"open\\":\\"page\\",\\"params\\":{\\"id\\":{\\"$\\":0}},\\"route\\":\\"/batches/:id/dashboard\\",\\"with\\":[]}", pyroProps.id)}|
+
+      button =
+        tsx(
+          ~s|<PyroManiac.Fixtures.Button :pm-to="#{dash}(id: {id})">Open</PyroManiac.Fixtures.Button>|,
+          id: :id
+        )
+
+      assert button.jsx =~ "pyroManiacGoServerHref("
+      assert Enum.any?(button.imports, &(&1 =~ "pyroManiacGoServerHref"))
+    end
+
     test "a link's `with` names a FilterBar of the target, and fields that its reads filter by" do
       page = "PyroManiac.Fixtures.AppBatchList"
 
@@ -517,17 +655,17 @@ defmodule PyroManiac.Template.AshTest do
       assert out.imports == [
                ~s(import { For } from "solid-js";),
                ~s(import { FixtureBox, FixtureTable } from "@pyro/solid";),
-               ~s(import { createRead, allOf, sortInput, pageOf } from "pyro-maniac-solid";)
+               ~s(import { createRead as pyroCreateRead, allOf as pyroAllOf, sortInput as pyroSortInput, pageOf as pyroPageOf } from "pyro-maniac-solid";)
              ]
 
       assert out.setup == [
-               "const readL1C28 = createRead<{ id: string; batchNumber: string; version: number; recipe: { id: string; name: string }; qualityTests: { id: string; kind: string }[] }>({",
+               "const readL1C28 = pyroCreateRead<{ id: string; batchNumber: string; version: number; recipe: { id: string; name: string }; qualityTests: { id: string; kind: string }[] }>({",
                ~s(  action: "listBatches",),
                ~s(  resource: "PyroManiac.Fixtures.Brew.Batch",),
                ~s(  fields: ["id", "batchNumber", { recipe: ["id", "name"] }, { qualityTests: ["id", "kind"] }, "version"],),
-               ~s|  filter: () => allOf([allOf([{ stage: { notEq: "dumped" } }, { recipe: { style: { in: ["ipa", "stout"] } } }, { isLate: { eq: true } }, props.f])]),|,
-               ~s|  sort: () => sortInput([props.s, "--batchNumber", "++brewDate"]),|,
-               "  page: () => pageOf(props.pager, true),",
+               ~s|  filter: () => pyroAllOf([pyroAllOf([{ stage: { notEq: "dumped" } }, { recipe: { style: { in: ["ipa", "stout"] } } }, { isLate: { eq: true } }, pyroProps.f])]),|,
+               ~s|  sort: () => pyroSortInput([pyroProps.s, "--batchNumber", "++brewDate"]),|,
+               "  page: () => pyroPageOf(pyroProps.pager, true),",
                "});",
                "const readL1C28State = () => readL1C28;"
              ]
@@ -549,22 +687,22 @@ defmodule PyroManiac.Template.AshTest do
         )
 
       assert out.setup == [
-               "const getL1C6 = createGet<{ id: string; batchNumber: string; version: number }>({",
+               "const getL1C6 = pyroCreateGet<{ id: string; batchNumber: string; version: number }>({",
                ~s(  action: "listBatches",),
                ~s(  resource: "PyroManiac.Fixtures.Brew.Batch",),
                ~s(  fields: ["id", "batchNumber", "version"],),
-               "  filter: () => allOf([{ id: { eq: props.id } }]),",
+               "  filter: () => pyroAllOf([{ id: { eq: pyroProps.id } }]),",
                "  page: () => ({ limit: 1 }),",
                "});",
-               "const batch = recordOf(getL1C6);",
-               "const readL3C7 = createRead<{ id: string; kind: string }>({",
+               "const batch = pyroRecordOf(getL1C6);",
+               "const readL3C7 = pyroCreateRead<{ id: string; kind: string }>({",
                ~s(  action: "listQualityTests",),
                ~s(  resource: "PyroManiac.Fixtures.Brew.QualityTest",),
                ~s(  fields: ["id", "kind"],),
-               "  filter: () => allOf([{ batchId: { eq: batch.id } }, { passed: { eq: false } }]),",
+               "  filter: () => pyroAllOf([{ batchId: { eq: batch.id } }, { passed: { eq: false } }]),",
                "  enabled: () => batch.id !== undefined,",
                "});",
-               "const tests = rowsOf(readL3C7);"
+               "const tests = pyroRowsOf(readL3C7);"
              ]
 
       assert out.jsx =~ "<Show when={getL1C6.found}>"
@@ -578,8 +716,8 @@ defmodule PyroManiac.Template.AshTest do
           r: {:optional, :id}
         )
 
-      assert "  input: () => ({ recipeId: props.r })," in out.setup
-      assert "  enabled: () => props.r !== undefined," in out.setup
+      assert "  input: () => ({ recipeId: pyroProps.r })," in out.setup
+      assert "  enabled: () => pyroProps.r !== undefined," in out.setup
       assert "  page: () => ({ limit: 3 })," in out.setup
     end
 
@@ -605,7 +743,8 @@ defmodule PyroManiac.Template.AshTest do
           "with" => [["f", "stage", "in", ["planned", %{"$" => 1}]]]
         })
 
-      assert out.jsx =~ "href={pyroManiacHref(#{Jason.encode!(spec)}, props.id, props.st)}"
+      assert out.jsx =~
+               "href={pyroManiacHref(#{Jason.encode!(spec)}, pyroProps.id, pyroProps.st)}"
     end
 
     test "a `:let` or a `:for` variable may not have the name of a read or a get" do
@@ -677,7 +816,7 @@ defmodule PyroManiac.Template.AshTest do
         )
 
       assert [
-               "const tab = createChoiceValue({",
+               "const tab = pyroCreateChoiceValue({",
                ~s(  key: "tab",),
                ~s(  initial: "one",),
                ~s(  values: ["one","two"],),
@@ -710,7 +849,7 @@ defmodule PyroManiac.Template.AshTest do
           shown: :boolean
         )
 
-      assert ["  enabled: () => (props.shown)," = only] =
+      assert ["  enabled: () => (pyroProps.shown)," = only] =
                Enum.filter(out.setup, &(&1 =~ "enabled:"))
 
       assert only in out.setup
@@ -731,7 +870,7 @@ defmodule PyroManiac.Template.AshTest do
         )
 
       assert [only] = Enum.filter(out.setup, &(&1 =~ "enabled:"))
-      assert only =~ ~r|^  enabled: \(\) => popoverOpened\(.+tests.*\),$|
+      assert only =~ ~r|^  enabled: \(\) => pyroPopoverOpened\(.+tests.*\),$|
 
       assert Enum.any?(out.imports, &(&1 =~ "popoverOpened"))
     end
@@ -757,7 +896,11 @@ defmodule PyroManiac.Template.AshTest do
 
       out = tsx(source.(" :pm-preload"), [])
       assert "  expand: { eager: true, open: () => table.open.value() }," in out.setup
-      assert Enum.any?(out.setup, &(&1 =~ ~r/^eachItem\(readL3C\d+, \(\) => readL1C51\.rows\);$/))
+
+      assert Enum.any?(
+               out.setup,
+               &(&1 =~ ~r/^pyroEachItem\(readL3C\d+, \(\) => readL1C51\.rows\);$/)
+             )
     end
 
     test "row expansions need the table's `:pm-bind`, which keeps the open rows" do
@@ -814,7 +957,7 @@ defmodule PyroManiac.Template.AshTest do
       assert [hook | _] = out.setup
 
       assert hook ==
-               "const readL1C6 = createRead<{ id: string; version: number; recipe: { id: string; label: string }; label: string }>({"
+               "const readL1C6 = pyroCreateRead<{ id: string; version: number; recipe: { id: string; label: string }; label: string }>({"
 
       assert ~s(  fields: ["id", "batchNumber", { recipe: ["id", "name"] }, "version"],) in out.setup
       assert ~s(  labels: {"$":"batchNumber","recipe":{"$":"name"}},) in out.setup
@@ -828,7 +971,7 @@ defmodule PyroManiac.Template.AshTest do
         )
 
       assert ~s(  fields: ["id", "batchNumber", "version"],) in out.setup
-      assert "const bs = rowsOf(readL1C26);" in out.setup
+      assert "const bs = pyroRowsOf(readL1C26);" in out.setup
       assert out.jsx =~ "<For each={bs}>"
     end
 
@@ -856,7 +999,7 @@ defmodule PyroManiac.Template.AshTest do
         )
 
       assert out.setup == [
-               "const readL1C25 = createFamily((r: any) => createRead<{ id: string; batchNumber: string; version: number }>({",
+               "const readL1C25 = pyroCreateFamily((r: any) => pyroCreateRead<{ id: string; batchNumber: string; version: number }>({",
                ~s(  action: "batchByRecipe",),
                ~s(  resource: "PyroManiac.Fixtures.Brew.Batch",),
                ~s(  fields: ["id", "batchNumber", "version"],),
@@ -865,8 +1008,31 @@ defmodule PyroManiac.Template.AshTest do
                "}));"
              ]
 
-      assert out.jsx =~ "<For each={rowsOf(readL1C25.at(r))}>"
+      assert out.jsx =~ "<For each={pyroRowsOf(readL1C25.at(r))}>"
       assert Enum.any?(out.imports, &(&1 =~ "createFamily" and &1 =~ "rowsOf"))
+    end
+
+    # The runtime's functions are imported under a `pyro` alias, so a
+    # variable named like one (`rows_of`, `all_of`, `create_read`) hides
+    # none of them: the loop's `rowsOf` is the item, the call is
+    # `pyroRowsOf(...)`.
+    test "a loop variable named like a function of the runtime does not hide it" do
+      out =
+        tsx(
+          ~S|<div :for={rows_of <- rs}><ul :pm-read="b <- Brew.Batch.by_recipe({rows_of}) where batch_number != {rows_of} limit 3"><li :for={all_of <- b}><b :for={create_read <- [all_of]}>{create_read.batch_number}</b></li></ul></div>|,
+          rs: {:list, :id}
+        )
+
+      setup = Enum.join(out.setup, "\n")
+      assert setup =~ "const readL1C31 = pyroCreateFamily((rowsOf: any) => pyroCreateRead<"
+      assert setup =~ "input: () => ({ recipeId: rowsOf }),"
+      assert setup =~ "filter: () => pyroAllOf([{ batchNumber: { notEq: rowsOf } }]),"
+      assert out.jsx =~ "{(rowsOf) => ("
+      assert out.jsx =~ "<For each={pyroRowsOf(readL1C31.at(rowsOf))}>"
+      assert out.jsx =~ "{(allOf) => ("
+      assert out.jsx =~ "{createRead.batchNumber}"
+
+      assert ~s|import { createRead as pyroCreateRead, allOf as pyroAllOf, createFamily as pyroCreateFamily, rowsOf as pyroRowsOf } from "pyro-maniac-solid";| in out.imports
     end
 
     test "a get and a collection in a slot's `:let` run for each row" do
@@ -886,11 +1052,11 @@ defmodule PyroManiac.Template.AshTest do
         )
 
       setup = Enum.join(out.setup, "\n")
-      assert setup =~ "createFamily((r: any) => createGet<"
-      assert setup =~ "createFamily((r: any) => createRead<"
-      refute setup =~ "recordOf("
+      assert setup =~ "pyroCreateFamily((r: any) => pyroCreateGet<"
+      assert setup =~ "pyroCreateFamily((r: any) => pyroCreateRead<"
+      refute setup =~ "pyroRecordOf("
       assert out.jsx =~ ~r/when=\{getL3C\d+\.at\(r\)\.found\}/
-      assert out.jsx =~ ~r/recordOf\(getL3C\d+\.at\(r\)\)\.batchNumber/
+      assert out.jsx =~ ~r/pyroRecordOf\(getL3C\d+\.at\(r\)\)\.batchNumber/
       assert out.jsx =~ ~r/rows=\{readL4C\d+\.at\(r\)\.rows\}/
     end
 

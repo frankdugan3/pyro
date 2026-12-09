@@ -436,6 +436,8 @@ defmodule PyroManiac.Fixtures.Pager do
     prop(:page_count, :integer, doc: "The number of pages.")
     prop(:page_size, :integer, default: 25, doc: "The size.")
     prop(:page_href, :string, doc: "The URL of a page, with `{page}` for its number.")
+    prop(:has_previous, :boolean, default: false, doc: "There is a page before.")
+    prop(:has_next, :boolean, default: false, doc: "There is a page after.")
 
     event(:page, detail: [page: :integer], doc: "A page.")
     event(:previous, doc: "The page before.")
@@ -496,7 +498,8 @@ defmodule PyroManiac.Fixtures.Grid do
         sort: {:optional, {:enum, [:asc, :desc]}},
         sort_position: {:optional, :integer},
         nils: {:optional, {:enum, [:first, :last]}},
-        show: {:optional, {:enum, [:always, :default, :optional]}}
+        show: {:optional, {:enum, [:always, :default, :optional]}},
+        align: {:optional, {:enum, [:start, :end, :center]}}
       ],
       doc: "A column."
     )
@@ -707,4 +710,11 @@ defmodule PyroManiac.Fixtures.Display do
   description "The fixture components of the default display."
   guide "A test library."
   npm_scope "@fixtures-display"
+end
+
+defmodule PyroManiac.Fixtures.BatchDashboard do
+  @moduledoc false
+  # A route of the server with a param: the target of a `:pm-to` that
+  # loads in full.
+  use PyroManiac.ServerRoute, route: "/batches/:id/dashboard"
 end

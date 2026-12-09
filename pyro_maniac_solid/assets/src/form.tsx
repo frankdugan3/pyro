@@ -43,6 +43,7 @@ export type FieldKind =
   | 'time'
   | 'enum'
   | 'id'
+  | 'list'
   | 'rows';
 
 /** A field of a form: an accepted attribute or an argument of the action. */
@@ -67,6 +68,11 @@ export interface FieldSpec {
   input?: string;
   /** The fields of each row (a managed relationship's argument), by client name. */
   rows?: Record<string, FieldSpec>;
+  /**
+   * A managed argument of one map (`:pm-input`): the field holds one row,
+   * always, and sends it as a map.
+   */
+  one?: boolean;
   /**
    * A managed argument: an update's form reads the record's rows, as
    * `manage_relationship` looks them up, updates them or acts on the
@@ -346,6 +352,12 @@ const empty = (value: unknown) => value === undefined || value === null || value
 /** A value of a record (from the RPC) as the form keeps it: text for inputs, a boolean, rows. */
 export function fromRecord(spec: FieldSpec, value: unknown): unknown {
   if (spec.kind === 'boolean') return value === true;
+  // A list of texts or of enum values (`list`): a Combobox's chosen values.
+  if (spec.kind === 'list') return Array.isArray(value) ? value.filter((v) => v !== null && v !== undefined).map(String) : [];
+  if (spec.kind === 'rows' && spec.one) {
+    const record = Array.isArray(value) ? value[0] : value;
+    return [newRow(spec.rows ?? {}, record && typeof record === 'object' ? (record as Values) : {})];
+  }
   if (spec.kind === 'rows') {
     const rows = Array.isArray(value) ? value : [];
     return rows.map((row: Values) => newRow(spec.rows ?? {}, row));
@@ -368,7 +380,7 @@ function newRow(specs: Record<string, FieldSpec>, from: Values = {}): Row {
 
 /** A value as the template reads it: numbers for integers and floats, `undefined` for none. */
 function forTemplate(spec: FieldSpec, value: unknown): unknown {
-  if (spec.kind === 'boolean' || spec.kind === 'rows') return value;
+  if (spec.kind === 'boolean' || spec.kind === 'rows' || spec.kind === 'list') return value;
   if (empty(value)) return undefined;
   if (spec.kind === 'integer' || spec.kind === 'float') {
     const n = Number(value);
@@ -382,12 +394,15 @@ export function toInput(spec: FieldSpec, value: unknown): unknown {
   switch (spec.kind) {
     case 'boolean':
       return value === true;
-    case 'rows':
+    case 'list':
+      return Array.isArray(value) ? value : [];
+    case 'rows': {
       // The rows of a managed argument are maps, which AshTypescript passes
       // as they are: their keys are the server's names. As an AshPhoenix
       // form, an existing row sends its key (and the inputs of the match's
-      // update), a new row the inputs of the create.
-      return (Array.isArray(value) ? value : []).map((row: Row) => {
+      // update), a new row the inputs of the create. One map (`one`) goes
+      // as the map.
+      const rows = (Array.isArray(value) ? value : []).map((row: Row) => {
         const out: Values = {};
         const existing = row.id !== undefined;
         if (existing) out.id = row.id;
@@ -399,6 +414,8 @@ export function toInput(spec: FieldSpec, value: unknown): unknown {
         }
         return out;
       });
+      return spec.one ? (rows[0] ?? null) : rows;
+    }
     case 'integer': {
       if (empty(value)) return null;
       const n = Number.parseInt(String(value), 10);
@@ -435,6 +452,25 @@ const detailValue = (detail: unknown): unknown => {
   }
   return value;
 };
+
+/** The value of a list field from a Combobox's chosen options (`multiple`): their values. */
+const listValue = (detail: unknown): string[] => {
+  const value =
+    detail !== null && typeof detail === 'object' && !(detail instanceof Event) && 'value' in (detail as object)
+      ? (detail as { value: unknown }).value
+      : detail;
+  if (!Array.isArray(value)) return [];
+  return value.map((o) => {
+    if (o !== null && typeof o === 'object' && 'value' in o) {
+      rememberLabel(String(o.value), (o as SelectOption).label);
+      return String(o.value);
+    }
+    return String(o);
+  });
+};
+
+/** The value that a field takes from an input's event. */
+const valueOf = (spec: FieldSpec | undefined, detail: unknown): unknown => (spec?.kind === 'list' ? listValue(detail) : detailValue(detail));
 
 // The labels of chosen options: a Combobox shows the label of its value.
 const [labels, setLabels] = createSignal<Record<string, string>>({});
@@ -722,7 +758,7 @@ function makeForm(
     const found: Record<string, string[]> = {};
     for (const [client, spec] of Object.entries(specs)) {
       if (only && !only.includes(client)) continue;
-      if (spec.required && spec.kind !== 'boolean' && spec.kind !== 'rows' && empty(now()[client]) && !(spec.name in fixed)) {
+      if (spec.required && spec.kind !== 'boolean' && spec.kind !== 'rows' && (spec.kind === 'list' ? (now()[client] as unknown[] | undefined)?.length === 0 : empty(now()[client])) && !(spec.name in fixed)) {
         found[client] = [m('isRequired')];
       }
       if (spec.kind === 'rows') {
@@ -1026,7 +1062,10 @@ function makeForm(
       update({ ...now(), [field]: rowsNow(field).map((row) => (row.$key === key ? { ...row, [name]: value } : row)) });
 
     const rowHandle: FormHandle = {
-      name: (name) => `${specs[field]?.name ?? field}[${index()}][${inner[name]?.name ?? name}]`,
+      name: (name) =>
+        specs[field]?.one
+          ? `${specs[field]?.name ?? field}[${inner[name]?.name ?? name}]`
+          : `${specs[field]?.name ?? field}[${index()}][${inner[name]?.name ?? name}]`,
       text: (name) => {
         const value = current()[name];
         return typeof value === 'string' ? value : value === undefined || value === null ? '' : String(value);
@@ -1037,7 +1076,7 @@ function makeForm(
       label: (name) => inner[name]?.label ?? name,
       unit: (name) => unitOf(inner[name]),
       required: (name) => inner[name]?.required ?? false,
-      set: (name) => (detail) => setRow(name, detailValue(detail)),
+      set: (name) => (detail) => setRow(name, valueOf(rowSpec(name), detail)),
       selected: (name) => selectedOf(rowSpec(name), current()[name]),
       searchOptions: (name) => searchOf(`${field}.${name}`, rowSpec(name)).options(),
       search: (name) => (detail) => void searchOf(`${field}.${name}`, rowSpec(name)).run(searchText(detail)),
@@ -1135,6 +1174,8 @@ function makeForm(
   };
 
   const selectedOf = (spec: FieldSpec | undefined, value: unknown): SelectOption[] => {
+    if (spec?.kind === 'list' && Array.isArray(value))
+      return value.map((v) => ({ value: String(v), label: spec.options?.find((o) => o.value === String(v))?.label ?? String(v) }));
     if (empty(value) || !spec) return [];
     const text = String(value);
     return [{ value: text, label: labelOf(calls, spec, text) }];
@@ -1155,7 +1196,7 @@ function makeForm(
     set: (field) => (detail) => {
       const client = clientOf(field);
       if (card) armIdle();
-      update({ ...now(), [client]: detailValue(detail) });
+      update({ ...now(), [client]: valueOf(specOf(field), detail) });
       if (errors()[client]) {
         const { [client]: _dropped, ...rest } = errors();
         setErrors(rest);
@@ -1288,7 +1329,7 @@ const VERSION = '$version';
 
 const strip = (values: Values): Values =>
   Object.fromEntries(
-    Object.entries(values).map(([k, v]) => [k, Array.isArray(v) ? v.map((row: Row) => ({ ...row, $key: undefined })) : v]),
+    Object.entries(values).map(([k, v]) => [k, Array.isArray(v) ? v.map((row: Row | string) => (typeof row === 'object' ? { ...row, $key: undefined } : row)) : v]),
   );
 
 function restoreRows(specs: Record<string, FieldSpec>, draft: Values): Values {
@@ -1594,11 +1635,15 @@ function FieldInput(props: { handle: FormHandle; field: string; spec: FieldSpec 
     return <Input {...common} checked={h.checked(f)} onChange={h.set(f)} />;
   }
   if (input === 'Combobox') {
+    // A list: several values; a list of texts takes the typed text (a tag input).
+    const list = props.spec.kind === 'list';
     return (
       <Input
         {...common}
         selected={h.selected(f)}
         search={h.find(f)}
+        multiple={list || undefined}
+        freeText={(list && !props.spec.options) || undefined}
         onChange={h.set(f)}
       />
     );
@@ -1638,6 +1683,8 @@ export function defaultInput(spec: FieldSpec): string {
     // A key of a paginated read (it may be large) is a Combobox, which searches; else a Select.
     case 'id':
       return spec.relation ? (spec.relation.large ? 'Combobox' : 'Select') : 'TextInput';
+    case 'list':
+      return 'Combobox';
     default:
       return 'TextInput';
   }

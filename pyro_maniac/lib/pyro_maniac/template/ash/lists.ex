@@ -968,24 +968,66 @@ defmodule PyroManiac.Template.Ash.Lists do
     if errors == [], do: {:ok, %{node | slots: slots}}, else: {:error, errors}
   end
 
+  # The number options of `format/3` (`Pyro.Format`, kind `:number`) on a
+  # number column: `<:col :pm-column={:hours} min_fraction={2}
+  # max_fraction={2} />` shows `7.50`. The directive takes them off the
+  # entry; the cell's presenter gets them.
+  @number_options ~w(min_fraction max_fraction)
+
+  defp number_options(s, info) do
+    {given, attrs} = Enum.split_with(s.attrs, &(&1.name in @number_options))
+
+    given
+    |> Enum.reduce_while({:ok, %{}}, fn attr, {:ok, acc} ->
+      case number_option(attr, info.kind) do
+        {:ok, n} -> {:cont, {:ok, Map.put(acc, String.to_atom(attr.name), n)}}
+        {:error, message} -> {:halt, {:error, [err(attr, message)]}}
+      end
+    end)
+    |> case do
+      {:ok, %{min_fraction: min, max_fraction: max}} when min > max ->
+        {:error, [err(s, "`min_fraction` (#{min}) is more than `max_fraction` (#{max}).")]}
+
+      {:ok, number} ->
+        {:ok, %{s | attrs: attrs}, number}
+
+      error ->
+        error
+    end
+  end
+
+  defp number_option(%Attr{value: %Expr{quoted: n}}, :number) when is_integer(n) and n in 0..20,
+    do: {:ok, n}
+
+  defp number_option(attr, :number),
+    do: {:error, "`#{attr.name}` is a number of digits from 0 to 20: `#{attr.name}={2}`."}
+
+  defp number_option(attr, _kind),
+    do: {:error, "`#{attr.name}` formats a number column; this column is not a number."}
+
   defp field_column(s, %Directive{value: %Expr{quoted: name}} = d, resource, expose, ir)
        when is_atom(name) and name not in [nil, true, false] do
     slot = ir && Enum.find(ir.slots, &(&1.name == s.name))
     fields = (slot && slot.entry) || []
 
-    with {:ok, info} <- column_field(resource, name, d) do
-      attrs = column_attrs(s, d, name, fields)
+    with {:ok, info} <- column_field(resource, name, d),
+         {:ok, s, narrowed} <- column_flags(s),
+         {:ok, s, number} <- number_options(s, info) do
+      attrs = column_attrs(s, d, name, fields) |> number_align(info, d, fields)
 
       sortable? =
         info.kind not in [:relationship, :attachments] and
-          Schema.in_list?((expose && expose.sort) || [], [name])
+          Schema.in_list?((expose && expose.sort) || [], [name]) and
+          Map.get(narrowed, :sortable, true)
 
       value =
         Map.merge(info, %{
           field: name,
           resource: resource,
           client: Schema.client(resource, name),
-          sortable: sortable?
+          sortable: sortable?,
+          filterable: Map.get(narrowed, :filterable, true),
+          number: number
         })
 
       {:ok, Extension.put(%{s | attrs: attrs}, %{d | value: value})}
@@ -1001,6 +1043,52 @@ defmodule PyroManiac.Template.Ash.Lists do
            "`:pm-column` names a field of the read's resource: `:pm-column={:batch_number}`."
          )
        ]}
+
+  # `sortable={false}` and `filterable={false}` on a `:pm-column` entry: the
+  # column does not sort by its field, the FilterBar of its read does not
+  # offer it. They narrow what the resource's `expose` allows, never widen
+  # it; the directive takes them off the entry.
+  @column_flags ~w(sortable filterable)
+
+  defp column_flags(s) do
+    {flags, attrs} = Enum.split_with(s.attrs, &(&1.name in @column_flags))
+
+    Enum.reduce_while(flags, {:ok, %{s | attrs: attrs}, %{}}, fn attr, {:ok, s, acc} ->
+      case attr.value do
+        %Expr{quoted: false} ->
+          {:cont, {:ok, s, Map.put(acc, String.to_atom(attr.name), false)}}
+
+        _ ->
+          {:halt,
+           {:error,
+            [
+              err(
+                attr,
+                "`#{attr.name}` on a `:pm-column` column only turns off what the resource exposes: `#{attr.name}={false}`."
+              )
+            ]}}
+      end
+    end)
+  end
+
+  # A number column is aligned to the end (`align={:end}`), as numbers are
+  # compared by their digits, unless the entry sets `align`.
+  defp number_align(attrs, %{kind: :number}, d, fields) do
+    if Keyword.has_key?(fields, :align) and not Enum.any?(attrs, &(&1.name == "align")),
+      do:
+        attrs ++
+          [
+            %Attr{
+              name: "align",
+              value: %Expr{quoted: :end, source: ":end", line: d.line, column: d.column},
+              line: d.line,
+              column: d.column
+            }
+          ],
+      else: attrs
+  end
+
+  defp number_align(attrs, _info, _d, _fields), do: attrs
 
   # The `id` and `label` of a `:pm-column` column, unless it gives them.
   defp column_attrs(s, d, name, fields) do

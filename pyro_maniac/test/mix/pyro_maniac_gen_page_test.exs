@@ -54,7 +54,7 @@ defmodule Mix.Tasks.PyroManiac.Gen.PageTest do
              ~s(<DataTable label="Batches" :pm-read="batches <- Batch.read where {f} sort batch_number page 25">)
 
     assert list =~
-             ~s(<:col :pm-column={:batch_number} :let={b}><Link :pm-to="BatchPage\(id: {b.id}\)" :pm-open-in="modal">{b.batch_number}</Link></:col>)
+             ~s(<:col :pm-column={:batch_number} :let={batch}><Link :pm-to="BatchPage\(id: {batch.id}\)" :pm-open-in="modal">{batch.batch_number}</Link></:col>)
 
     assert list =~ "<:col :pm-column={:stage} />"
     refute list =~ ":pm-column={:id}"
@@ -68,14 +68,38 @@ defmodule Mix.Tasks.PyroManiac.Gen.PageTest do
     assert record =~ "defmodule TestWeb.BatchPage do"
     assert record =~ ~s(route "/batches/:id")
     assert record =~ ~s(<div :pm-get="batch <- Batch.read where id == {param\(:id\)}">)
-    assert record =~ "<PageHeader title={batch.batch_number}>"
+    assert record =~ "<PageHeader title={batch.label}>"
 
     assert record =~
              ~s(<Button :pm-run={update\(batch\)} :pm-open-in="modal" variant={:solid}>Edit</Button>)
 
     assert record =~ ~s(<Button :pm-to="BatchesPage">All batches</Button>)
     assert record =~ ~s(<Value label="Batch number">{batch.batch_number}</Value>)
-    assert record =~ ~s(<Value label="Stage">{text\(batch.stage\)}</Value>)
+    assert record =~ ~s(<Value label="Stage">{pm_text\(batch.stage\)}</Value>)
+  end
+
+  # A capitalized `short_name` (`:Taster`) still names snake_case variables,
+  # a label that is a calculation is the linked first column, and a resource
+  # without a create or an update has no empty `:actions`.
+  test "a capitalized short name, a calculated label and no create or update" do
+    project =
+      run(["PyroManiac.Fixtures.Brew.Taster", "--app", "PyroManiac.Fixtures.ComponentsUI"])
+
+    list = source(project, "lib/test_web/tasters_page.ex")
+    assert list =~ ~s(route "/tasters")
+    assert list =~ ~s(:pm-read="tasters <- Taster.read where {f} sort full_name page 25")
+
+    assert list =~
+             ~s(<:col :pm-column={:full_name} :let={taster}><Link :pm-to="TasterPage\(id: {taster.id}\)" :pm-open-in="modal">{taster.full_name}</Link></:col>)
+
+    assert list =~ ~s(<PageHeader title="Tasters" />)
+    refute list =~ "New taster"
+
+    record = source(project, "lib/test_web/taster_page.ex")
+    assert record =~ ~s(<div :pm-get="taster <- Taster.read where id == {param\(:id\)}">)
+    assert record =~ "<PageHeader title={taster.label}>"
+    assert record =~ "A taster: its fields."
+    refute record =~ "Edit"
   end
 
   test "--list, --record and --route name the pages" do

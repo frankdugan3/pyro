@@ -6,11 +6,11 @@ defmodule PyroManiac.Template.Ash.Solid do
   A read on a component (`:pm-read="batches <- Batch.read where stage !=
   :dumped page {pager}"`) gives:
 
-      const readL4C9 = createRead({
+      const readL4C9 = pyroCreateRead({
         action: "listBatches",
         fields: ["id", "batchNumber", { recipe: ["id", "name"] }],
-        filter: () => allOf([{ stage: { notEq: "dumped" } }]),
-        page: () => pageOf(pager(), true),
+        filter: () => pyroAllOf([{ stage: { notEq: "dumped" } }]),
+        page: () => pyroPageOf(pager(), true),
       });
       const readL4C9State = () => readL4C9;
 
@@ -18,11 +18,14 @@ defmodule PyroManiac.Template.Ash.Solid do
   `readL4C9.rows`); the second line is there when the read's name is bound
   in the whole template, which reads `batches` as `readL4C9State()`. A
   read on an element binds its name to the rows (`const lines =
-  rowsOf(readL4C9);`), a get to its record (`const batch =
-  recordOf(getL4C9);`).
+  pyroRowsOf(readL4C9);`), a get to its record (`const batch =
+  pyroRecordOf(getL4C9);`).
 
   The import comes from the package of the runtime, `pyro-maniac-solid`
-  (`config :pyro_maniac, solid_package: "..."` changes it).
+  (`config :pyro_maniac, solid_package: "..."` changes it), each function
+  under its `pyro` alias (`import { createRead as pyroCreateRead }`,
+  `Pyro.Template.Extension.alias_imports/1`), which the lines call, so
+  that no variable of the template hides it.
   """
 
   alias Pyro.Template.{Attr, Component, Directive, Element, Expr, Extension, If, Slot, SlotEntry}
@@ -63,7 +66,7 @@ defmodule PyroManiac.Template.Ash.Solid do
     sort =
       case Enum.map(q.sort, &sort_ts(&1, ctx)) do
         [] -> []
-        items -> ["sort: () => sortInput([" <> Enum.join(items, ", ") <> "])"]
+        items -> ["sort: () => pyroSortInput([" <> Enum.join(items, ", ") <> "])"]
       end
 
     lines =
@@ -124,7 +127,10 @@ defmodule PyroManiac.Template.Ash.Solid do
         tail
 
     row = ts_type(Fields.record_type(q.resolved.resource, paths))
-    lines = ["const #{name} = #{hook}<#{row}>({"] ++ Enum.map(options, &"  #{&1},") ++ ["});"]
+
+    lines =
+      ["const #{name} = #{Pyro.IR.Names.pyro(hook)}<#{row}>({"] ++
+        Enum.map(options, &"  #{&1},") ++ ["});"]
 
     {binding, helpers} = binding_lines(d, node, {collection?, title?, all}, ctx)
 
@@ -200,13 +206,13 @@ defmodule PyroManiac.Template.Ash.Solid do
   # each item does not have.
   defp binding_consts(:get, q, name),
     do: [
-      "const #{Pyro.IR.Names.camel(q.name)} = recordOf(#{name});",
-      "titleLayer(() => #{name}.record?.label);"
+      "const #{Pyro.IR.Names.camel(q.name)} = pyroRecordOf(#{name});",
+      "pyroTitleLayer(() => #{name}.record?.label);"
     ]
 
   defp binding_consts(:read, q, name),
     do: [
-      "const #{Pyro.IR.Names.camel(q.name)} = rowsOf(#{name});",
+      "const #{Pyro.IR.Names.camel(q.name)} = pyroRowsOf(#{name});",
       "const #{name}State = () => #{name};"
     ]
 
@@ -214,13 +220,14 @@ defmodule PyroManiac.Template.Ash.Solid do
     name = const(d)
 
     {[
-       "const #{Pyro.IR.Names.camel(d.value.name)} = recordOf(#{name});",
-       "titleLayer(() => #{name}.record?.label);"
+       "const #{Pyro.IR.Names.camel(d.value.name)} = pyroRecordOf(#{name});",
+       "pyroTitleLayer(() => #{name}.record?.label);"
      ], ["recordOf", "titleLayer"]}
   end
 
   defp binding_lines(%Directive{name: :get} = d, _node, _flags, _ctx),
-    do: {["const #{Pyro.IR.Names.camel(d.value.name)} = recordOf(#{const(d)});"], ["recordOf"]}
+    do:
+      {["const #{Pyro.IR.Names.camel(d.value.name)} = pyroRecordOf(#{const(d)});"], ["recordOf"]}
 
   defp binding_lines(%Directive{} = d, %Component{} = node, {true, _title?, all}, ctx) do
     name = const(d)
@@ -232,7 +239,7 @@ defmodule PyroManiac.Template.Ash.Solid do
   end
 
   defp binding_lines(%Directive{} = d, _node, _flags, _ctx),
-    do: {["const #{Pyro.IR.Names.camel(d.value.name)} = rowsOf(#{const(d)});"], ["rowsOf"]}
+    do: {["const #{Pyro.IR.Names.camel(d.value.name)} = pyroRowsOf(#{const(d)});"], ["rowsOf"]}
 
   # A read or a get that takes a variable of a `:for` or of a slot's `:let`
   # runs once for each item: `createFamily` makes it the first time that an
@@ -256,10 +263,10 @@ defmodule PyroManiac.Template.Ash.Solid do
     ahead = eager_rows(d, l)
 
     lines =
-      ["const #{name} = createFamily((#{params}) => #{call}"] ++
+      ["const #{name} = pyroCreateFamily((#{params}) => #{call}"] ++
         Enum.drop(rest, -1) ++
         ["}));"] ++
-        if(ahead, do: ["eachItem(#{name}, () => #{ahead}.rows);"], else: [])
+        if(ahead, do: ["pyroEachItem(#{name}, () => #{ahead}.rows);"], else: [])
 
     at = {:helper, :any, :"#{name}.at", l.loop}
     hidden = Ash.hidden(d)
@@ -424,8 +431,58 @@ defmodule PyroManiac.Template.Ash.Solid do
   end
 
   defp lower_to(to, d, node, ctx) do
-    open = open_of(node)
     to = with_route!(to, d, ctx)
+
+    if PyroManiac.ServerRoute.server_route?(to.resolved.module),
+      do: lower_server_route(to, d, node),
+      else: lower_page_to(to, d, node, ctx)
+  end
+
+  # A route module of the server (`use PyroManiac.ServerRoute`): the path
+  # that its params fill, loaded in full (`pyroManiacServerRoute` matches
+  # it by the route's pattern).
+  defp lower_server_route(to, d, node) do
+    {spec, values} = href_spec(to, :page, nil)
+    args = [{:lit, :string, Jason.encode!(spec)} | values]
+    register = ~s|pyroManiacServerRoute(#{Jason.encode!(to.resolved.route)});|
+
+    if Enum.any?(node.attrs, &(&1.line == d.line and &1.column == d.column)) do
+      typed = {:helper, :string, :pyro_maniac_href, args}
+
+      attrs =
+        Enum.map(node.attrs, fn
+          %Attr{value: %Expr{} = e} = a when a.line == d.line and a.column == d.column ->
+            %{a | value: %{e | typed: typed}}
+
+          a ->
+            a
+        end)
+
+      %{
+        node: %{node | attrs: attrs},
+        setup: [register],
+        imports: [~s(import { pyroManiacHref, pyroManiacServerRoute } from "#{package()}";)]
+      }
+    else
+      %{event: event} = Pyro.Component.Info.ir(node.module).navigation
+      go = {:helper, :any, :pyroManiacGoServerHref, args}
+
+      attr = %Attr{
+        name: "on_#{event}",
+        value: %Expr{typed: go, source: "", line: d.line, column: d.column},
+        line: d.line,
+        column: d.column
+      }
+
+      %{
+        node: %{node | attrs: node.attrs ++ [attr]},
+        imports: [~s(import { pyroManiacGoServerHref } from "#{package()}";)]
+      }
+    end
+  end
+
+  defp lower_page_to(to, d, node, ctx) do
+    open = open_of(node)
 
     from =
       case from_read(d, node, ctx) do
@@ -668,6 +725,7 @@ defmodule PyroManiac.Template.Ash.Solid do
 
   def ts_type(t) when t in [:integer, :float], do: "number"
   def ts_type(:boolean), do: "boolean"
+  def ts_type(:unknown), do: "unknown"
   # A decimal comes as a string (AshTypescript), so it keeps its precision.
   def ts_type(:decimal), do: "string"
   def ts_type(_string), do: "string"
@@ -700,7 +758,7 @@ defmodule PyroManiac.Template.Ash.Solid do
 
     case parts do
       [] -> []
-      parts -> ["filter: () => allOf([#{Enum.join(parts, ", ")}])"]
+      parts -> ["filter: () => pyroAllOf([#{Enum.join(parts, ", ")}])"]
     end
   end
 
@@ -764,7 +822,7 @@ defmodule PyroManiac.Template.Ash.Solid do
     cond do
       is_struct(next, SlotEntry) or eager?(c) -> inner
       open = open_attr(c) -> ["(#{ctx.ts.(open)})" | inner]
-      id = browser_popover_id(c) -> ["popoverOpened(#{ctx.ts.(id)})" | inner]
+      id = browser_popover_id(c) -> ["pyroPopoverOpened(#{ctx.ts.(id)})" | inner]
       true -> inner
     end
   end
@@ -977,7 +1035,7 @@ defmodule PyroManiac.Template.Ash.Solid do
           []
 
         items ->
-          ["sort: () => sortInput([" <> Enum.join(items, ", ") <> "])"]
+          ["sort: () => pyroSortInput([" <> Enum.join(items, ", ") <> "])"]
       end
 
     countable? = countable?(q.resolved.pagination)
@@ -988,7 +1046,7 @@ defmodule PyroManiac.Template.Ash.Solid do
           []
 
         {:hole, e, _} ->
-          ["page: () => pageOf(#{SolidLists.page_ts(e, ctx) || ctx.ts.(e)}, #{countable?})"]
+          ["page: () => pyroPageOf(#{SolidLists.page_ts(e, ctx) || ctx.ts.(e)}, #{countable?})"]
 
         {:size, n, _} ->
           ["pageSize: #{n}", "count: #{countable?}"]
@@ -1007,9 +1065,12 @@ defmodule PyroManiac.Template.Ash.Solid do
   defp paginated?(p), do: p not in [nil, false]
   defp countable?(p), do: paginated?(p) and p.countable not in [nil, false]
 
-  defp helpers_in(text) do
+  @doc false
+  # The runtime helpers (`anyOf`, `sortInput`, ...) that the generated code
+  # calls by their aliases (`pyroAnyOf(...)`), to import.
+  def helpers_in(text) do
     for name <- ~w(allOf anyOf sortInput pageOf popoverOpened),
-        String.contains?(text, name <> "("),
+        String.contains?(text, Pyro.IR.Names.pyro(name) <> "("),
         do: name
   end
 
@@ -1028,10 +1089,10 @@ defmodule PyroManiac.Template.Ash.Solid do
 
   @doc false
   def condition_ts({:and, cs}, ctx),
-    do: "allOf([" <> Enum.map_join(cs, ", ", &condition_ts(&1, ctx)) <> "])"
+    do: "pyroAllOf([" <> Enum.map_join(cs, ", ", &condition_ts(&1, ctx)) <> "])"
 
   def condition_ts({:or, cs}, ctx),
-    do: "anyOf([" <> Enum.map_join(cs, ", ", &condition_ts(&1, ctx)) <> "])"
+    do: "pyroAnyOf([" <> Enum.map_join(cs, ", ", &condition_ts(&1, ctx)) <> "])"
 
   def condition_ts({:not, c}, ctx), do: "{ not: [#{condition_ts(c, ctx)}] }"
 
@@ -1055,6 +1116,17 @@ defmodule PyroManiac.Template.Ash.Solid do
 
   def condition_ts({:filter, e, _}, ctx), do: SolidLists.filter_ts(e, ctx) || ctx.ts.(e)
   def condition_ts({:truthy, path}, _ctx), do: nest(path.client, "{ #{op_key(:eq)}: true }")
+
+  # Ash's filter input of a calculation with arguments: `{ calc: { input:
+  # {...}, eq: true } }`.
+  def condition_ts({:calc, path, args, _}, ctx) do
+    input =
+      Enum.map_join(args, ", ", fn {name, value} ->
+        "#{key(Schema.client_name(name))}: #{value_ts(value, ctx)}"
+      end)
+
+    nest(path.client, "{ input: { #{input} }, #{op_key(:eq)}: true }")
+  end
 
   defp nest(client_path, inner) do
     client_path

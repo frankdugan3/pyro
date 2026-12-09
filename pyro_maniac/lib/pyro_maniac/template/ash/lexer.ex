@@ -75,7 +75,7 @@ defmodule PyroManiac.Template.Ash.Lexer do
       {:key, ~r/^([a-z_][A-Za-z0-9_]*[?!]?):(?=\s|$|\{)/},
       {:name, ~r/^[a-z_][A-Za-z0-9_]*[?!]?/},
       {:alias, ~r/^[A-Z][A-Za-z0-9_]*/},
-      {:atom, ~r/^:([a-z_][A-Za-z0-9_]*[?!]?)/},
+      {:atom, ~r/^:([A-Za-z_][A-Za-z0-9_]*[?!]?)/},
       {:number, ~r/^[0-9][0-9_]*(?:\.[0-9]+)?/},
       {:string, ~r/^'([^']*)'|^"([^"]*)"/},
       {:sigil, ~r/^~[A-Z]\[[^\]]*\]/}

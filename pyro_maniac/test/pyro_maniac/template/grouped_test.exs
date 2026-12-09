@@ -34,12 +34,14 @@ defmodule PyroManiac.Template.GroupedTest do
       <PyroManiac.Fixtures.Number label="Volume" :pm-aggregate="v <- sum volume_l of Brew.Batch.read where stage == :brewing" />
       """)
 
-    assert tsx =~ ~r/import \{ createAggregate, allOf \} from "pyro-maniac-solid";/
-    assert tsx =~ ~r/const aggregateL1C\d+ = createAggregate\(\{/
+    assert tsx =~
+             ~r/import \{ createAggregate as pyroCreateAggregate, allOf as pyroAllOf \} from "pyro-maniac-solid";/
+
+    assert tsx =~ ~r/const aggregateL1C\d+ = pyroCreateAggregate\(\{/
     assert tsx =~ ~s|action: "aggregateReadBatches"|
     assert tsx =~ ~s|"kind":"sum"|
     assert tsx =~ ~s|"field":"volume_l"|
-    assert tsx =~ ~s|filter: () => allOf([{ stage: { eq: "brewing" } }])|
+    assert tsx =~ ~s|filter: () => pyroAllOf([{ stage: { eq: "brewing" } }])|
     assert tsx =~ "realtime: true"
     assert tsx =~ ~r/value=\{aggregateL1C\d+\.value\("value"\)\}/
     assert tsx =~ ~r/loading=\{aggregateL1C\d+\.busy\(\)\}/
@@ -71,7 +73,7 @@ defmodule PyroManiac.Template.GroupedTest do
       <PyroManiac.Fixtures.Bars label="By stage" :pm-read="b <- Brew.Batch.read" by={:stage} measure={sum(:volume_l)} />
       """)
 
-    assert tsx =~ ~r/const groupedL1C\d+ = createAggregate\(\{/
+    assert tsx =~ ~r/const groupedL1C\d+ = pyroCreateAggregate\(\{/
     assert tsx =~ ~s|"rows":"stage"|
     assert tsx =~ ~r/data=\{groupedL1C\d+\.series\("value"\)\}/
     refute tsx =~ "createRead"
@@ -208,7 +210,7 @@ defmodule PyroManiac.Template.GroupedTest do
       </PyroManiac.Fixtures.Table>
       """)
 
-    assert tsx =~ ~r/const searchCountsL1C\d+ = createAggregate\(\{/
+    assert tsx =~ ~r/const searchCountsL1C\d+ = pyroCreateAggregate\(\{/
 
     assert tsx =~
              ~s|measures: () => [{ name: "late", kind: "count", filter: f.searchFilter("late") ?? null }]|
@@ -229,7 +231,10 @@ defmodule PyroManiac.Template.GroupedTest do
         """)
       end
 
-    assert Exception.message(error) =~ "add `aggregate? true`"
+    # The error names the read, its resource and the line to add.
+    message = Exception.message(error)
+    assert message =~ "the aggregate action of `list` of Batch"
+    assert message =~ "`expose :list do aggregate? true end`"
   end
 
   test "a column's `summary` and the table's `:pm-group` read the aggregate of the read" do
@@ -242,8 +247,8 @@ defmodule PyroManiac.Template.GroupedTest do
       """)
 
     assert tsx =~ ~s|group: {"dynamic":false,"field":"stage"|
-    assert tsx =~ ~s|sort: () => sortInput(["stage"])|
-    assert tsx =~ ~r/const groupedL1C\d+ = createAggregate\(\{/
+    assert tsx =~ ~s|sort: () => pyroSortInput(["stage"])|
+    assert tsx =~ ~r/const groupedL1C\d+ = pyroCreateAggregate\(\{/
     assert tsx =~ ~r/filter: \(\) => readL1C\d+\.filter\(\)/
     assert tsx =~ ~s|"name":"summary_volume_l"|
     assert tsx =~ ~s|"name":"group_count"|
@@ -273,7 +278,7 @@ defmodule PyroManiac.Template.GroupedTest do
       <PyroManiac.Fixtures.Button :pm-run={export(batches, :csv)}>CSV</PyroManiac.Fixtures.Button>
       """)
 
-    assert tsx =~ ~r/const runL4C\d+ = createExport\(\{/
+    assert tsx =~ ~r/const runL4C\d+ = pyroCreateExport\(\{/
     assert tsx =~ ~s|action: "exportReadBatches"|
     assert tsx =~ ~s|format: "csv"|
     assert tsx =~ ~s|columns: [{"field":"batch_number","label":"Batch"}]|

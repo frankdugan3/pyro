@@ -28,6 +28,7 @@ export * from './board';
 export * from './views';
 export * from './nav_counts';
 export * from './layers';
+export * from './pages';
 export * from './routes';
 export { sanitizeHtml } from './sanitize';
 export * from './grouped';

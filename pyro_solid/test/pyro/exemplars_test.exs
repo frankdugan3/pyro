@@ -148,7 +148,7 @@ defmodule Pyro.Solid.ExemplarsTest do
     end
   end
 
-  # A narrowed value is a local (`<Show when={p.icon}>{(icon) => ...}`), and
+  # A narrowed value is a local (`<Show when={pyroP.icon}>{(icon) => ...}`), and
   # `hd/1` and its kin throw as Elixir does: no `x!` anywhere.
   test "the TypeScript has no non-null assertion", %{files: files} do
     for {path, text} <- files, String.ends_with?(path, [".ts", ".tsx"]) do

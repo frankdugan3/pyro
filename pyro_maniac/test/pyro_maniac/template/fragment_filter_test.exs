@@ -37,7 +37,7 @@ defmodule PyroManiac.Template.FragmentFilterTest do
   test "the arg's name is the `:pm-bind` name" do
     tsx = page("f", "f")
     assert tsx =~ ~S|"batch_number": { client: "batchNumber", kind: "string", |
-    assert tsx =~ "filter: () => allOf([f.filter()])"
+    assert tsx =~ "filter: () => pyroAllOf([f.filter()])"
   end
 
   test "an `:pm-bind` variable of another name" do
@@ -45,8 +45,8 @@ defmodule PyroManiac.Template.FragmentFilterTest do
 
     # The FilterBar learns its fields from the fragment's read, which reads its filter.
     assert tsx =~ ~S|"batch_number": { client: "batchNumber", kind: "string", |
-    assert tsx =~ "filter: () => allOf([lateFilter.filter()])"
-    assert tsx =~ "{untrack(() => late({ get f() { return lateFilter.value(); } }))}"
+    assert tsx =~ "filter: () => pyroAllOf([lateFilter.filter()])"
+    assert tsx =~ "{pyroUntrack(() => late({ get f() { return lateFilter.value(); } }))}"
   end
 end
 
@@ -97,9 +97,9 @@ defmodule PyroManiac.Template.FragmentArgTypesTest do
     files = Map.new(Pyro.App.files(PyroManiac.Fixtures.UI, [module]))
     {_, tsx} = Enum.find(files, fn {path, _} -> String.ends_with?(path, "probe.tsx") end)
 
-    assert tsx =~ "sort: () => sortInput([t.sortInput()])"
-    assert tsx =~ "page: () => pageOf(pg.value(), true)"
-    refute tsx =~ "pageOf(pager"
+    assert tsx =~ "sort: () => pyroSortInput([t.sortInput()])"
+    assert tsx =~ "page: () => pyroPageOf(pg.value(), true)"
+    refute tsx =~ "pyroPageOf(pager"
   end
 
   test "a form of a module that is no resource" do

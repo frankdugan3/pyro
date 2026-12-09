@@ -12,7 +12,7 @@ import {
   orderedColumns,
   paramsOf,
 } from '../src/list';
-import { createRead, withoutNulls, type ReadCalls } from '../src/read';
+import { createRead, pageOf, withoutNulls, type ReadCalls } from '../src/read';
 import type { ReadArgs } from '../src/rpc';
 
 // A router of a signal: `navigate` sets the location, as the app's router does.
@@ -512,6 +512,63 @@ describe('createPageValue and followRead', () => {
     dispose();
     link.remove();
     other.remove();
+  });
+
+  // A read with keyset pagination only: the pager turns to the page before
+  // or after by the read's keysets, keeps them in the URL, and has no count.
+  it('turns the pages of a keyset read by its keysets', async () => {
+    const { router } = fakeRouter('');
+    const calls: ReadArgs[] = [];
+    const api: ReadCalls = {
+      read: vi.fn(async (_name: string | null, args: ReadArgs) => {
+        calls.push(args);
+        const at = (args.page as { after?: string; before?: string }).after ?? (args.page as { before?: string }).before ?? 'k0';
+        return {
+          success: true as const,
+          data: { results: [{ id: at }], count: 120, hasMore: true, nextPage: `${at}-last`, previousPage: `${at}-first` },
+        };
+      }) as ReadCalls['read'],
+    };
+    const { pager } = createRoot(() => {
+      const pager = createPageValue({ key: 'kp', size: 25, keyset: true, router });
+      const read = createRead<{ id: string }>({ action: 'listBatches', fields: ['id'], page: () => pageOf(pager.value(), true), calls: api });
+      followRead(read, { page: pager });
+      return { pager, read };
+    });
+    await settle();
+
+    expect(calls.at(-1)!.page).toEqual({ limit: 25, count: true });
+    expect(pager.pageCount()).toBeUndefined();
+    expect(pager.hasPrevious()).toBe(false);
+    expect(pager.hasNext()).toBe(true);
+
+    pager.on().next();
+    await settle();
+    expect(calls.at(-1)!.page).toEqual({ limit: 25, after: 'k0-last', count: true });
+    expect(query(router)).toBe('?kp=2&kp[after]=k0-last');
+    expect(pager.hasPrevious()).toBe(true);
+
+    pager.on().next();
+    await settle();
+    expect(calls.at(-1)!.page).toEqual({ limit: 25, after: 'k0-last-last', count: true });
+
+    pager.on().previous();
+    await settle();
+    expect(calls.at(-1)!.page).toEqual({ limit: 25, before: 'k0-last-last-first', count: true });
+    expect(pager.value()).toMatchObject({ page: 2, before: 'k0-last-last-first' });
+
+    // Page 1 is read from the start, not before a keyset.
+    pager.on().previous();
+    await settle();
+    expect(calls.at(-1)!.page).toEqual({ limit: 25, count: true });
+    expect(query(router)).toBe('');
+  });
+
+  it('a keyset pager reads a page past the first without its keyset from the start', () => {
+    const { router } = fakeRouter('?kq=4');
+    const { pager, dispose } = createRoot((dispose) => ({ pager: createPageValue({ key: 'kq', size: 25, keyset: true, router }), dispose }));
+    expect(pager.value()).toEqual({ page: 1, size: 25, total: undefined, keyset: true });
+    dispose();
   });
 
   it('withoutNulls keeps other values', () => {

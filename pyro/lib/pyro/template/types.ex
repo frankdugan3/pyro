@@ -72,7 +72,7 @@ defmodule Pyro.Template.Types do
   `uid()` is a new unique id, for the record that an add creates:
   `:on-click={emit(:add, id: uid(), after: row.id)}`, or a step of an
   action. The browser makes it when the event fires
-  (`crypto.randomUUID()`): Solid in its handler, LiveView in its hook,
+  (`globalThis.crypto.randomUUID()`): Solid in its handler, LiveView in its hook,
   which sends that event, so the element has a `:part`.
 
   ## Functions that are not in Expr
@@ -117,10 +117,14 @@ defmodule Pyro.Template.Types do
   # both pass them to the root.
   @native_globals ~w(autofocus title tabindex hidden lang dir inert)
 
-  # Names the Solid output gives its own locals, which a loop variable
-  # would hide inside the loop: the props (`p`, `props`), a fragment's args
-  # (`a`), the id, the messages, the formatters and a member's parent.
-  @reserved_locals [:p, :props, :a, :id, :m, :message, :format, :preferences, :parent]
+  # The Solid output names its own locals with a `pyro` prefix (`pyroProps`,
+  # `pyroId`, `pyroEvent`) and imports the runtime's functions under one
+  # (`allOf as pyroAllOf`), so a variable does not take one: neither `pyro`
+  # nor a name that starts with `pyro_` (`pyroX` in TypeScript). It reads
+  # the browser's globals through `globalThis` (`globalThis.crypto`), which
+  # a variable does not take either (`global_this`). A variable is a name
+  # in JavaScript too, so it is none of the reserved words of JavaScript
+  # (`Pyro.IR.Names.js_reserved/0`: `class`, `new`, `default`, ...).
 
   @excluded %{
     {String, :length} =>
@@ -257,7 +261,7 @@ defmodule Pyro.Template.Types do
           )
         ]
 
-      name in @reserved_locals ->
+      reserved_local?(name) ->
         [err(at, "#{inspect(ext)} binds `#{name}`: " <> reserved_local(name))]
 
       true ->
@@ -3650,19 +3654,32 @@ defmodule Pyro.Template.Types do
     end
   end
 
-  defp local_errors(var, e) when var in @reserved_locals, do: [err(e, reserved_local(var))]
-  defp local_errors(_var, _e), do: []
+  defp local_errors(var, e) do
+    if reserved_local?(var), do: [err(e, reserved_local(var))], else: []
+  end
 
-  defp reserved_local(var),
-    do:
-      "`#{var}` is a name of the generated Solid code (#{Enum.map_join(@reserved_locals, ", ", &"`#{&1}`")}); give the variable another name."
+  defp reserved_local?(var) when is_atom(var) and var != nil do
+    camel = Pyro.IR.Names.camel(var)
+    Pyro.IR.Names.pyro?(camel) or camel == "globalThis" or Pyro.IR.Names.js_reserved?(camel)
+  end
+
+  defp reserved_local?(_var), do: false
+
+  defp reserved_local(var) do
+    camel = Pyro.IR.Names.camel(var)
+
+    if Pyro.IR.Names.js_reserved?(camel),
+      do: "`#{var}` is a reserved word of JavaScript; give the variable another name.",
+      else:
+        "`#{var}` is a name of the generated Solid code (a name that starts with `pyro`, or `global_this`); give the variable another name."
+  end
 
   # `& &1.done` or `fn item -> item.done end`.
   defp lambda!({:&, _, [body]}, _meta), do: {:"&1", Macro.prewalk(body, &capture_arg/1)}
 
   defp lambda!({:fn, _, [{:->, _, [[{param, _, ctx}], body]}]}, meta)
        when is_atom(param) and is_atom(ctx) do
-    if param in @reserved_locals, do: fail(reserved_local(param), meta)
+    if reserved_local?(param), do: fail(reserved_local(param), meta)
     {param, body}
   end
 

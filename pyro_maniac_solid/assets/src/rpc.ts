@@ -3,6 +3,7 @@
 // names that the caller gives; the application gives the module of the generated
 // functions (`import * as rpc from "./generated/ash_rpc"`).
 
+import { withoutNulls } from './nil';
 import type { Selection } from './types';
 
 /** The client names of the arguments of a move action (`target_id`, `placement`). */
@@ -154,13 +155,15 @@ export class Rpc {
     const result = await this.fn(name)(call);
     if (!result.success) return result;
     const data: any = result.data;
+    // The records' nils are `undefined` (`withoutNulls`); the page's own
+    // fields (`count`, `nextPage`) keep `null`.
     if (Array.isArray(data)) {
-      return { success: true, data: { results: data, count: data.length, hasMore: false, nextPage: null, previousPage: null } };
+      return { success: true, data: { results: withoutNulls(data), count: data.length, hasMore: false, nextPage: null, previousPage: null } };
     }
     return {
       success: true,
       data: {
-        results: data?.results ?? [],
+        results: withoutNulls(data?.results ?? []),
         count: data?.count ?? null,
         hasMore: Boolean(data?.hasMore),
         nextPage: data?.nextPage ?? null,
@@ -186,7 +189,9 @@ export class Rpc {
     if (args.identity !== undefined) call.identity = args.identity;
     if (args.fields) call.fields = args.fields;
     if (args.context) call.context = args.context;
-    return this.fn(name)(call);
+    const result = await this.fn(name)(call);
+    // The record (or the value) that the action gives: its nils are `undefined`.
+    return result?.success ? { ...result, data: withoutNulls(result.data) } : result;
   }
 
   /** The server validation of an action (`validate*`), when it is generated. */

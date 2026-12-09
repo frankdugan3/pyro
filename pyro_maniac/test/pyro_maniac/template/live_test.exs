@@ -52,6 +52,21 @@ defmodule PyroManiac.Template.LiveTest do
       assert RealtimeSyntax.format(%Realtime{on: [create: :append]}, []) == ["create append"]
       assert RealtimeSyntax.format(%Realtime{reload: true}, []) == ["reload"]
 
+      {:ok, [%Component{ext: [_read, d]}]} =
+        parse(
+          ~S|<PyroManiac.Fixtures.Table :pm-read="b <- Brew.Batch.read" :pm-realtime="notify" />|
+        )
+
+      assert d.value == %Realtime{notify: true}
+      assert RealtimeSyntax.format(%Realtime{notify: true}, []) == ["notify"]
+
+      {:ok, [%Component{ext: [_read, d]}]} =
+        parse(
+          ~S|<PyroManiac.Fixtures.Table :pm-read="b <- Brew.Batch.read" :pm-realtime="create notify, update replace" />|
+        )
+
+      assert d.value == %Realtime{on: [create: :notify, update: :replace]}
+
       assert RealtimeSyntax.highlight("update replace") == [
                {0, 6, "keyword"},
                {7, 14, "constant"}
@@ -61,10 +76,10 @@ defmodule PyroManiac.Template.LiveTest do
     test "errors" do
       for {value, message} <- [
             {"update remove",
-             "`update` is `update replace` or `update reload`, not `update remove`."},
+             "`update` is `update replace`, `update reload` or `update notify`, not `update remove`."},
             {"update replace, update reload", "`update` is given twice."},
-            {"later", "`:pm-realtime` is `reload`, or kinds of change"},
-            {"", "`:pm-realtime` is `reload`, or kinds of change"}
+            {"later", "`:pm-realtime` is `reload`, `notify`, or kinds of change"},
+            {"", "`:pm-realtime` is `reload`, `notify`, or kinds of change"}
           ] do
         assert {:error, [error | _]} =
                  parse(
@@ -94,7 +109,7 @@ defmodule PyroManiac.Template.LiveTest do
         )
 
       setup = Enum.join(out.setup, "\n")
-      assert setup =~ "createGet<"
+      assert setup =~ "pyroCreateGet<"
       assert setup =~ ~s|  realtime: { update: "replace", destroy: "remove" },|
       assert setup =~ ~s|  channel: "template",|
 
@@ -121,10 +136,10 @@ defmodule PyroManiac.Template.LiveTest do
         </PyroManiac.Fixtures.Table>
         """)
 
-      assert ~s|followPresence("template", "PyroManiac.Fixtures.Brew.Batch");| in out.setup
+      assert ~s|pyroFollowPresence("template", "PyroManiac.Fixtures.Brew.Batch");| in out.setup
 
       assert Enum.join(out.imports, "\n") =~
-               ~s|import { createRead, followPresence, pyroManiacPresence, pyroManiacPresent } from "pyro-maniac-solid";|
+               ~s|import { createRead as pyroCreateRead, followPresence as pyroFollowPresence, pyroManiacPresence, pyroManiacPresent } from "pyro-maniac-solid";|
 
       assert out.jsx =~
                ~s|<Show when={pyroManiacPresent("template", "PyroManiac.Fixtures.Brew.Batch", b.id)}>|
@@ -147,7 +162,7 @@ defmodule PyroManiac.Template.LiveTest do
           id: :id
         )
 
-      assert ~s|trackPresence("template", "PyroManiac.Fixtures.Brew.Batch", () => batch.id);| in out.setup
+      assert ~s|pyroTrackPresence("template", "PyroManiac.Fixtures.Brew.Batch", () => batch.id);| in out.setup
 
       refute out.jsx =~
                "pyroManiacPresence(\"template\", \"PyroManiac.Fixtures.Brew.Batch\", batch.id).label"
@@ -164,11 +179,11 @@ defmodule PyroManiac.Template.LiveTest do
         </div>
         """)
 
-      assert ~s|followPage("template");| in out.setup
-      assert Enum.any?(out.setup, &(&1 =~ "createRead<"))
+      assert ~s|pyroFollowPage("template");| in out.setup
+      assert Enum.any?(out.setup, &(&1 =~ "pyroCreateRead<"))
 
       assert Enum.join(out.imports, "\n") =~
-               ~s|import { followPage, pyroManiacPagePresence, pyroManiacPagePresent, createRead } from "pyro-maniac-solid";|
+               ~s|import { followPage as pyroFollowPage, pyroManiacPagePresence, pyroManiacPagePresent, createRead as pyroCreateRead } from "pyro-maniac-solid";|
 
       assert out.jsx =~ ~s|<Show when={pyroManiacPagePresent("template")}>|
       assert out.jsx =~ ~s|users={pyroManiacPagePresence("template").users}|
@@ -185,7 +200,7 @@ defmodule PyroManiac.Template.LiveTest do
         </div>
         """)
 
-      assert Enum.any?(out.setup, &(&1 =~ "const view = createChoiceValue("))
+      assert Enum.any?(out.setup, &(&1 =~ "const view = pyroCreateChoiceValue("))
     end
 
     test "errors" do
@@ -237,8 +252,9 @@ defmodule PyroManiac.Template.LiveTest do
         <PyroManiac.Fixtures.PhoneShell :pm-navigation={BreweryWeb.Navigation}><p>Page</p></PyroManiac.Fixtures.PhoneShell>
         """)
 
-      assert ~s|import { PyroManiacNavigation, createShellMenu } from "pyro-maniac-solid";| in out.imports
-      assert "const pyroManiacMenuL1C33 = createShellMenu();" in out.setup
+      assert ~s|import { PyroManiacNavigation, createShellMenu as pyroCreateShellMenu } from "pyro-maniac-solid";| in out.imports
+
+      assert "const pyroManiacMenuL1C33 = pyroCreateShellMenu();" in out.setup
       assert out.jsx =~ "menuOpen={pyroManiacMenuL1C33.open()}"
       assert out.jsx =~ "onOpenMenu={pyroManiacMenuL1C33.on().open}"
       assert out.jsx =~ "onCloseMenu={pyroManiacMenuL1C33.on().close}"
@@ -313,6 +329,21 @@ defmodule PyroManiac.Template.LiveTest do
       """)
 
     assert "  realtime: { reload: true }," in out.setup
+
+    out =
+      tsx(~S"""
+      <PyroManiac.Fixtures.Table :pm-read="batches <- Brew.Batch.read" :pm-realtime="notify" />
+      """)
+
+    assert "  realtime: { notify: true }," in out.setup
+    assert ~s|  channel: "template",| in out.setup
+
+    out =
+      tsx(~S"""
+      <PyroManiac.Fixtures.Table :pm-read="batches <- Brew.Batch.read" :pm-realtime="create notify, destroy remove" />
+      """)
+
+    assert ~s|  realtime: { create: "notify", destroy: "remove" },| in out.setup
     _ = Brew
   end
 end

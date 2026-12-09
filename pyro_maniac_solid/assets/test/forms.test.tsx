@@ -135,7 +135,70 @@ describe('pyroField', () => {
     expect(run.args.input).toMatchObject({ name: 'S-1', carrier: 'truck', lines: [{ description: 'Pale', kegs: 2 }] });
   });
 
+  // A list of texts (a tag input) and a list of enum values (a multi-select):
+  // the Combobox's chosen options are the values, sent as a list.
+  it('keeps the values of a list field from a Combobox and sends them as a list', async () => {
+    const tags: FieldSpec = { name: 'tags', kind: 'list', label: 'Tags' };
+    const hops: FieldSpec = {
+      name: 'hops',
+      kind: 'list',
+      label: 'Hops',
+      options: [
+        { value: 'citra', label: 'Citra' },
+        { value: 'mosaic', label: 'Mosaic' },
+      ],
+    };
+    const { api, calls } = fakeCalls();
+    const form = createRoot(() => createForm(options({ calls: api, fields: { ...fields, tags, hops } })).at(null));
+    expect(pyroField(form, 'selected', 'tags')).toEqual([]);
+    pyroField(form, 'set', 'tags')({ value: [{ value: 'hazy', label: 'hazy' }, { value: 'new', label: 'new' }] });
+    pyroField(form, 'set', 'hops')({ value: [{ value: 'mosaic', label: 'Mosaic' }] });
+    pyroField(form, 'set', 'name')('S-1');
+    flush();
+    expect(pyroField(form, 'selected', 'hops')).toEqual([{ value: 'mosaic', label: 'Mosaic' }]);
+    expect(form.tags).toEqual(['hazy', 'new']);
+    expect(await formOf(form).submit()).toBe(true);
+    const run = calls.find((c) => c.kind === 'run')!;
+    expect(run.args.input).toMatchObject({ tags: ['hazy', 'new'], hops: ['mosaic'] });
+  });
+
+  // One nested record (`:pm-input`): the form always has its one row, and
+  // sends it as a map; an update reads it from the record.
+  it('keeps one nested record of a managed map argument, and sends it as a map', async () => {
+    const address: FieldSpec = {
+      name: 'address',
+      kind: 'rows',
+      label: 'Address',
+      one: true,
+      load: true,
+      rows: {
+        street: { name: 'street', kind: 'string', label: 'Street' },
+        city: { name: 'city', kind: 'string', label: 'City' },
+      },
+    };
+    const { api, calls } = fakeCalls();
+    const form = createRoot(() => createForm(options({ calls: api, fields: { ...fields, address } })).at(null));
+    const [row] = pyroField(form, 'rows', 'address');
+    expect(pyroField(form, 'rows', 'address')).toHaveLength(1);
+    expect(pyroField(row, 'name', 'street')).toBe('address[street]');
+    pyroField(row, 'set', 'street')('Main St 1');
+    pyroField(form, 'set', 'name')('S-1');
+    flush();
+    expect(await formOf(form).submit()).toBe(true);
+    const run = calls.find((c) => c.kind === 'run')!;
+    expect(run.args.input.address).toEqual({ street: 'Main St 1' });
+
+    const read = fakeCalls({ record: { id: 's1', name: 'S-1', notes: '', carrier: 'truck', address: { id: 'a1', street: 'Old St', city: 'Ulm' } } });
+    const edit = createRoot(() =>
+      createForm(options({ calls: read.api, kind: 'update', rpc: 'updateShipment', action: 'update', read: 'listShipments', fields: { ...fields, address } })).at({ id: 's1' }),
+    );
+    await settle();
+    const [loaded] = pyroField(edit, 'rows', 'address');
+    expect(pyroField(loaded, 'text', 'street')).toBe('Old St');
+  });
+
   describe('the rows of a managed argument, as an AshPhoenix form sends them', () => {
+
     const record = { id: 's1', name: 'S-1', notes: '', carrier: 'truck', lines: [{ id: 'l1', description: 'Pale', kegs: 2 }] };
     const updateOf = (spec: FieldSpec, api: FormCalls) =>
       createRoot(() =>

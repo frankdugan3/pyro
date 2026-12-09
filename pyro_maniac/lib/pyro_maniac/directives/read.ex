@@ -148,15 +148,21 @@ defmodule PyroManiac.Directives.Read do
         node
 
       tree ->
-        directive = %Directive{
-          name: :tree,
-          extension: Ash,
-          value: tree,
-          line: d.line,
-          column: d.column
-        }
+        case Enum.split_with(node.ext, &(&1.name == :tree)) do
+          {[written | _], rest} ->
+            %{node | ext: rest ++ [%{written | value: tree}]}
 
-        %{node | ext: node.ext ++ [directive]}
+          {[], _} ->
+            directive = %Directive{
+              name: :tree,
+              extension: Ash,
+              value: tree,
+              line: d.line,
+              column: d.column
+            }
+
+            %{node | ext: node.ext ++ [directive]}
+        end
     end
   end
 

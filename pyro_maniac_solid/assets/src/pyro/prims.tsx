@@ -8,7 +8,7 @@
 // the older ones.
 // Render one ToastHost in the app.
 
-import { createSignal, For } from 'solid-js';
+import { createSignal, For, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import {
   AttachmentBadge as PyroAttachmentBadge,
@@ -141,6 +141,11 @@ export function toast(options: ToastOptions): string {
 /** Removes a toast. */
 export function dismissToast(id: string): void {
   setEntries((list) => list.filter((entry) => entry.id !== id));
+}
+
+/** Whether the toast with `id` shows (it was not dismissed, and its time has not run out). */
+export function toastShown(id: string): boolean {
+  return untrack(entries).some((entry) => entry.id === id);
 }
 
 /** The toasts of `toast()`, through the Pyro Toaster. Render it once in the app. */

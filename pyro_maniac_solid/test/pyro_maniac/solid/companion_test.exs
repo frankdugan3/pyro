@@ -152,6 +152,32 @@ defmodule PyroManiac.Solid.CompanionTest do
     assert commands == ["new_batch"]
   end
 
+  # A `module` item or command is a route of the server: the client opens it
+  # with a full navigation, not with the app's router.
+  test "nav/3 marks the module items and commands as routes of the server" do
+    assert {:ok, %{"tree" => tree, "palette" => palette}} =
+             Companion.nav(
+               @app,
+               %{"navigation" => "PyroManiac.Solid.Test.GuardedNavigation"},
+               %{@scope | actor: %{admin?: true}}
+             )
+
+    assert Enum.map(tree, &{&1["name"], &1["server"]}) == [{"widgets", false}, {"live", true}]
+    assert [%{"name" => "live_dashboard", "server" => true}] = palette["commands"]
+  end
+
+  # The route of a page checks what the navigation checks: the page's
+  # `authorize_with`, and the `authorizer` of an item that opens it.
+  test "page/3 says whether the actor may open the page of a route" do
+    admin = %{@scope | actor: %{admin?: true}}
+
+    assert {:ok, %{"allowed" => false}} = Companion.page(@app, %{"route" => "/widgets"}, @scope)
+    assert {:ok, %{"allowed" => true}} = Companion.page(@app, %{"route" => "/widgets"}, admin)
+    assert {:ok, %{"allowed" => true}} = Companion.page(@app, %{"route" => "/recipes"}, @scope)
+    assert {:ok, %{"allowed" => true}} = Companion.page(@app, %{"route" => "/nowhere"}, @scope)
+    assert {:error, 400, _} = Companion.page(@app, %{}, @scope)
+  end
+
   test "nav/3 gives an item's count badge: its resource, label, decoration, and whether a zero shows" do
     assert {:ok, %{"tree" => tree}} =
              Companion.nav(@app, %{"navigation" => "PyroManiac.Solid.Test.Navigation"}, @scope)

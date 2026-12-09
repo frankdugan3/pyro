@@ -243,7 +243,7 @@ defmodule Pyro.Exemplars.Live.ExRowActions do
             { const el = e.target.closest("[data-part~=\"manage\"]"); if (el && this.el.contains(el)) { const args = JSON.parse(el.dataset.args ?? "[]"); this.manage(args[0]); } }
             { const el = e.target.closest("[data-part~=\"rename\"]"); if (el && this.el.contains(el)) { const args = JSON.parse(el.dataset.args ?? "[]"); this.startRename(args[0], args[1]); } }
             { const el = e.target.closest("[data-part~=\"delete\"]"); if (el && this.el.contains(el)) { const args = JSON.parse(el.dataset.args ?? "[]"); this.remove(args[0]); } }
-            { const el = e.target.closest("[data-part~=\"add\"]"); if (el && this.el.contains(el)) { this.addItem(crypto.randomUUID()); } }
+            { const el = e.target.closest("[data-part~=\"add\"]"); if (el && this.el.contains(el)) { this.addItem(globalThis.crypto.randomUUID()); } }
             if (e.target.closest("[data-part~=\"clear\"]")) this.clear();
             { const el = e.target.closest("[data-part~=\"results\"]"); if (el && this.el.contains(el)) resultsClick(el, e, this.activeContext()); }
           });

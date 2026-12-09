@@ -9,7 +9,7 @@ defmodule PyroManiac.Template.Ash.SolidActions do
 
   gives
 
-      const runL12C9 = createAction({ resource: "MyApp.Batch", action: "advance", rpc: "advanceBatch", kind: "update", ... });
+      const runL12C9 = pyroCreateAction({ resource: "MyApp.Batch", action: "advance", rpc: "advanceBatch", kind: "update", ... });
 
       <Show when={runL12C9.allowed(b)}>
         <Button onClick={runL12C9.handler(b, { confirm: "Move it on?" })} busy={runL12C9.busy(b)}>Next</Button>
@@ -27,6 +27,7 @@ defmodule PyroManiac.Template.Ash.SolidActions do
 
     case name do
       :"each-input" -> lower_inputs(d, node, ctx)
+      :input -> lower_inputs(d, node, ctx)
       :steps -> lower_steps(d, node, ctx)
     end
   end
@@ -60,7 +61,7 @@ defmodule PyroManiac.Template.Ash.SolidActions do
         record_options(call, call.fields == []) ++
         fragment ++ bulk_options(call) ++ attachment_options(call, fragment)
 
-    lines = ["const #{name} = createAction({"] ++ Enum.map(options, &"  #{&1},") ++ ["});"]
+    lines = ["const #{name} = pyroCreateAction({"] ++ Enum.map(options, &"  #{&1},") ++ ["});"]
 
     run_options =
       {:map_lit, :map,
@@ -317,7 +318,7 @@ defmodule PyroManiac.Template.Ash.SolidActions do
     name = Solid.const(d)
 
     lines = [
-      "const #{name} = createCan({ resource: #{Jason.encode!(inspect(call.resource))}, action: #{Jason.encode!(Atom.to_string(call.fun))}, kind: #{Jason.encode!(Atom.to_string(call.kind))} });"
+      "const #{name} = pyroCreateCan({ resource: #{Jason.encode!(inspect(call.resource))}, action: #{Jason.encode!(Atom.to_string(call.fun))}, kind: #{Jason.encode!(Atom.to_string(call.kind))} });"
     ]
 
     allowed = %Expr{typed: {:helper, :boolean, :"#{name}.allowed", [record_arg(call)]}}
@@ -333,7 +334,7 @@ defmodule PyroManiac.Template.Ash.SolidActions do
 
   @doc """
   Lowers `:pm-form`: the form's setup and its values (`const form =
-  lazyForm(...)`); a `<form>` gets its submit, and its `ref` makes its
+  pyroLazyForm(...)`); a `<form>` gets its submit, and its `ref` makes its
   submit buttons the Save command (Mod+S) while the focus is in it; the
   notice (a restored draft, a conflict) comes first.
   """
@@ -350,7 +351,7 @@ defmodule PyroManiac.Template.Ash.SolidActions do
         form_options(call, node) ++
         record_options(call, false) ++ card_options(editable, node, ctx)
 
-    setup = ["const #{name} = createForm({"] ++ Enum.map(options, &"  #{&1},") ++ ["});"]
+    setup = ["const #{name} = pyroCreateForm({"] ++ Enum.map(options, &"  #{&1},") ++ ["});"]
 
     {lines, form, node} =
       if per_item?(call, ctx),
@@ -546,7 +547,7 @@ defmodule PyroManiac.Template.Ash.SolidActions do
             Enum.map_join(pairs, ", ", fn {k, v} -> "#{k}: #{ctx.ts.(v)}" end) <> " })"
       end
 
-    {setup ++ ["const #{Names.camel(values)} = lazyForm(#{name}, #{record}#{input});"],
+    {setup ++ ["const #{Names.camel(values)} = pyroLazyForm(#{name}, #{record}#{input});"],
      {:param, :any, values}, node}
   end
 
@@ -600,7 +601,8 @@ defmodule PyroManiac.Template.Ash.SolidActions do
 
   # `:pm-each-input` -------------------------------------------------------------------------
 
-  @doc "Lowers `:pm-each-input`: the node, for each row of the form's field (`pyroField(form, \"rows\", ...)`)."
+  # `:pm-input` is the same: its field has one row.
+  @doc "Lowers `:pm-each-input` and `:pm-input`: the node, for each row of the form's field (`pyroField(form, \"rows\", ...)`)."
   def lower_inputs(%Directive{value: %{name: name, client: client, form: form}}, node, _ctx) do
     list =
       {:helper, {:list, :any}, :pyroField,
@@ -670,6 +672,7 @@ defmodule PyroManiac.Template.Ash.SolidActions do
         else: node
 
     node = put_unit(node, spec, ir, form, client)
+    node = put_list(node, spec, ir)
 
     # An input with a view mode (`field view:`) shows the value while the
     # form's Card shows the record; never on another form.
@@ -686,8 +689,25 @@ defmodule PyroManiac.Template.Ash.SolidActions do
     }
   end
 
+  # A list field on a Combobox: several values (`multiple`); a list of
+  # texts also takes the typed text (`free_text`), a tag input.
+  defp put_list(node, %{"kind" => "list"} = spec, ir) do
+    for {prop, on?} <- [multiple: true, free_text: not Map.has_key?(spec, "options")],
+        on?,
+        Enum.any?(ir.props, &(&1.name == prop)),
+        not Enum.any?(node.attrs, &(&1.name == Atom.to_string(prop))),
+        reduce: node do
+      node -> put_attr(node, Atom.to_string(prop), {:lit, :boolean, true})
+    end
+  end
+
+  defp put_list(node, _spec, _ir), do: node
+
   defp input_props(ff, spec, ir, combobox?) do
-    options? = spec["kind"] in ["enum", "id"] and Enum.any?(ir.props, &(&1.name == :options))
+    options? =
+      Enum.any?(ir.props, &(&1.name == :options)) and
+        (spec["kind"] in ["enum", "id"] or
+           (spec["kind"] == "list" and Map.has_key?(spec, "options")))
 
     [
       {ff.name, "name"},
@@ -770,7 +790,7 @@ defmodule PyroManiac.Template.Ash.SolidActions do
       ends? = event?(node, :commit_cell) and event?(node, :cancel_cell)
       managed = if ends?, do: ", managed: true", else: ""
 
-      lines = ["const #{name} = createEdits({ columns: { #{specs} }#{managed} });"]
+      lines = ["const #{name} = pyroCreateEdits({ columns: { #{specs} }#{managed} });"]
 
       attrs =
         Enum.map(node.attrs, fn

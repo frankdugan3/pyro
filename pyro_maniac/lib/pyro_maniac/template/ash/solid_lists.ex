@@ -5,17 +5,17 @@ defmodule PyroManiac.Template.Ash.SolidLists do
   Each `:pm-bind` is a value of `pyro-maniac-solid` in the component's setup,
   before every read (the first directive of the template writes them all):
 
-      const f = createFilterValue({ key: "f", fields: {...}, searches: {...} });
-      const table = createTableValue({ key: "table", sort: { brew_date: "brewDate" }, optional: ["notes"] });
-      const pager = createPageValue({ key: "pager", size: 25 });
-      const s = createSortValue({ key: "s", fields: [{ key: "name", client: "name", label: pyroManiacT("Name") }] });
+      const f = pyroCreateFilterValue({ key: "f", fields: {...}, searches: {...} });
+      const table = pyroCreateTableValue({ key: "table", sort: { brew_date: "brewDate" }, optional: ["notes"] });
+      const pager = pyroCreatePageValue({ key: "pager", size: 25 });
+      const s = pyroCreateSortValue({ key: "s", fields: [{ key: "name", client: "name", label: pyroManiacT("Name") }] });
 
   The template reads `f` as `f.value()`. The component's declared prop
   and events are wired to the value (`value={f.value()}
   onChange={f.on().change}`), a read takes it (`filter: () =>
-  allOf([f.filter()])`, `sort: () => sortInput([table.sortInput(),
-  ...])`, `page: () => pageOf(pager.value(), true)`), and
-  `followRead(read, { page: pager, resets: [f, table.sort] })` fills the
+  pyroAllOf([f.filter()])`, `sort: () => pyroSortInput([table.sortInput(),
+  ...])`, `page: () => pyroPageOf(pager.value(), true)`), and
+  `pyroFollowRead(read, { page: pager, resets: [f, table.sort] })` fills the
   pager's total and sends it back to page 1 when the filter or the sort
   changes.
   """
@@ -150,7 +150,9 @@ defmodule PyroManiac.Template.Ash.SolidLists do
       |> Enum.unzip()
 
     presenter =
-      if presenter?, do: {["const presenter = usePresenter();"], ["usePresenter"]}, else: {[], []}
+      if presenter?,
+        do: {["const pyroPresenter = pyroUsePresenter();"], ["usePresenter"]},
+        else: {[], []}
 
     {elem(presenter, 0) ++ Enum.concat(lines), elem(presenter, 1) ++ Enum.concat(used)}
   end
@@ -159,7 +161,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
     do: "#{if ctx[:module], do: inspect(ctx.module), else: "template"}:#{name}"
 
   defp object(name, fun, fields) do
-    ["const #{const(name)} = #{fun}({"] ++
+    ["const #{const(name)} = #{Names.pyro(fun)}({"] ++
       Enum.map(fields, fn {k, v} -> "  #{k}: #{v}," end) ++ ["});"]
   end
 
@@ -209,7 +211,9 @@ defmodule PyroManiac.Template.Ash.SolidLists do
           editor_facets(editor?, name, a.node, info)
       )
 
-    {lines, ["createFilterValue"]}
+    # A search's condition calls the helpers of an `and` or an `or` (`anyOf`).
+    helpers = PyroManiac.Template.Ash.Solid.helpers_in(Enum.join(searches, "\n"))
+    {lines, ["createFilterValue" | helpers]}
   end
 
   # `:pm-bind`: the value when the URL has none is the first tab's (the `value`
@@ -225,7 +229,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
      ), ["createChoiceValue"]}
   end
 
-  defp value_setup(name, %{kind: :page} = a, _info, ctx) do
+  defp value_setup(name, %{kind: :page} = a, info, ctx) do
     %{size: size_prop} = Lists.lv(a.ir, :page)
 
     size =
@@ -240,8 +244,13 @@ defmodule PyroManiac.Template.Ash.SolidLists do
           end
       end
 
-    {object(name, "createPageValue", key: Jason.encode!(Atom.to_string(name)), size: size),
-     ["createPageValue"]}
+    keyset = if keyset_pager?(name, info), do: [keyset: "true"], else: []
+
+    {object(
+       name,
+       "createPageValue",
+       [key: Jason.encode!(Atom.to_string(name)), size: size] ++ keyset
+     ), ["createPageValue"]}
   end
 
   defp value_setup(name, %{kind: :table} = a, info, ctx) do
@@ -341,13 +350,19 @@ defmodule PyroManiac.Template.Ash.SolidLists do
     end
   end
 
+  # `{:ok, resource, rpc}`, `{:not_aggregate, resource, action}` (the read
+  # that takes the filter is not exposed with `aggregate? true`), or `:error`
+  # (no read takes it).
   defp aggregate_read(as, info) do
     with {%Directive{value: %Query{resolved: %{resource: resource, action: action}}}, _} <-
-           Enum.find(info.reads, fn {r, _} -> as in filter_names(r.value, info) end),
-         true <- PyroManiac.Resource.Info.aggregate?(resource, action),
-         {aggregate, _export} = PyroManiac.Resource.Info.read_rpc_actions(action),
-         rpc when is_binary(rpc) <- Schema.rpc_function(resource, aggregate) do
-      {:ok, resource, rpc}
+           Enum.find(info.reads, fn {r, _} -> as in filter_names(r.value, info) end) do
+      with true <- PyroManiac.Resource.Info.aggregate?(resource, action),
+           {aggregate, _export} = PyroManiac.Resource.Info.read_rpc_actions(action),
+           rpc when is_binary(rpc) <- Schema.rpc_function(resource, aggregate) do
+        {:ok, resource, rpc}
+      else
+        _ -> {:not_aggregate, resource, action}
+      end
     else
       _ -> :error
     end
@@ -376,7 +391,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
   each quick search (a `:pm-where` without input) with the rest of the
   filter, and fills each search entry's `count`.
 
-      const facetsL4C9 = createAggregate({
+      const facetsL4C9 = pyroCreateAggregate({
         action: "aggregateReadBatches",
         measures: () => [{ name: "late", kind: "count", filter: f.searchFilter("late") ?? null }],
         filter: () => f.filter(),
@@ -404,7 +419,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
 
     lines =
       [
-        "const #{name} = createAggregate({",
+        "const #{name} = pyroCreateAggregate({",
         "  action: #{Jason.encode!(rpc)},",
         "  resource: #{Jason.encode!(inspect(resource))},",
         "  measures: () => [#{measures}],",
@@ -447,20 +462,35 @@ defmodule PyroManiac.Template.Ash.SolidLists do
   end
 
   defp facets_read!(d, as, info, ctx) do
+    fail = fn why, fix ->
+      Pyro.Dsl.Error.raise!(
+        code: :template_type,
+        module: ctx[:module],
+        path: [:component, :template],
+        location: Pyro.Dsl.Error.source_location(ctx[:file] || "nofile", d.line, d.column),
+        why: why,
+        fix: fix
+      )
+    end
+
     case aggregate_read(as, info) do
       {:ok, resource, rpc} ->
         {resource, rpc}
 
+      # The aggregate action lets a client count with any filter, so it is
+      # exposed on purpose (`aggregate? true`), never for the counts alone.
+      {:not_aggregate, resource, action} ->
+        short = Schema.short(resource)
+
+        fail.(
+          "`:pm-search-counts` counts the searches with the aggregate action of `#{action}` of #{short}, which its `expose` does not open.",
+          "add `aggregate? true` to the `expose` of `#{action}` in the `pyro_maniac` section of #{inspect(resource)}: `expose :#{action} do aggregate? true end`. It lets a client count #{short} records with any filter that the read allows."
+        )
+
       :error ->
-        Pyro.Dsl.Error.raise!(
-          code: :template_type,
-          module: ctx[:module],
-          path: [:component, :template],
-          location: Pyro.Dsl.Error.source_location(ctx[:file] || "nofile", d.line, d.column),
-          why:
-            "`:pm-search-counts` counts the searches over the read that takes `{#{as}}`, and none that is open to grouped numbers does.",
-          fix:
-            "filter a read by it (`where {#{as}}`) and add `aggregate? true` to that read's `expose`."
+        fail.(
+          "`:pm-search-counts` counts the searches over the read that takes `{#{as}}`, and no read takes it.",
+          "filter a read by it (`where {#{as}}`), and add `aggregate? true` to that read's `expose`."
         )
     end
   end
@@ -480,13 +510,15 @@ defmodule PyroManiac.Template.Ash.SolidLists do
   # resource's own fields that the first read that takes it filters.
   defp filter_fields(name, info) do
     case Enum.find(info.reads, fn {d, _} -> name in filter_names(d.value, info) end) do
-      {%Directive{value: %Query{resolved: %{resource: resource, action: action}}}, _} ->
+      {%Directive{value: %Query{resolved: %{resource: resource, action: action}}}, node} ->
         expose = Schema.exposed(resource, action)
 
         keys = Elixir.Ash.Resource.Info.primary_key(resource)
+        off = unfiltered_columns(node)
 
         for field <- (expose && expose.filter) || [],
             is_atom(field),
+            field not in off,
             {:ok, info} <- [Schema.field(resource, [field])] do
           {field, filter_field(resource, field, info, field in keys)}
         end
@@ -495,6 +527,16 @@ defmodule PyroManiac.Template.Ash.SolidLists do
         []
     end
   end
+
+  # The fields of the `:pm-column` columns of a read's component with
+  # `filterable={false}`.
+  defp unfiltered_columns(%Component{slots: slots}) do
+    for s <- slots,
+        %Directive{name: :column, value: %{field: field, filterable: false}} <- s.ext,
+        do: field
+  end
+
+  defp unfiltered_columns(_node), do: []
 
   defp filter_field(resource, field, info, key?) do
     editor = if key?, do: nil, else: editor_field(resource, field, info)
@@ -987,7 +1029,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
       Enum.any?(ir.slots, &(&1.name == :editor and &1.entry == nil and &1.member == nil))
   end
 
-  defp wire(:page, c, node, a, _info) do
+  defp wire(:page, c, node, a, info) do
     lv = Lists.lv(a.ir, :page)
     page = {:field, :map, call("#{c}.value", [], :map), :page}
     size = {:field, :map, call("#{c}.value", [], :map), :size}
@@ -1001,9 +1043,16 @@ defmodule PyroManiac.Template.Ash.SolidLists do
           do: [{lv.total, call("#{c}.pageCount")}],
           else: []
         ) ++
-        if(prop?(a.ir, :page_href) and "page_href" not in written,
+        if(
+          prop?(a.ir, :page_href) and "page_href" not in written and
+            not keyset_pager?(a.directive.value, info),
           do: [{:page_href, call("#{c}.href")}],
           else: []
+        ) ++
+        for(
+          {prop, fun} <- [has_previous: "hasPrevious", has_next: "hasNext"],
+          prop?(a.ir, prop) and Atom.to_string(prop) not in written,
+          do: {prop, call("#{c}.#{fun}", [], :boolean)}
         ) ++
         handlers(a.ir, c, [{lv.event, :page}] ++ Enum.map(lv.events, &{&1, page_event(&1, lv)}))
 
@@ -1250,7 +1299,10 @@ defmodule PyroManiac.Template.Ash.SolidLists do
         {_kind, meaning} -> present_opts(meaning)
       end
 
-    cell = call("presenter.present", [value, {:map_lit, :map, opts}])
+    number =
+      for {key, n} <- Enum.sort(Map.get(f, :number) || %{}), do: {key, {:lit, :integer, n}}
+
+    cell = call("pyroPresenter.present", [value, {:map_lit, :map, opts ++ number}])
     expr = %Expr{typed: cell, source: "", line: s.line, column: s.column}
     %{node: %{s | let: :pyro_row, children: [expr]}}
   end
@@ -1277,10 +1329,12 @@ defmodule PyroManiac.Template.Ash.SolidLists do
     }
   end
 
-  defp content?(%SlotEntry{let: let, children: children}),
+  # A `:let` alone is not content: `<:col :pm-column={:in} :let={r}
+  # :pm-inline-edit={update(r)} />` names the row for its directives and
+  # shows the field.
+  defp content?(%SlotEntry{children: children}),
     do:
-      let != nil or
-        not Enum.all?(children, &match?(%Pyro.Template.Text{text: t} when is_binary(t), &1)) or
+      not Enum.all?(children, &match?(%Pyro.Template.Text{text: t} when is_binary(t), &1)) or
         not Enum.all?(children, &(String.trim(&1.text) == ""))
 
   # A meaning (ash_localize) as the presenter's options: `type: "unit", unit: "liter"`.
@@ -1404,7 +1458,19 @@ defmodule PyroManiac.Template.Ash.SolidLists do
 
     if options == [],
       do: {[], []},
-      else: {["followRead(#{name}, { #{Enum.join(options, ", ")} });"], ["followRead"]}
+      else: {["pyroFollowRead(#{name}, { #{Enum.join(options, ", ")} });"], ["followRead"]}
+  end
+
+  # The pager of a read that pages by keyset only (no offset pagination): it
+  # turns to the page before or after, by the read's keysets.
+  defp keyset_pager?(name, info) do
+    Enum.any?(info.reads, fn
+      {%Directive{value: %Query{resolved: %{pagination: %{offset?: false}}} = q}, _} ->
+        page_of(q, info) == name
+
+      _ ->
+        false
+    end)
   end
 
   defp page_of(q, info) do

@@ -13,12 +13,18 @@ defmodule Pyro.Components.Combobox do
     with `loading` while they come and `failed` if they do not. The list
     opens under the input. A choice sends `change` with the new
     `selected` list, which you set: one option, or with `multiple` any
-    number, shown as chips with Remove buttons. `free_text` adds the typed
-    text as a value with Enter. In a LiveView form, each chosen value is a
-    hidden input named `name` (`hops[]` for several). Keys: Down opens or
-    moves, Up moves, Alt+Up closes, Enter chooses, Escape closes, Tab
-    chooses after the arrow keys, Backspace in an empty input removes the
-    last chip.
+    number, shown as chips with Remove buttons.
+
+    With `free_text` the options are suggestions, and the typed text is the
+    value. Enter or leaving the input commits it (`change` with
+    `%{value: text, label: text}`). An emptied input clears a single value.
+    `multiple` with `free_text` and no options is an input of words, such
+    as tags.
+
+    In a LiveView form, each chosen value is a hidden input named `name`
+    (`hops[]` for several). Keys: Down opens or moves, Up moves, Alt+Up
+    closes, Enter chooses, Escape closes. Tab chooses after the arrow keys.
+    Backspace in an empty input removes the last chip.
     """
 
     prop :label, :string, text?: true, required?: true, doc: "The label of the input."
@@ -41,7 +47,8 @@ defmodule Pyro.Components.Combobox do
 
     prop :free_text, :boolean,
       default: false,
-      doc: "When true, Enter adds the typed text as a value."
+      doc:
+        "When true, the typed text is the value (the options are suggestions): Enter or leaving the input commits it."
 
     prop :loading, :boolean, default: false, doc: "When true, a search is running."
     prop :failed, :boolean, default: false, doc: "When true, the last search failed."
@@ -395,6 +402,28 @@ defmodule Pyro.Components.Combobox do
         text :status, "No suggestions"
       end
 
+      story :free_text do
+        props label: "City",
+              name: "city",
+              free_text: true,
+              selected: [%{value: "Akron", label: "Akron"}],
+              options: [%{value: "Akron", label: "Akron"}, %{value: "Canton", label: "Canton"}]
+
+        handles [:search, :change]
+        part :input
+      end
+
+      story :tags do
+        props label: "Labels",
+              name: "labels[]",
+              multiple: true,
+              free_text: true,
+              selected: [%{value: "bug", label: "bug"}]
+
+        handles [:search, :change]
+        part :chips
+      end
+
       story :german do
         locale "de"
 
@@ -430,6 +459,23 @@ defmodule Pyro.Components.Combobox do
         open part: :listbox
         press "Escape"
         closed part: :listbox
+      end
+
+      behavior "free text: Enter makes the typed text the value" do
+        story :free_text
+        focus part: :input
+        press "Backspace"
+        press "x"
+        press "Enter"
+        emitted :change
+      end
+
+      behavior "tags: Enter adds the typed text" do
+        story :tags
+        focus part: :input
+        press "x"
+        press "Enter"
+        emitted :change
       end
 
       behavior "Backspace in an empty input removes the last chip" do

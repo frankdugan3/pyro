@@ -54,6 +54,10 @@ defmodule Pyro.Library do
       @persist {:pyro_components, components || []}
       @persist {:pyro_frameworks, frameworks || []}
       @persist {:pyro_functions, functions || []}
+      # The project root, which the paths of the library (`design`,
+      # `messages_path`) are relative to: another project (an app that
+      # generates the library's packages) reads them from its own directory.
+      @persist {:pyro_root, File.cwd!()}
     end
   end
 end
@@ -116,8 +120,17 @@ defmodule Pyro.Library.Info do
   def functions(library),
     do: library |> Extension.get_persisted(:pyro_functions, []) |> Pyro.Expr.Functions.modules()
 
-  @doc "Returns the path of the design file."
+  @doc "Returns the path of the design file, as `design:` gives it."
   def design(library), do: Extension.get_persisted(library, :pyro_design)
+
+  @doc """
+  The design file's path from the root of the library's project, whatever
+  the current directory.
+  """
+  def design_path(library), do: from_root(library, design(library))
+
+  defp from_root(library, path),
+    do: Path.expand(path, Extension.get_persisted(library, :pyro_root, File.cwd!()))
 
   @doc """
   The npm package of the library's output for a framework, such as
@@ -127,7 +140,7 @@ defmodule Pyro.Library.Info do
   def package(library, framework) when is_atom(framework) do
     scope =
       Extension.get_opt(library, [:library], :npm_scope) ||
-        "@" <> Design.load!(design(library)).prefix
+        "@" <> Design.load!(design_path(library)).prefix
 
     scope <> "/" <> Atom.to_string(framework)
   end
@@ -137,7 +150,7 @@ defmodule Pyro.Library.Info do
   example to the components that compiled.
   """
   def ir(library, opts \\ []) do
-    design = Design.load!(design(library))
+    design = Design.load!(design_path(library))
     modules = Keyword.get(opts, :components, components(library))
 
     components =
@@ -159,7 +172,7 @@ defmodule Pyro.Library.Info do
     components = Enum.map(components, &resolve_story_children/1)
     locales = Extension.get_opt(library, [:library], :locales, ["en"])
     default_locale = Extension.get_opt(library, [:library], :default_locale, "en")
-    messages_path = Extension.get_opt(library, [:library], :messages_path, "priv/gettext")
+    messages_path = messages_path(library)
 
     unless default_locale in locales do
       Error.raise!(
@@ -190,6 +203,14 @@ defmodule Pyro.Library.Info do
       messages_path: messages_path,
       translations: translations(locales, default_locale, messages_path)
     }
+  end
+
+  @doc """
+  The directory of the library's PO files (`messages_path`), from the root
+  of the library's project, whatever the current directory.
+  """
+  def messages_path(library) do
+    from_root(library, Extension.get_opt(library, [:library], :messages_path, "priv/gettext"))
   end
 
   @doc """

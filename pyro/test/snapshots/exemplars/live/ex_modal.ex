@@ -81,10 +81,20 @@ defmodule Pyro.Exemplars.Live.ExModal do
             const panel = this.modal();
             if (panel) modalClick(panel, e, (reason) => this.emit("dismiss", { reason }));
           });
-          { const panel = this.modal(); if (panel) modalUpdate(panel, this.props().open === true); }
+          this.el.addEventListener("pyro:show", () => {
+            const panel = this.modal();
+            if (panel) modalUpdate(panel, true);
+          });
+          this.el.addEventListener("pyro:hide", () => {
+            const panel = this.modal();
+            if (panel) modalUpdate(panel, false);
+          });
+          { const panel = this.modal(); const open = this.props().open === true;
+            if (panel && open !== this.modalOpen) { this.modalOpen = open; modalUpdate(panel, open); } }
         },
         updated() {
-          { const panel = this.modal(); if (panel) modalUpdate(panel, this.props().open === true); }
+          { const panel = this.modal(); const open = this.props().open === true;
+            if (panel && open !== this.modalOpen) { this.modalOpen = open; modalUpdate(panel, open); } }
         },
         props() {
           // A nil prop is absent, as in Solid (`p.open === undefined`).
@@ -123,4 +133,18 @@ defmodule Pyro.Exemplars.Live.ExModal do
     </script>
     """
   end
+
+  @doc """
+  Opens the dialog of `id` on the client, without a round trip: a
+  `%JS{}` for an event attr, such as `phx-click={show("wish")}`. The
+  server's `open` stays as it was; only a change of it shows or hides
+  the dialog again. Pass `hide/2` as its `on_dismiss` to close it on the
+  client too.
+  """
+  def show(js \\ %Phoenix.LiveView.JS{}, id) when is_binary(id),
+    do: Phoenix.LiveView.JS.dispatch(js, "pyro:show", to: "#" <> id)
+
+  @doc "Closes the dialog of `id` on the client, as `show/2` opens it."
+  def hide(js \\ %Phoenix.LiveView.JS{}, id) when is_binary(id),
+    do: Phoenix.LiveView.JS.dispatch(js, "pyro:hide", to: "#" <> id)
 end
