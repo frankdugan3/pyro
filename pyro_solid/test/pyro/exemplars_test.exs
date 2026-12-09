@@ -63,6 +63,7 @@ defmodule Pyro.Solid.ExemplarsTest do
     Pyro.Exemplars.Modal,
     Pyro.Exemplars.FormField,
     Pyro.Exemplars.FieldFrame,
+    Pyro.Exemplars.FieldValue,
     Pyro.Exemplars.FieldInput,
     Pyro.Exemplars.Steps,
     Pyro.Exemplars.RowActions,

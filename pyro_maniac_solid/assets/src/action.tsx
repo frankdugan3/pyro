@@ -1,4 +1,4 @@
-// The actions of the Ash directives (`:run`, `:can`, `:confirm`, `:to` on
+// The actions of the Ash directives (`:pm-run`, `:pm-if-can`, `:pm-confirm`, `:pm-to` on
 // an event): what a generated component runs on an event, with its
 // confirmation, its busy state, its errors and its form.
 //
@@ -93,7 +93,7 @@ export interface Action {
    * The handler of a component's event that runs the action on the record
    * whose id is the detail's `id` field, with inputs from the detail's
    * fields (`{ brewDate: "start" }`) and fixed ones:
-   * `:on-move={run(schedule(detail(:id)), brew_date: detail(:start))}`.
+   * `:on-move={pm_run(schedule(detail(:id)), brew_date: detail(:start))}`.
    */
   fromDetail(id: string, fromDetail: Record<string, string>, fixed?: Record<string, unknown>): (detail: any) => void;
 }
@@ -327,7 +327,7 @@ export function setNavigator(go: (href: string) => void): void {
   navigate = go;
 }
 
-/** The handler of a `:to` on an event (a Button's `click`): goes to the link's URL. */
+/** The handler of a `:pm-to` on an event (a Button's `click`): goes to the link's URL. */
 export function pyroManiacGo(spec: string, ...values: unknown[]): () => void {
   return () => {
     // The URL at the click: a layer stacks on the layers open then.
@@ -337,7 +337,7 @@ export function pyroManiacGo(spec: string, ...values: unknown[]): () => void {
   };
 }
 
-// The routes of the server (`:to="/sign-out"`): a link to one loads it in
+// The routes of the server (`:pm-to="/sign-out"`): a link to one loads it in
 // full, past the app's router, after the guard of an open form.
 const serverRoutes = new Set<string>();
 let serverClicks = false;
@@ -388,7 +388,7 @@ export function pyroManiacServerRoute(path: string): void {
   );
 }
 
-/** The handler of a `:to` to a route of the server on an event (a Button's `click`). */
+/** The handler of a `:pm-to` to a route of the server on an event (a Button's `click`). */
 export function pyroManiacGoServer(path: string): () => void {
   return () => loadServerRoute(path);
 }
@@ -562,7 +562,7 @@ export function createAction(options: ActionOptions): Action {
   };
 }
 
-/** Whether the actor may run an action (`:can`), without running it. */
+/** Whether the actor may run an action (`:pm-if-can`), without running it. */
 export function createCan(options: { resource: string; action: string; kind: ActionOptions['kind'] }): {
   allowed(record?: { id?: string } | null): boolean;
 } {

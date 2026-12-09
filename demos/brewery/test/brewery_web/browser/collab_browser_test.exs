@@ -2,11 +2,11 @@ defmodule BreweryWeb.Browser.CollabBrowserTest do
   @moduledoc """
   Comments, activity, notifications and preferences in headless Chromium,
   over the demo data: a comment with a mention in the drawer of a batch
-  (`:comments`), a comment's files under its body, a file that the
+  (`:pm-comments`), a comment's files under its body, a file that the
   composer uploads and the post attaches, "… is typing…" while
-  another user writes, its activity (`:activity` on a Timeline: its versions and its comments), a
+  another user writes, its activity (`:pm-activity` on a Timeline: its versions and its comments), a
   recipe's activity (who attached which file), the notification of
-  a brewer assigned to a batch (`:notifications` on BreweryWeb.Shell), and
+  a brewer assigned to a batch (`:pm-notifications` on BreweryWeb.Shell), and
   the choices of Preferences kept on the server.
 
       mise run browsers

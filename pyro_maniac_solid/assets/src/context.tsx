@@ -227,13 +227,13 @@ export function PyroManiacProvider(props: PyroManiacConfig & { children: JSX.Ele
 
   setNavigator((href) => void value.go(href));
   setServerGuard(() => guard.confirmLeave());
-  // The channels of the components (`:realtime`, `:presence`).
+  // The channels of the components (`:pm-realtime`, `:pm-presence`).
   setLive({ socket: props.socket, actorId: () => value.actorId?.() ?? null, messages: () => messages });
   globalThis.pyroManiacActor = () => props.actor?.() ?? null;
   globalThis.pyroManiacT = (msgid) => t(msgid);
-  // The links of `:to` read the URL of the app (the layers over the page).
+  // The links of `:pm-to` read the URL of the app (the layers over the page).
   setAppLocation(() => props.router.location());
-  // `text(value)` of the templates, in the locale of the page.
+  // `pm_text(value)` of the templates, in the locale of the page.
   const presenter = createPresenter(useFormat(), t);
   setTextPresenter((v, kind, labels) => presentText(presenter, t, v, kind, labels));
 
@@ -264,7 +264,7 @@ export function PyroManiacProvider(props: PyroManiacConfig & { children: JSX.Ele
         onConfirm={() => answer(true)}
         onCancel={() => answer(false)}
       />
-      {/* The confirmations and the forms of the actions (`:run`). */}
+      {/* The confirmations and the forms of the actions (`:pm-run`). */}
       <ActionHost />
       </MessagesProvider>
     </Context>

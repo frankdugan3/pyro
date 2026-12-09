@@ -47,7 +47,21 @@ defmodule Pyro.Components.Switch do
     form_field name: :name, checked: :checked, errors: :errors
 
     read_only :read_only
-    field on: :control, frame: Pyro.Components.Field, inline: true
+
+    field :control do
+      frame Pyro.Components.Field
+      inline true
+      view Pyro.Components.Value
+
+      display do
+        if checked, do: msg(:yes), else: msg(:no)
+      end
+    end
+
+    messages do
+      message :yes, "Yes", doc: "The value of a checked switch in view mode."
+      message :no, "No", doc: "The value of an unchecked switch in view mode."
+    end
 
     template ~PYRO"""
     <div>
@@ -192,6 +206,11 @@ defmodule Pyro.Components.Switch do
               errors: ["must be on to share"]
 
         part :control
+      end
+
+      story :view do
+        props label: "Active", checked: true, view: true
+        no_part :control
       end
     end
 

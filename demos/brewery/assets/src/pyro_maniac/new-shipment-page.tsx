@@ -43,6 +43,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
             value={pyroField(form, "text", "number")}
             errors={pyroField(form, "errors", "number")}
             onInput={pyroField(form, "set", "number")}
+            view={pyroField(form, "view", "")}
           />
           {" "}
           <Combobox
@@ -55,6 +56,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
             loading={pyroField(form, "loading", "customerId")}
             onSearch={pyroField(form, "search", "customerId")}
             onChange={pyroField(form, "set", "customerId")}
+            view={pyroField(form, "view", "")}
           />
         </Row>
         {" "}
@@ -65,6 +67,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
             value={pyroField(form, "text", "shipDate")}
             errors={pyroField(form, "errors", "shipDate")}
             onInput={pyroField(form, "set", "shipDate")}
+            view={pyroField(form, "view", "")}
           />
           {" "}
           <DateInput
@@ -73,6 +76,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
             value={pyroField(form, "text", "deliveryDate")}
             errors={pyroField(form, "errors", "deliveryDate")}
             onInput={pyroField(form, "set", "deliveryDate")}
+            view={pyroField(form, "view", "")}
           />
           {" "}
           <RadioGroup
@@ -82,6 +86,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
             errors={pyroField(form, "errors", "carrier")}
             options={pyroField(form, "options", "carrier")}
             onChange={pyroField(form, "set", "carrier")}
+            view={pyroField(form, "view", "")}
           />
         </Row>
         {" "}
@@ -91,6 +96,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
           value={pyroField(form, "text", "notes")}
           errors={pyroField(form, "errors", "notes")}
           onInput={pyroField(form, "set", "notes")}
+          view={pyroField(form, "view", "")}
         />
         {" "}
         <Section title={pyroManiacT("Lines")}>
@@ -104,6 +110,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
                     value={pyroField(line, "text", "description")}
                     errors={pyroField(line, "errors", "description")}
                     onInput={pyroField(line, "set", "description")}
+                    view={pyroField(line, "view", "")}
                   />
                   {" "}
                   <Combobox
@@ -115,6 +122,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
                     loading={pyroField(line, "loading", "batchId")}
                     onSearch={pyroField(line, "search", "batchId")}
                     onChange={pyroField(line, "set", "batchId")}
+                    view={pyroField(line, "view", "")}
                   />
                   {" "}
                   <TextInput
@@ -124,6 +132,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
                     value={pyroField(line, "text", "kegs")}
                     errors={pyroField(line, "errors", "kegs")}
                     onInput={pyroField(line, "set", "kegs")}
+                    view={pyroField(line, "view", "")}
                   />
                   {" "}
                   <Show when={form.carrier !== "pickup"}>
@@ -134,6 +143,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
                       value={pyroField(line, "text", "cases")}
                       errors={pyroField(line, "errors", "cases")}
                       onInput={pyroField(line, "set", "cases")}
+                      view={pyroField(line, "view", "")}
                     />
                   </Show>
                   {" "}

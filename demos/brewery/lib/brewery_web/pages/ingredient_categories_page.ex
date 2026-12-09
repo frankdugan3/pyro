@@ -16,13 +16,13 @@ defmodule BreweryWeb.IngredientCategoriesPage do
     template ~PYRO"""
     <div>
       <PageHeader title="Ingredient categories">
-        <:meta><AvatarStack :presence={:page} /></:meta>
+        <:meta><AvatarStack :pm-presence={:page} /></:meta>
         <:actions>
-          <Button :run={create(IngredientCategory)} :open="modal" variant={:solid} :shortcut="new_category: N">New category</Button>
+          <Button :pm-run={create(IngredientCategory)} :pm-open-in="modal" variant={:solid} :shortcut="new_category: N">New category</Button>
         </:actions>
       </PageHeader>
-      <TreeView label="Ingredient categories" grid :reorder :realtime="reload"
-        :read="categories <- IngredientCategory.read" />
+      <TreeView label="Ingredient categories" grid :pm-reorder :pm-realtime="reload"
+        :pm-read="categories <- IngredientCategory.read" />
     </div>
     """
   end

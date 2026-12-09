@@ -8,8 +8,8 @@ defmodule BreweryWeb.Browser.KanbanBrowserTest do
   deleted on the board; and two sessions: who moves a card (`moving`), who
   is on a record (on every view of the batches and the cellar, the lists of
   recipes and quality tests, Today and the dashboard), and a task
-  open in one session that follows a change of it (`:realtime` on a
-  `:get`).
+  open in one session that follows a change of it (`:pm-realtime` on a
+  `:pm-get`).
 
       mise run browsers
       npm --prefix assets run build:test

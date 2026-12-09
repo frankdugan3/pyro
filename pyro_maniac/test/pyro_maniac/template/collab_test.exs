@@ -1,5 +1,5 @@
 defmodule PyroManiac.Template.CollabTest do
-  # The checks of `:comments` and `:notifications`
+  # The checks of `:pm-comments` and `:pm-notifications`
   # (`PyroManiac.Template.Ash.Collab`): the directive names its resource,
   # which has the extension.
   use ExUnit.Case, async: true
@@ -26,48 +26,50 @@ defmodule PyroManiac.Template.CollabTest do
 
   defp on_batch(directive),
     do: """
-    <div :get="batch <- PyroManiac.Fixtures.Brew.Batch.read where id == {id}">
+    <div :pm-get="batch <- PyroManiac.Fixtures.Brew.Batch.read where id == {id}">
       <PyroManiac.Fixtures.Stack #{directive} />
     </div>
     """
 
-  test "`:comments` finds the comment resource by a `has_many`, or takes it named" do
-    assert [message] = messages(on_batch(":comments={batch}"))
+  test "`:pm-comments` finds the comment resource by a `has_many`, or takes it named" do
+    assert [message] = messages(on_batch(":pm-comments={batch}"))
     assert message =~ "Batch has no `has_many` to a comment resource"
-    assert message =~ ":comments={{batch, MyApp.Production.Comment}}"
+    assert message =~ ":pm-comments={{batch, MyApp.Production.Comment}}"
 
-    assert [message] = messages(~S|<PyroManiac.Fixtures.Stack :comments={1} />|)
+    assert [message] = messages(~S|<PyroManiac.Fixtures.Stack :pm-comments={1} />|)
     assert message =~ "takes a record of a resource"
 
-    assert [message] = messages(on_batch(":comments={{batch, nope}}"))
+    assert [message] = messages(on_batch(":pm-comments={{batch, nope}}"))
     assert message =~ "names the comment resource second, written whole"
 
-    assert [message] = messages(on_batch(":comments={{batch, PyroManiac.Fixtures.Brew.Recipe}}"))
+    assert [message] =
+             messages(on_batch(":pm-comments={{batch, PyroManiac.Fixtures.Brew.Recipe}}"))
+
     assert message =~ "Recipe is not a comment resource: add `PyroManiac.Comments`"
 
-    assert [message] = messages(on_batch(":comments={{batch, PyroManiac.Nope}}"))
+    assert [message] = messages(on_batch(":pm-comments={{batch, PyroManiac.Nope}}"))
     assert message =~ "`PyroManiac.Nope` is not an Ash resource"
   end
 
-  test "`:activity` needs versions or comments, and takes a named comment resource" do
-    assert [message] = messages(on_batch(":activity={batch}"))
+  test "`:pm-activity` needs versions or comments, and takes a named comment resource" do
+    assert [message] = messages(on_batch(":pm-activity={batch}"))
 
     assert message =~
              "Batch has no versions (AshPaperTrail), no files (AshStorage) and no comments"
 
     assert [message] =
-             messages(on_batch(":activity={{batch, PyroManiac.Fixtures.Brew.Recipe}}"))
+             messages(on_batch(":pm-activity={{batch, PyroManiac.Fixtures.Brew.Recipe}}"))
 
     assert message =~ "Recipe is not a comment resource"
 
-    assert [message] = messages(~S|<PyroManiac.Fixtures.Stack :activity={1} />|)
+    assert [message] = messages(~S|<PyroManiac.Fixtures.Stack :pm-activity={1} />|)
     assert message =~ "takes a record of a resource"
   end
 
-  test "`:activity` on a record with files needs the time they were attached" do
+  test "`:pm-activity` on a record with files needs the time they were attached" do
     source = """
-    <div :get="test <- PyroManiac.Fixtures.Brew.QualityTest.read where id == {id}">
-      <PyroManiac.Fixtures.Stack :activity={test} />
+    <div :pm-get="test <- PyroManiac.Fixtures.Brew.QualityTest.read where id == {id}">
+      <PyroManiac.Fixtures.Stack :pm-activity={test} />
     </div>
     """
 
@@ -91,8 +93,8 @@ defmodule PyroManiac.Template.CollabTest do
 
   defp activity_files(env) do
     source = """
-    <div :get="tasting <- PyroManiac.Fixtures.Brew.Tasting.read where id == {id}">
-      <PyroManiac.Fixtures.Table :activity={tasting} />
+    <div :pm-get="tasting <- PyroManiac.Fixtures.Brew.Tasting.read where id == {id}">
+      <PyroManiac.Fixtures.Table :pm-activity={tasting} />
     </div>
     """
 
@@ -118,7 +120,7 @@ defmodule PyroManiac.Template.CollabTest do
     Jason.decode!(files)
   end
 
-  test "`:activity` shows the files of a record: which file, when, and the blob's mark" do
+  test "`:pm-activity` shows the files of a record: which file, when, and the blob's mark" do
     assert activity_files(%{}) == %{
              "rpc" => "listTastings",
              "id" => "id",
@@ -136,7 +138,7 @@ defmodule PyroManiac.Template.CollabTest do
            }
   end
 
-  test "`:activity` names who attached a file by the app's actor resource" do
+  test "`:pm-activity` names who attached a file by the app's actor resource" do
     assert %{"uploader" => uploader} = activity_files(%{app: UI})
 
     assert uploader == %{
@@ -147,15 +149,15 @@ defmodule PyroManiac.Template.CollabTest do
            }
   end
 
-  test "`:notifications` takes the pages and the notification resource" do
+  test "`:pm-notifications` takes the pages and the notification resource" do
     assert [message] =
-             messages(~S|<PyroManiac.Fixtures.Stack :notifications={[batch: SomePage]} />|)
+             messages(~S|<PyroManiac.Fixtures.Stack :pm-notifications={[batch: SomePage]} />|)
 
     assert message =~ "{{[batch: BatchPage], MyApp.Production.Notification}}"
 
     assert [message] =
              messages(
-               ~S|<PyroManiac.Fixtures.Stack :notifications={{[batch: SomePage], PyroManiac.Fixtures.Brew.Batch}} />|
+               ~S|<PyroManiac.Fixtures.Stack :pm-notifications={{[batch: SomePage], PyroManiac.Fixtures.Brew.Batch}} />|
              )
 
     assert message =~ "Batch is not a notification resource"

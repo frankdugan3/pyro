@@ -16,33 +16,40 @@ defmodule BreweryWeb.CustomerPage do
     authorize_with(Customer)
 
     template ~PYRO"""
-    <div :get="customer <- Customer.read where id == {param(:id)}" :realtime="update replace, destroy remove">
+    <div :pm-get="customer <- Customer.read where id == {param(:id)}" :pm-realtime="update replace, destroy remove">
       <PageHeader title={customer.name}>
         <:meta>
-          <Badge>{text(customer.kind)}</Badge>
+          <Badge>{pm_text(customer.kind)}</Badge>
           <span :if={customer.city != nil} data-part="city">{customer.city}</span>
-          <AvatarStack :presence={customer} />
+          <AvatarStack :pm-presence={customer} />
         </:meta>
         <:actions>
-          <Button :run={update(customer)} :open="modal" variant={:solid} :shortcut="edit: E">Edit</Button>
-          <Button :to="CustomersPage">All customers</Button>
+          <Button :pm-to="CustomersPage">All customers</Button>
         </:actions>
       </PageHeader>
-      <Value label="Email">{customer.email}</Value>
-      <Value label="Phone">{customer.phone}</Value>
-      <Value label="Country">{customer.country}</Value>
-      <Value label="Credit limit">{text(customer.credit_limit)}</Value>
+      <Card title="The customer" :pm-form={update(customer)} :pm-draft="recover">
+        <FormGrid label="The customer">
+          <TextInput :pm-field={:name} />
+          <Select :pm-field={:kind} />
+          <TextInput :pm-field={:city} />
+          <TextInput :pm-field={:country} />
+          <TextInput :pm-field={:email} />
+          <TextInput :pm-field={:phone} />
+          <TextInput :pm-field={:credit_limit} type="number" />
+          <Switch :pm-field={:active} />
+        </FormGrid>
+      </Card>
       <Section title="Latest shipments">
         <DataTable label="Shipments of the customer"
-          :read="orders <- {customer}.shipments sort -ship_date limit 10">
-          <:col :field={:number} label="Shipment" :let={s}>
-            <Link :to="ShipmentPage(id: {s.id})">{s.number}</Link>
+          :pm-read="orders <- {customer}.shipments sort -ship_date limit 10">
+          <:col :pm-column={:number} label="Shipment" :let={s}>
+            <Link :pm-to="ShipmentPage(id: {s.id})">{s.number}</Link>
           </:col>
-          <:col :field={:ship_date} />
-          <:col :field={:carrier} />
-          <:col :field={:status} :let={s}><Badge :if={s.status_tone != nil} variant={s.status_tone}>{text(s.status)}</Badge></:col>
+          <:col :pm-column={:ship_date} />
+          <:col :pm-column={:carrier} />
+          <:col :pm-column={:status} :let={s}><Badge :if={s.status_tone != nil} variant={s.status_tone}>{pm_text(s.status)}</Badge></:col>
         </DataTable>
-        <Link :to="ShipmentsPage with f.customer_id == {customer.id}">All {customer.shipment_count} shipments</Link>
+        <Link :pm-to="ShipmentsPage with f.customer_id == {customer.id}">All {customer.shipment_count} shipments</Link>
       </Section>
     </div>
     """

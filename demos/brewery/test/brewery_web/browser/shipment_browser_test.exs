@@ -3,7 +3,7 @@ defmodule BreweryWeb.Browser.ShipmentBrowserTest do
   A shipment in headless Chromium, over the demo data: its lines, each
   saved by its own form, one added (a create whose shipment is fixed) and
   one removed; its notes, the comments of the team on a timeline
-  (`:comments` on a Timeline), written in the drawer of its comments; and
+  (`:pm-comments` on a Timeline), written in the drawer of its comments; and
   a comment edited and deleted by its author.
 
       mise run browsers

@@ -1,9 +1,12 @@
 defmodule Pyro.TestApp.Extension do
   @moduledoc false
-  # `:source={list}` on a nested component passes the list as its `items`
+  # `:app-source={list}` on a nested component passes the list as its `items`
   # (an attribute that `check` adds), for the typing of the slot's `:let`
   # from the list.
   use Pyro.Template.Extension
+
+  @impl true
+  def prefix, do: "app"
 
   alias Pyro.Template.Component
 

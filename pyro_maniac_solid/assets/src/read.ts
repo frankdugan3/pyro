@@ -82,23 +82,23 @@ export interface ReadOptions {
    */
   list?: string;
   /**
-   * How the read follows the changes of its resource (`:realtime`), on the
+   * How the read follows the changes of its resource (`:pm-realtime`), on the
    * channel `channel` (the component's module); needs `resource`.
    */
   realtime?: RealtimeModes;
   /** The channel of the component (`followLive`). */
   channel?: string;
-  /** A board (`:lanes`): the rows grouped into lanes, and the move of a card. */
+  /** A board (`:pm-lanes`): the rows grouped into lanes, and the move of a card. */
   lanes?: LanesOptions;
-  /** A time axis (`:range`): the read limited to the shown days. */
+  /** A time axis (`:pm-visible-range`): the read limited to the shown days. */
   range?: RangeOptions;
-  /** The groups of the items of a time axis (`:group`). */
+  /** The groups of the items of a time axis (`:pm-group`). */
   group?: GroupOptions;
   /** A tree (a TreeView's read of a resource with a `parent`): its items, and with `move` their moves. */
   tree?: TreeOptions;
   /**
    * Row expansions (a DataTable's `<:expansion>`): the ids of the open rows,
-   * which the table's `:as` value keeps in the URL (`table.open`); each
+   * which the table's `:pm-bind` value keeps in the URL (`table.open`); each
    * open row is `expanded`. A read in an expansion runs when its row opens
    * (`eager`: for every row at once, `eachItem`).
    */
@@ -107,7 +107,7 @@ export interface ReadOptions {
 
 /**
  * A tree (`PyroManiac.Ordering` with a `parent`): the client names of the
- * parent attribute and of the rank, and with `:reorder` the move action's
+ * parent attribute and of the rank, and with `:pm-reorder` the move action's
  * RPC with the client names of its arguments.
  */
 export interface TreeOptions {
@@ -131,7 +131,7 @@ export interface MoveAction {
 }
 
 /**
- * The groups of the items of a time axis (`:group={:stage}`): the client
+ * The groups of the items of a time axis (`:pm-group={:stage}`): the client
  * name of the attribute that holds an item's group (`field`), and the
  * groups: an enum's `values` in order, or `dynamic` (a `belongs_to`: the
  * related records of the rows, by `relationship`, named by their label).
@@ -150,7 +150,7 @@ export interface ItemGroup {
 }
 
 /**
- * A board of a resource with `PyroManiac.KanBan` (`:lanes={:stage}`): the
+ * A board of a resource with `PyroManiac.KanBan` (`:pm-lanes={:stage}`): the
  * client name of the field that holds a card's lane (`field`) and of its
  * rank, the static lanes (`values`) or `dynamic` ones (the companion's
  * `lanes`), and the move action's RPC with the client names of its
@@ -174,7 +174,7 @@ export interface LanesOptions {
   count?: boolean;
   move: MoveAction;
   /**
-   * Swimlanes (`:rows`): the client name of the row field (`field`), its
+   * Swimlanes (`:pm-swimlanes`): the client name of the row field (`field`), its
    * attribute (the companion's `options` of a `belongs_to`), and the rows:
    * an enum's `values`, or `dynamic` (the related records, named by
    * `relationship`'s label). A move sends the row's value too.
@@ -206,7 +206,7 @@ export interface LanesOptions {
 }
 
 /**
- * A read limited to the days that a component shows (`:range`): the
+ * A read limited to the days that a component shows (`:pm-visible-range`): the
  * client names of the start and the end fields (`end` null: one field),
  * whether the first days are around today (`window`; else the component
  * asks for them), the keys of the component's item that take the days
@@ -269,7 +269,7 @@ export interface BoardRow<T> {
 }
 
 /**
- * What each kind of change does to a read's rows (`:realtime="create
+ * What each kind of change does to a read's rows (`:pm-realtime="create
  * prepend, update replace, destroy remove"`), or `reload: true` (any change
  * reads again). A kind that is not given changes nothing. A record is never
  * pushed: `prepend`, `append` and `replace` read the changed record with the
@@ -359,7 +359,7 @@ export interface Read<T> {
   onLaneMenu(): (detail: { lane: string; item: string }) => void;
   /** The handler of a tree item's toggle (`tree`): opens or closes it. */
   onToggle(): (detail: { id: string; expanded: boolean }) => void;
-  /** The handler of a tree item's move (`tree` with `:reorder`). */
+  /** The handler of a tree item's move (`tree` with `:pm-reorder`). */
   onMove(): (move: TreeMove) => void;
   /** The rows as the items of a time axis (`range`): with their days and title. */
   readonly items: any[];
@@ -390,7 +390,7 @@ export interface GetOptions {
   page?: () => PageInput | undefined;
   enabled?: () => boolean;
   calls?: ReadCalls;
-  /** How the record follows its changes (`:realtime` beside a `:get`: `update replace`, `destroy remove`, or `reload`). */
+  /** How the record follows its changes (`:pm-realtime` beside a `:pm-get`: `update replace`, `destroy remove`, or `reload`). */
   realtime?: RealtimeModes;
   /** The channel of the component (`followLive`). */
   channel?: string;
@@ -634,7 +634,7 @@ export function createRead<T = Record<string, any>>(options: ReadOptions): Read<
 
   const listKey = options.list ? `${getOwner() ? useLayerDepth() : 0}:${options.list}` : undefined;
 
-  // A grouped list without a range (a DataTable's `:group`): each row has
+  // A grouped list without a range (a DataTable's `:pm-group`): each row has
   // its `group` (`''`: none).
   const grouped =
     options.group && !options.range
@@ -1105,7 +1105,7 @@ export function createFamily<R>(make: (...items: any[]) => R): Family<R> {
 }
 
 /**
- * Makes the read of each item ahead (`:eager` on a row expansion): every
+ * Makes the read of each item ahead (`:pm-preload` on a row expansion): every
  * row of `rows` asks `family` for its read, before its expansion opens.
  *
  *   eachItem(readL9C11, () => readL4C9.rows);
@@ -1223,9 +1223,9 @@ function fill(value: unknown, values: unknown[]): unknown {
 }
 
 /**
- * The URL of a `:to` link: `spec` (JSON, written by the template's
+ * The URL of a `:pm-to` link: `spec` (JSON, written by the template's
  * lowering) holds the route, its params, the values of the target's
- * components by their `:as` names (`withQuery`), the presentation, and
+ * components by their `:pm-bind` names (`withQuery`), the presentation, and
  * the read whose rows the link sits in; `{"$": i}` in it is the i-th of
  * `values`. A `modal` or `drawer` stacks the target over the current page
  * and its layers (`layer=<url>~modal`, `layerHref`), and follows the URL.

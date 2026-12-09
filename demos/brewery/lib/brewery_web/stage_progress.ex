@@ -12,10 +12,10 @@ defmodule BreweryWeb.StageProgress do
 
     template ~PYRO"""
     <span>
-      <Badge variant={batch.stage_tone}>{text(batch.stage)}</Badge>
+      <Badge variant={batch.stage_tone}>{pm_text(batch.stage)}</Badge>
       <Progress
         :part="line"
-        label={label(:stage)}
+        label={pm_label(:stage)}
         hide_label
         size={:sm}
         value={batch.stage_step}

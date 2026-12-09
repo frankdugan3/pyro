@@ -14,7 +14,7 @@ defmodule Pyro.Studio.MCP.ServerTest do
 
     assert tools |> Enum.map(& &1.name) |> Enum.sort() ==
              Enum.sort(~w(accept_baseline compare contact_sheet design_tokens edit_component
-                 get_component list_components screenshot snapshot validate
+                 get_component list_components list_directives screenshot snapshot validate
                  write_component get_annotation list_annotations resolve_annotation
                  dismiss_annotation scaffold_component spec_results run_tests a11y_audit))
 

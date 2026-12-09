@@ -1,5 +1,5 @@
-// An update or a destroy of one record outside a form (`:run`, an event's
-// `run(...)`, an inline cell edit): optimistic (`optimistic.ts`), with the
+// An update or a destroy of one record outside a form (`:pm-run`, an event's
+// `pm_run(...)`, an inline cell edit): optimistic (`optimistic.ts`), with the
 // version of the record that it changes, and on an edit conflict the
 // choice of the user: take theirs (the record as it is now, which shows at
 // once) or apply mine again.
@@ -11,6 +11,7 @@
 //   });
 
 import { invalidateCan } from './can';
+import { lastChangedBy } from './live';
 import type { MessageKey } from './messages';
 import { applyRecord, changeRecord, isConflict, predict, stamp, withVersion, type Prediction } from './optimistic';
 import { toast } from './pyro';
@@ -116,7 +117,9 @@ export async function offerConflict(runner: RecordRunner, action: RecordAction, 
   if (theirs) applyRecord(action.resource, action.id, theirs, at);
   refreshResource(action.resource);
   const labels = action.prediction?.labels ?? {};
-  const changed = Object.entries(mine)
+  // Who changed it: the last change event of the record, when the page follows its resource.
+  const by = lastChangedBy(action.resource, action.id);
+  const changed =Object.entries(mine)
     .filter(([field, value]) => !theirs || shownValue(theirs[field]) !== shownValue(value))
     .map(([field, value]) =>
       runner.m('theirsMine', { label: labels[field] ?? field, theirs: shownValue(theirs?.[field]), mine: shownValue(value) }),
@@ -124,7 +127,7 @@ export async function offerConflict(runner: RecordRunner, action: RecordAction, 
   toast({
     id: `pyro-conflict-${action.resource}-${action.id}`,
     decoration: 'warning',
-    title: runner.m('changedMeanwhile'),
+    title: by ? runner.m('changedMeanwhileBy', { name: by.name }) : runner.m('changedMeanwhile'),
     message: changed.join('\n'),
     action: { label: runner.m('applyMine'), onClick: () => void runOnRecord(runner, action) },
   });

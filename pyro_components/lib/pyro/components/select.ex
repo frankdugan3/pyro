@@ -79,7 +79,15 @@ defmodule Pyro.Components.Select do
     form_field name: :name, value: :value, errors: :errors
 
     read_only :read_only
-    field on: :control, frame: Pyro.Components.Field
+
+    field :control do
+      frame Pyro.Components.Field
+      view Pyro.Components.Value
+
+      display do
+        join(Enum.map(Enum.filter(options, &(&1.value == value)), & &1.label), "")
+      end
+    end
 
     template ~PYRO"""
     <div>
@@ -230,6 +238,15 @@ defmodule Pyro.Components.Select do
               options: [%{value: "pale", label: "Pale ale"}, %{value: "stout", label: "Stout"}]
 
         handles [:change]
+      end
+
+      story :view do
+        props label: "Style",
+              value: "ipa",
+              view: true,
+              options: [%{value: "ipa", label: "IPA"}, %{value: "stout", label: "Stout"}]
+
+        no_part :control
       end
     end
 

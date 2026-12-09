@@ -3,7 +3,7 @@ defmodule BreweryWeb.ShipmentPage do
   A shipment: its approval actions, its form, and its tabs (kept in the
   URL): its lines, each saved by its own form (the separate-actions way of
   nested data), and its notes, the comments of the team on a timeline
-  (`:comments` on a Timeline), which Comments opens in a drawer to write.
+  (`:pm-comments` on a Timeline), which Comments opens in a drawer to write.
   The customer opens as a modal.
   """
   use BreweryWeb.UI, :component
@@ -24,57 +24,56 @@ defmodule BreweryWeb.ShipmentPage do
     authorize_with(Shipment)
 
     template ~PYRO"""
-    <div :get="shipment <- Shipment.read where id == {param(:id)}">
+    <div :pm-get="shipment <- Shipment.read where id == {param(:id)}">
       <PageHeader title={shipment.number}>
         <:meta>
-          <Badge>{text(shipment.status)}</Badge>
-          <Link :to="CustomerPage(id: {shipment.customer.id})" :open="modal">{shipment.customer.name}</Link>
-          <AvatarStack :presence={shipment} />
+          <Badge>{pm_text(shipment.status)}</Badge>
+          <Link :pm-to="CustomerPage(id: {shipment.customer.id})" :pm-open-in="modal">{shipment.customer.name}</Link>
+          <AvatarStack :pm-presence={shipment} />
         </:meta>
         <:actions>
-          <Button :run={submit(shipment)} :confirm="Submit the shipment for approval?" :shortcut="submit: S">Submit</Button>
-          <Button :run={approve(shipment)} :confirm="Approve the shipment?">Approve</Button>
-          <Button :run={reject(shipment)} :confirm="Reject the shipment?">Reject</Button>
-          <Button :run={ship(shipment)} :confirm="Ship the shipment?">Ship</Button>
-          <Button :run={deliver(shipment)} :confirm="Mark the shipment as delivered?">Delivered</Button>
-          <Button :to="ShipmentComments(id: {shipment.id})" :open="drawer" :shortcut="comments: C">Comments</Button>
-          <Button :to="ShipmentsPage">All shipments</Button>
+          <Button :pm-run={submit(shipment)} :pm-confirm="Submit the shipment for approval?" :shortcut="submit: S">Submit</Button>
+          <Button :pm-run={approve(shipment)} :pm-confirm="Approve the shipment?">Approve</Button>
+          <Button :pm-run={reject(shipment)} :pm-confirm="Reject the shipment?">Reject</Button>
+          <Button :pm-run={ship(shipment)} :pm-confirm="Ship the shipment?">Ship</Button>
+          <Button :pm-run={deliver(shipment)} :pm-confirm="Mark the shipment as delivered?">Delivered</Button>
+          <Button :pm-to="ShipmentComments(id: {shipment.id})" :pm-open-in="drawer" :shortcut="comments: C">Comments</Button>
+          <Button :pm-to="ShipmentsPage">All shipments</Button>
         </:actions>
       </PageHeader>
-      <Steps label="Approval" :workflow={shipment} />
-      <form :form="update(shipment)" :draft={:recover}>
+      <Steps label="Approval" :pm-workflow={shipment} />
+      <Card title="The shipment" :pm-form={update(shipment)} :pm-draft="recover">
         <Row>
-          <TextInput :field={:number} />
-          <Combobox :field={:customer_id} />
+          <TextInput :pm-field={:number} />
+          <Combobox :pm-field={:customer_id} />
         </Row>
         <Row>
-          <DateInput :field={:ship_date} />
-          <DateInput :field={:delivery_date} />
-          <RadioGroup :field={:carrier} />
+          <DateInput :pm-field={:ship_date} />
+          <DateInput :pm-field={:delivery_date} />
+          <RadioGroup :pm-field={:carrier} />
         </Row>
-        <Textarea :field={:notes} />
-        <Button type={:submit} variant={:solid}>Save</Button>
-      </form>
-      <Tabs label="The shipment" :url="tab">
+        <Textarea :pm-field={:notes} />
+      </Card>
+      <Tabs label="The shipment" :pm-bind="tab">
         <Tab value="lines">Lines</Tab>
         <Tab value="notes">Notes</Tab>
         <:panel>
-          <Section :if={tab == "lines"} title="Lines" :read="lines <- {shipment}.lines">
-            <form :for={line <- lines} :form="update(line)" :draft={:guard} data-line={line.id}>
+          <Section :if={tab == "lines"} title="Lines" :pm-read="lines <- {shipment}.lines">
+            <form :for={line <- lines} :pm-form={update(line)} :pm-draft="guard" data-line={line.id}>
               <Row>
-                <TextInput :field={:description} />
-                <Link :if={line.batch != nil} :to="BatchPage(id: {line.batch.id})" :open="modal" data-part="batch">{line.batch.batch_number}</Link>
-                <TextInput :field={:kegs} type={:number} />
-                <TextInput :if={shipment.carrier != :pickup} :field={:cases} type={:number} />
+                <TextInput :pm-field={:description} />
+                <Link :if={line.batch != nil} :pm-to="BatchPage(id: {line.batch.id})" :pm-open-in="modal" data-part="batch">{line.batch.batch_number}</Link>
+                <TextInput :pm-field={:kegs} type={:number} />
+                <TextInput :if={shipment.carrier != :pickup} :pm-field={:cases} type={:number} />
                 <Button type={:submit}>Save</Button>
-                <IconButton :run={destroy(line)} :confirm="Remove the line?" icon="x" label="Remove the line" />
+                <IconButton :pm-run={destroy(line)} :pm-confirm="Remove the line?" icon="x" label="Remove the line" />
               </Row>
             </form>
-            <Button :run={create(ShipmentLine, shipment_id: shipment.id)} :open="modal" :draft={:guard}
-              :form-fragment={ShipmentLineFields} :shortcut="add_line: L">Add a line</Button>
+            <Button :pm-run={create(ShipmentLine, shipment_id: shipment.id)} :pm-open-in="modal" :pm-draft="guard"
+              :pm-run-form={ShipmentLineFields} :shortcut="add_line: L">Add a line</Button>
           </Section>
           <div :if={tab == "notes"}>
-            <Timeline label="Notes" :comments={{shipment, Brewery.Production.Comment}} />
+            <Timeline label="Notes" :pm-comments={{shipment, Brewery.Production.Comment}} />
           </div>
         </:panel>
       </Tabs>

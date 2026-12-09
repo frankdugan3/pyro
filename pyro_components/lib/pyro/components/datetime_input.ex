@@ -84,7 +84,17 @@ defmodule Pyro.Components.DatetimeInput do
     form_field name: :name, value: :value, errors: :errors
 
     picker :picker
-    field on: :control, frame: Pyro.Components.Field
+
+    field :control do
+      frame Pyro.Components.Field
+      view Pyro.Components.Value
+
+      display do
+        if value == nil or value == "",
+          do: nil,
+          else: format(value, :datetime, date: :medium, time: :short)
+      end
+    end
 
     zoned :canonical do
       value :value

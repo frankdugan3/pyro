@@ -5,7 +5,7 @@ defmodule PyroManiac.Template.Ash.SolidActions do
   `createForm`, `createEdits`) in the component's setup, and the handlers,
   props and conditions that they add to the nodes.
 
-      <Button :run={advance(b)} :confirm="Move it on?">Next</Button>
+      <Button :pm-run={advance(b)} :pm-confirm="Move it on?">Next</Button>
 
   gives
 
@@ -21,22 +21,19 @@ defmodule PyroManiac.Template.Ash.SolidActions do
   alias PyroManiac.Template.Ash.Actions.Call
   alias PyroManiac.Template.Ash.{Prediction, Solid, SolidLists}
 
-  @doc "Lowers `:inputs` and `:steps` (with the list values of the template's first directive)."
+  @doc "Lowers `:pm-each-input` and `:pm-steps` (with the list values of the template's first directive)."
   def lower(%Directive{name: name} = d, node, ctx) do
-    ctx = Map.put(ctx, :lists, SolidLists.info(ctx))
+    ctx = Map.put_new_lazy(ctx, :lists, fn -> SolidLists.info(ctx) end)
 
-    result =
-      case name do
-        :inputs -> lower_inputs(d, node, ctx)
-        :steps -> lower_steps(d, node, ctx)
-      end
-
-    SolidLists.with_values(result, d, ctx)
+    case name do
+      :"each-input" -> lower_inputs(d, node, ctx)
+      :steps -> lower_steps(d, node, ctx)
+    end
   end
 
-  # `:run` ------------------------------------------------------------------------
+  # `:pm-run` ------------------------------------------------------------------------
 
-  @doc "Lowers `:run`: the action's setup, the handler of the node's event, `busy`, and `allowed`."
+  @doc "Lowers `:pm-run`: the action's setup, the handler of the node's event, `busy`, and `allowed`."
   def lower_run(%Directive{value: %{rows: :add, form: form, client: client}}, node, ctx) do
     handler = {:helper, :any, :pyroField, [form, {:lit, :string, "add"}, {:lit, :string, client}]}
     %{node: add_handler(node, ctx, handler), imports: [pyro_field_import()]}
@@ -138,17 +135,18 @@ defmodule PyroManiac.Template.Ash.SolidActions do
 
     version = if call.version, do: [~s(version: #{Jason.encode!(call.version)})], else: []
 
-    fields ++ read ++ version ++ mode_option(node, :draft) ++ mode_option(node, :open)
+    fields ++
+      read ++ version ++ mode_option(node, :draft, :draft) ++ mode_option(node, :"open-in", :open)
   end
 
   # `draft: "recover"`, `open: "modal"`: the mode of a directive beside the form.
-  defp mode_option(node, name) do
+  defp mode_option(node, name, key) do
     case find(node, name) do
       %Directive{value: %Expr{quoted: mode}} when is_atom(mode) ->
-        [~s(#{name}: #{Jason.encode!(Atom.to_string(mode))})]
+        [~s(#{key}: #{Jason.encode!(Atom.to_string(mode))})]
 
       %Directive{value: mode} when is_atom(mode) and mode not in [nil, true] ->
-        [~s(#{name}: #{Jason.encode!(Atom.to_string(mode))})]
+        [~s(#{key}: #{Jason.encode!(Atom.to_string(mode))})]
 
       _ ->
         []
@@ -233,9 +231,9 @@ defmodule PyroManiac.Template.Ash.SolidActions do
     end
   end
 
-  # `:form-fragment={MyAppWeb.BatchFields}`: the form renders the component.
+  # `:pm-run-form={MyAppWeb.BatchFields}`: the form renders the component.
   defp fragment(node) do
-    with %Directive{value: %Expr{quoted: module}} <- find(node, :"form-fragment"),
+    with %Directive{value: %Expr{quoted: module}} <- find(node, :"run-form"),
          %{as: as} <- PyroManiac.Template.Ash.Actions.fragment(module),
          %Pyro.IR.Component{name: name} <- Pyro.Component.Info.ir(module) do
       component = Names.pascal(name)
@@ -312,9 +310,9 @@ defmodule PyroManiac.Template.Ash.SolidActions do
     end
   end
 
-  # `:can` ----------------------------------------------------------------------------
+  # `:pm-if-can` ----------------------------------------------------------------------------
 
-  @doc "Lowers `:can`: the node renders when the actor may run the action."
+  @doc "Lowers `:pm-if-can`: the node renders when the actor may run the action."
   def lower_can(%Directive{value: %Call{} = call} = d, node, _ctx) do
     name = Solid.const(d)
 
@@ -331,10 +329,10 @@ defmodule PyroManiac.Template.Ash.SolidActions do
     }
   end
 
-  # `:form` ---------------------------------------------------------------------------
+  # `:pm-form` ---------------------------------------------------------------------------
 
   @doc """
-  Lowers `:form`: the form's setup and its values (`const form =
+  Lowers `:pm-form`: the form's setup and its values (`const form =
   lazyForm(...)`); a `<form>` gets its submit, and its `ref` makes its
   submit buttons the Save command (Mod+S) while the focus is in it; the
   notice (a restored draft, a conflict) comes first.
@@ -344,10 +342,13 @@ defmodule PyroManiac.Template.Ash.SolidActions do
 
     kind = if call.kind in [:create, :update], do: call.kind, else: :action
 
+    editable = card_editable(node)
+
     options =
       base_options(%{call | kind: kind}) ++
         [~s(key: #{Jason.encode!("#{inspect(ctx[:module])}:#{name}")})] ++
-        form_options(call, node) ++ record_options(call, false)
+        form_options(call, node) ++
+        record_options(call, false) ++ card_options(editable, node, ctx)
 
     setup = ["const #{name} = createForm({"] ++ Enum.map(options, &"  #{&1},") ++ ["});"]
 
@@ -365,6 +366,9 @@ defmodule PyroManiac.Template.Ash.SolidActions do
           |> put_attr("onSubmit", field_call(form, "onSubmit", ""))
           |> put_attr("ref", field_call(form, "shortcut", ""))
 
+        %Component{} = c when editable != nil ->
+          card(c, editable, form)
+
         other ->
           other
       end
@@ -379,7 +383,69 @@ defmodule PyroManiac.Template.Ash.SolidActions do
     }
   end
 
-  # A form in steps: a Steps in it (`:steps`), or in a form fragment that it
+  # `:pm-form` on a component that edits a record in place (`editable`, a
+  # Card): its modes, its events, its errors and its notice from the form,
+  # and with its `presence`, the others who edit the record.
+  defp card_editable(%Component{module: module}) do
+    if Pyro.Component.component?(module), do: Pyro.Component.Info.editable(module)
+  end
+
+  defp card_editable(_node), do: nil
+
+  defp card_options(nil, _node, _ctx), do: []
+
+  # `idle`: the milliseconds of `:pm-edit-idle` beside it.
+  defp card_options(%Pyro.IR.Editable{} = e, node, ctx) do
+    presence = if e.presence, do: ", presence: true", else: ""
+
+    idle =
+      case find(node, :"edit-idle") do
+        %Directive{value: ms} when is_integer(ms) -> ", idle: #{ms}"
+        _ -> ""
+      end
+
+    [
+      "editable: { channel: #{Jason.encode!(PyroManiac.Template.Ash.SolidLive.channel(ctx))}#{presence}#{idle} }"
+    ]
+  end
+
+  defp card(node, %Pyro.IR.Editable{} = e, form) do
+    props =
+      [
+        {e.name, "editing"},
+        {e.busy, "busy"},
+        {e.errors, "formErrors"},
+        {e.notice, "cardNotice"}
+      ] ++
+        if(e.presence,
+          do: [{e.presence.prop, "presence"}, {e.presence.editors, "editors"}],
+          else: []
+        )
+
+    events =
+      [{e.edit, "edit"}, {e.save, "save"}, {e.cancel, "cancel"}, {e.reload, "reload"}] ++
+        if(e.presence,
+          do: [{e.presence.start, "startEdit"}, {e.presence.stop, "stopEdit"}],
+          else: []
+        )
+
+    node =
+      Enum.reduce(props, node, fn
+        {nil, _method}, node -> node
+        {prop, method}, node -> put_attr(node, Atom.to_string(prop), field_call(form, method, ""))
+      end)
+
+    node =
+      Enum.reduce(events, node, fn
+        {nil, _method}, node -> node
+        {event, method}, node -> put_attr(node, "on_#{event}", field_call(form, method, ""))
+      end)
+
+    # Mod+S saves the Card's form while the focus is in it.
+    put_attr(node, "ref", field_call(form, "shortcut", ""))
+  end
+
+  # A form in steps: a Steps in it (`:pm-steps`), or in a form fragment that it
   # renders.
   defp steps?(node) do
     Pyro.Template.reduce([node], false, fn
@@ -454,7 +520,7 @@ defmodule PyroManiac.Template.Ash.SolidActions do
 
   defp submit?(_node), do: false
 
-  # A form of a loop's item (`:for={line <- lines} :form="update(line)"`):
+  # A form of a loop's item (`:for={line <- lines} :pm-form={update(line)}`):
   # each item's form is `formL5C3.at(line)`, in place of the values.
   defp item_form(call, name, values, setup, node) do
     input =
@@ -532,9 +598,9 @@ defmodule PyroManiac.Template.Ash.SolidActions do
 
   defp substitute(other, _name, _with), do: other
 
-  # `:inputs` -------------------------------------------------------------------------
+  # `:pm-each-input` -------------------------------------------------------------------------
 
-  @doc "Lowers `:inputs`: the node, for each row of the form's field (`pyroField(form, \"rows\", ...)`)."
+  @doc "Lowers `:pm-each-input`: the node, for each row of the form's field (`pyroField(form, \"rows\", ...)`)."
   def lower_inputs(%Directive{value: %{name: name, client: client, form: form}}, node, _ctx) do
     list =
       {:helper, {:list, :any}, :pyroField,
@@ -549,7 +615,7 @@ defmodule PyroManiac.Template.Ash.SolidActions do
   # Steps --------------------------------------------------------------------------
 
   @doc """
-  Lowers `:steps`: the steps' state of the form (`pyroSteps(form, {...})`),
+  Lowers `:pm-steps`: the steps' state of the form (`pyroSteps(form, {...})`),
   `select` on the Steps, and the status of each Step.
   """
   def lower_steps(%Directive{value: %{steps: steps, form: form}} = d, %Component{} = node, ctx) do
@@ -578,9 +644,9 @@ defmodule PyroManiac.Template.Ash.SolidActions do
     %{node: node, setup: lines, imports: [~s(import { pyroSteps } from "#{Solid.package()}";)]}
   end
 
-  # `:field` on an input ------------------------------------------------------------
+  # `:pm-field` on an input ------------------------------------------------------------
 
-  @doc "Lowers `:field` on an input: its `form_field` props and its change handler."
+  @doc "Lowers `:pm-field` on an input: its `form_field` props and its change handler."
   def lower_input(%Directive{value: %{spec: spec, form: form} = v} = d, %Component{} = node, ctx) do
     client = spec["client"]
     ff = v.ir
@@ -604,6 +670,14 @@ defmodule PyroManiac.Template.Ash.SolidActions do
         else: node
 
     node = put_unit(node, spec, ir, form, client)
+
+    # An input with a view mode (`field view:`) shows the value while the
+    # form's Card shows the record; never on another form.
+    node =
+      if Enum.any?(ir.props, &(&1.name == :view)) and
+           not Enum.any?(node.attrs, &(&1.name == "view")),
+         do: put_attr(node, "view", field_call(form, "view", "")),
+         else: node
 
     %{
       node: node,
@@ -634,7 +708,7 @@ defmodule PyroManiac.Template.Ash.SolidActions do
       {:helper, :any, :pyroField,
        [form, {:lit, :string, method}, {:lit, :string, client}, relation]}
 
-  # The options of a key from a `:read` on its input: an object of the
+  # The options of a key from a `:pm-read` on its input: an object of the
   # setup (`const optionsL12C5 = { rpc: "listStaff", filter: ... };`), which
   # the input's calls pass.
   defp options_relation(_d, nil, _ctx), do: {[], [], nil}
@@ -667,10 +741,10 @@ defmodule PyroManiac.Template.Ash.SolidActions do
     Enum.any?(ir.props, &(&1.name == :selected)) and Enum.any?(ir.events, &(&1.name == :search))
   end
 
-  # `:edit` on the columns of a read ---------------------------------------------------
+  # `:pm-inline-edit` on the columns of a read ---------------------------------------------------
 
   @doc """
-  The inline edits of a DataTable with `:read` whose columns have `:edit`:
+  The inline edits of a DataTable with `:pm-read` whose columns have `:pm-inline-edit`:
   `{node, setup, imports}`. The rows carry the cell being edited, the
   table's `edit_cell` starts an edit, and its `editor` slot renders the
   input.
@@ -678,7 +752,7 @@ defmodule PyroManiac.Template.Ash.SolidActions do
   def edits(%Directive{} = d, %Component{} = node, rows_prop) do
     columns =
       for %SlotEntry{ext: ext} <- node.slots,
-          %Directive{name: :edit, value: %{spec: _} = v} <- ext,
+          %Directive{name: :"inline-edit", value: %{spec: _} = v} <- ext,
           do: v
 
     if columns == [] do
@@ -761,7 +835,7 @@ defmodule PyroManiac.Template.Ash.SolidActions do
   end
 
   defp editable(%SlotEntry{} = s) do
-    if find(s, :edit), do: put_attr(s, "editable", {:lit, :boolean, true}), else: s
+    if find(s, :"inline-edit"), do: put_attr(s, "editable", {:lit, :boolean, true}), else: s
   end
 
   # Fields -----------------------------------------------------------------------

@@ -3,7 +3,8 @@ defmodule Pyro.Exemplars.FieldInput do
   # `field`: the root's children go into the frame, which takes the label,
   # `required`, `hide_label`, the `description` slot and the errors; the
   # control gets its id, `aria-invalid` and `aria-describedby`, which also
-  # names the unit (`also`) while it renders.
+  # names the unit (`also`) while it renders. With `view`, the value shows
+  # as text in its view component instead (`view:`, `display:`).
   use Pyro.Component, design: "../design.json"
 
   component :ex_field_input do
@@ -19,7 +20,15 @@ defmodule Pyro.Exemplars.FieldInput do
     prop :hide_label, :boolean, default: false, doc: "Whether the label is hidden."
     slot :description, doc: "The help text."
 
-    field on: :control, frame: Pyro.Exemplars.FieldFrame, also: [:unit]
+    field :control do
+      frame Pyro.Exemplars.FieldFrame
+      also [:unit]
+      view Pyro.Exemplars.FieldValue
+
+      display do
+        if value != nil and unit != nil, do: value <> " " <> unit, else: value
+      end
+    end
 
     template ~PYRO"""
     <div>
@@ -39,6 +48,12 @@ defmodule Pyro.Exemplars.FieldInput do
         props label: "Email", value: "ada", errors: ["is invalid"], required: true
         slots description: "We send the receipt here."
         part :control
+      end
+
+      story :view do
+        props label: "Volume", value: "1200", unit: "l", view: true
+        no_part :control
+        renders Pyro.Exemplars.FieldValue
       end
 
       story :unit do

@@ -73,7 +73,10 @@ defmodule Pyro.Component.Transformers.BuildIR do
     fragment_entities = for %D.Fragment{} = f <- entities, do: f
     props = props!(entities, ctx) ++ from_parent_props!(entities, ctx)
     {route, route_params, route_props} = route!(opt.(:route), props, ctx)
-    props = props ++ route_props
+
+    props =
+      props ++ route_props ++ view_props!(for(%D.Field{} = f <- entities, do: f), props, ctx)
+
     members = for %D.Member{} = m <- Transformer.get_entities(dsl, [:component, :family]), do: m
     slots = slots!(entities, props, ctx) ++ member_slots!(members, ctx)
     open_map = open_map!(entities, ctx)
@@ -437,6 +440,7 @@ defmodule Pyro.Component.Transformers.BuildIR do
       lanes: declarations.lanes,
       ranges: declarations.ranges,
       measures: declarations.measures,
+      editable: declarations.editable,
       prop_reads: prop_reads,
       parts: parts,
       concepts: concepts,
@@ -883,8 +887,139 @@ defmodule Pyro.Component.Transformers.BuildIR do
           %D.Range{} = r <- entities,
           do: range!(r, names, %{props: props, events: events, controller: controller}, ctx)
         ),
-      measures: for(%D.Measure{} = m <- entities, do: measure!(m, names, ctx))
+      measures: for(%D.Measure{} = m <- entities, do: measure!(m, names, ctx)),
+      editable:
+        editable!(
+          for(%D.Editable{} = e <- entities, do: e),
+          %{props: props, events: events, controller: nil},
+          ctx
+        )
     }
+  end
+
+  defp editable!([], _env, _ctx), do: nil
+
+  defp editable!([_, second | _], _env, ctx),
+    do: declaration_error!(second, :name, "`editable` is declared twice.", ctx)
+
+  defp editable!([e], env, ctx) do
+    label = "`editable #{inspect(e.name)}`"
+    prop = fn name -> Enum.find(env.props, &(&1.name == name)) end
+
+    bool = fn field, name ->
+      case prop.(name) do
+        %IR.Prop{type: :boolean} ->
+          :ok
+
+        _ ->
+          declaration_error!(
+            e,
+            field,
+            "#{label} reads #{inspect(name)} as `#{field}`, which is not a boolean prop.",
+            ctx,
+            "declare `prop #{inspect(name)}, :boolean, default: false, doc: \"...\"`."
+          )
+      end
+    end
+
+    bool.(:name, e.name)
+    if e.busy, do: bool.(:busy, e.busy)
+
+    errors = e.errors && prop.(e.errors)
+
+    if e.errors && (errors == nil or errors.type != {:list, :string}),
+      do:
+        declaration_error!(
+          e,
+          :errors,
+          "#{label} shows #{inspect(e.errors)} as `errors`, which is not a `{:list, :string}` prop.",
+          ctx,
+          "declare `prop #{inspect(e.errors)}, {:list, :string}, default: [], doc: \"...\"`."
+        )
+
+    case e.notice && prop.(e.notice) do
+      nil when e.notice == nil ->
+        :ok
+
+      %IR.Prop{type: t} when t in [:string, {:optional, :string}] ->
+        :ok
+
+      _ ->
+        declaration_error!(
+          e,
+          :notice,
+          "#{label} shows #{inspect(e.notice)} as `notice`, which is not a string prop.",
+          ctx,
+          "declare `prop #{inspect(e.notice)}, :string, doc: \"...\"`."
+        )
+    end
+
+    for field <- [:edit, :save, :cancel] ++ if(e.reload, do: [:reload], else: []),
+        do:
+          sent_event!(
+            field,
+            Map.fetch!(e, field),
+            [],
+            env,
+            label,
+            &declaration_error!(e, field, &1, ctx, &2)
+          )
+
+    %IR.Editable{
+      name: e.name,
+      edit: e.edit,
+      save: e.save,
+      cancel: e.cancel,
+      busy: e.busy,
+      errors: e.errors,
+      notice: e.notice,
+      reload: e.reload,
+      presence: e.presence && edit_presence!(e, e.presence, env, label, ctx)
+    }
+  end
+
+  defp edit_presence!(e, %D.EditPresence{} = p, env, label, ctx) do
+    label = "#{label}'s `presence`"
+
+    fail = fn field, why, fix ->
+      Error.raise!(
+        code: :invalid_declaration,
+        module: ctx.module,
+        path: [:component, :editable, e.name, :presence],
+        location: Error.property_location(p, field),
+        why: why,
+        fix: fix
+      )
+    end
+
+    prop = fn name -> Enum.find(env.props, &(&1.name == name)) end
+
+    case prop.(p.prop) do
+      %IR.Prop{type: :boolean, default: d} when d in [nil, false] ->
+        :ok
+
+      _ ->
+        fail.(
+          :prop,
+          "#{label} is turned on by #{inspect(p.prop)}, which is not a boolean prop with the default false.",
+          "declare `prop #{inspect(p.prop)}, :boolean, default: false, doc: \"...\"`."
+        )
+    end
+
+    user = [id: :string, name: :string, initials: :string]
+
+    if not records?(prop.(p.editors), user),
+      do:
+        fail.(
+          :editors,
+          "#{label} reads #{inspect(p.editors)} as `editors`, which is not a prop of type #{show_records(user)}.",
+          "declare `prop #{inspect(p.editors)}, {:list, {:map, [...]}}, default: []` with these fields."
+        )
+
+    for field <- [:start, :stop],
+        do: sent_event!(field, Map.fetch!(p, field), [], env, label, &fail.(field, &1, &2))
+
+    %{prop: p.prop, editors: p.editors, start: p.start, stop: p.stop}
   end
 
   defp navigation!([], _names, _ctx), do: nil
@@ -1071,12 +1206,14 @@ defmodule Pyro.Component.Transformers.BuildIR do
   defp declaration_label(%D.Lanes{name: n}), do: "`lanes #{inspect(n)}`"
   defp declaration_label(%D.Range{name: n}), do: "`range #{inspect(n)}`"
   defp declaration_label(%D.Measure{name: n}), do: "`measure #{inspect(n)}`"
+  defp declaration_label(%D.Editable{name: n}), do: "`editable #{inspect(n)}`"
 
   defp declaration_path(%D.ListValue{name: n}), do: [:component, :list_value, n]
   defp declaration_path(%D.Navigation{}), do: [:component, :navigation]
   defp declaration_path(%D.Lanes{name: n}), do: [:component, :lanes, n]
   defp declaration_path(%D.Range{name: n}), do: [:component, :range, n]
   defp declaration_path(%D.Measure{name: n}), do: [:component, :measure, n]
+  defp declaration_path(%D.Editable{name: n}), do: [:component, :editable, n]
 
   defp declaration_error!(entity, field, why, ctx, fix \\ nil, suggestions \\ []) do
     Error.raise!(
@@ -1343,14 +1480,15 @@ defmodule Pyro.Component.Transformers.BuildIR do
       for ext <- ctx.extensions,
           Pyro.Template.Extension.compiled?(ext),
           function_exported?(ext, :functions, 0),
-          do: {ext, ext.functions()}
+          do: {ext, Pyro.Expr.Functions.modules(ext.functions())}
 
     own = Pyro.Expr.Functions.modules(own)
 
-    case Pyro.Expr.Functions.scope([{ctx.module, own} | app_sources] ++ extension_sources) do
-      {:ok, functions} ->
-        functions
-
+    with :ok <- extension_functions(extension_sources),
+         {:ok, functions} <-
+           Pyro.Expr.Functions.scope([{ctx.module, own} | app_sources] ++ extension_sources) do
+      functions
+    else
       {:error, why} ->
         Error.raise!(
           code: :invalid_function,
@@ -1362,6 +1500,16 @@ defmodule Pyro.Component.Transformers.BuildIR do
             "give each function its own name, and list only modules that `use Pyro.Expr.Function`."
         )
     end
+  end
+
+  # The functions of each extension are named with its prefix (`pm_text`).
+  defp extension_functions(sources) do
+    Enum.reduce_while(sources, :ok, fn {ext, modules}, :ok ->
+      case Pyro.Template.Extension.check_functions(ext, modules) do
+        :ok -> {:cont, :ok}
+        error -> {:halt, error}
+      end
+    end)
   end
 
   # Each helper's body is one expression of Expr, typed against its
@@ -3616,6 +3764,39 @@ defmodule Pyro.Component.Transformers.BuildIR do
     end
   end
 
+  # An input whose field has a `view:` has the boolean prop `view`.
+  defp view_props!([%D.Field{view: view} = f | _], props, ctx) when view != nil do
+    if Enum.any?(props, &(&1.name == :view)),
+      do:
+        Error.raise!(
+          code: :invalid_field,
+          module: ctx.module,
+          path: [:component, :field],
+          location: Error.entity_location(f),
+          why: "`field view:` adds the prop `view`, which the component declares itself.",
+          fix: "remove `prop :view`."
+        )
+
+    [
+      %IR.Prop{
+        name: :view,
+        type: :boolean,
+        default: false,
+        doc:
+          "When true, the input shows its value as text, with its label, instead of the control: a form in view mode.",
+        location: Error.entity_location(f)
+      }
+    ]
+  end
+
+  defp view_props!(_fields, _props, _ctx), do: []
+
+  # `display do ... end` and `masked do ... end` of a `field`: quoted
+  # Elixir, which `Pyro.Field` writes into the template as an expression.
+  defp expression_source(nil), do: nil
+  defp expression_source(do: quoted), do: expression_source(quoted)
+  defp expression_source(quoted), do: Macro.to_string(quoted)
+
   defp field!([], template, fragments, _props, _slots, _ctx), do: {template, fragments}
 
   defp field!([f | more], template, fragments, props, slots, ctx) do
@@ -3637,11 +3818,21 @@ defmodule Pyro.Component.Transformers.BuildIR do
       {:error, why, fix} -> fail.(why, fix)
     end
 
+    if f.view do
+      case Pyro.Field.check_view(component_ir(f.view), f.view) do
+        :ok -> :ok
+        {:error, why, fix} -> fail.(why, fix)
+      end
+    end
+
     anno = Error.entity_location(f)
 
     field = %{
       on: f.on,
       frame: f.frame,
+      view: f.view,
+      display: expression_source(f.display),
+      masked: expression_source(f.masked),
       describe: f.describe,
       inline: f.inline,
       group: f.group,

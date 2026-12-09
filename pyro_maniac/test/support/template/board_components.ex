@@ -1,7 +1,7 @@
 defmodule PyroManiac.Fixtures.Chart do
   @moduledoc false
-  # A time axis with groups, as Gantt: `:range` fills its rows and asks for
-  # its days, `:group` its groups, and `run(...)` in `:on-move` runs an
+  # A time axis with groups, as Gantt: `:pm-visible-range` fills its rows and asks for
+  # its days, `:pm-group` its groups, and `pm_run(...)` in `:on-move` runs an
   # action on the moved row's record, whose edit topic carries the drags of
   # other users (presence).
   use Pyro.Component, design: "test/support/template/design.json"
@@ -16,7 +16,10 @@ defmodule PyroManiac.Fixtures.Chart do
 
   component :fixture_chart do
     description "A chart."
-    guide("A component with a `range`, groups and moves, for the tests of `:range` and `:group`.")
+
+    guide(
+      "A component with a `range`, groups and moves, for the tests of `:pm-visible-range` and `:pm-group`."
+    )
 
     prop(:label, :string, text?: true, default: "Chart", doc: "The accessible name.")
 
@@ -94,14 +97,14 @@ end
 defmodule PyroManiac.Fixtures.Agenda do
   @moduledoc false
   # A time axis with a day of its own, named `day` (`range ..., date:
-  # :day`): `:range` keeps it.
+  # :day`): `:pm-visible-range` keeps it.
   use Pyro.Component, design: "test/support/template/design.json"
 
   @fields [id: :string, title: :string, start: :string]
 
   component :fixture_agenda do
     description "An agenda."
-    guide("A component with a `range` whose day is `day`, for the tests of `:range`.")
+    guide("A component with a `range` whose day is `day`, for the tests of `:pm-visible-range`.")
 
     collection :items do
       doc("The items.")
@@ -125,7 +128,7 @@ end
 
 defmodule PyroManiac.Fixtures.Lanes do
   @moduledoc false
-  # A board: `:lanes` fills its lanes, moves its cards and loads more of a
+  # A board: `:pm-lanes` fills its lanes, moves its cards and loads more of a
   # lane (`lanes ..., load_more: :load_more`).
   use Pyro.Component, design: "test/support/template/design.json"
 
@@ -139,7 +142,7 @@ defmodule PyroManiac.Fixtures.Lanes do
 
   component :fixture_lanes do
     description "A board."
-    guide("A component with `lanes`, for the tests of `:lanes`.")
+    guide("A component with `lanes`, for the tests of `:pm-lanes`.")
 
     prop(:lanes, {:list, {:map, @lane}}, default: [], doc: "The lanes.")
 

@@ -43,7 +43,7 @@ export function StaffPage(props: StaffPageProps): JSX.Element {
     fields: { "name": {"kind":"string","label":"Name","name":"name","required":true}, "email": {"kind":"string","label":"Email","name":"email","required":false}, "role": {"default":"brewer","kind":"enum","label":"Role","name":"role","options":[{"description":"Brews the batches.","label":"Brewer","value":"brewer"},{"description":"Runs the fermentation and the conditioning.","label":"Cellar","value":"cellar"},{"description":"Tests the batches.","label":"Quality","value":"quality"},{"description":"Sells and ships the beer.","label":"Sales","value":"sales"},{"description":"Plans the production.","label":"Manager","value":"manager"}],"required":false}, "phone": {"kind":"string","label":"Phone","name":"phone","required":false}, "hiredOn": {"kind":"date","label":"Hired on","name":"hired_on","required":false}, "bio": {"kind":"string","label":"Bio","name":"bio","required":false}, "active": {"default":true,"kind":"boolean","label":"Active","name":"active","required":false}, "userId": {"kind":"id","label":"User","name":"user_id","required":false} },
     open: "modal",
   });
-  const facetsL28C26 = createAggregate({
+  const searchCountsL28C31 = createAggregate({
     action: "aggregateTeamStaff",
     resource: "Brewery.Production.Staff",
     measures: () => [{ name: "brewers", kind: "count", filter: f.searchFilter("brewers") ?? null }, { name: "active", kind: "count", filter: f.searchFilter("active") ?? null }],
@@ -126,7 +126,7 @@ export function StaffPage(props: StaffPageProps): JSX.Element {
         onAdd={f.on().add}
         onChipEdit={f.on().chipEdit}
         editor={<><PyroManiacFilterEditor editor={f.editor()} /></>}
-        search={[{ name: "by_name", label: pyroManiacT("Name"), placeholder: pyroManiacT("Ana"), input: true }, { name: "brewers", label: pyroManiacT("Brewers"), count: facetsL28C26.value("brewers") }, { name: "active", label: pyroManiacT("Active"), count: facetsL28C26.value("active") }]}
+        search={[{ name: "by_name", label: pyroManiacT("Name"), placeholder: pyroManiacT("Ana"), input: true }, { name: "brewers", label: pyroManiacT("Brewers"), count: searchCountsL28C31.value("brewers") }, { name: "active", label: pyroManiacT("Active"), count: searchCountsL28C31.value("active") }]}
       >
         {" "}
         {" "}

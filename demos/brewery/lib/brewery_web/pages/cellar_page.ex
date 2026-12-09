@@ -28,9 +28,9 @@ defmodule BreweryWeb.CellarPage do
     template ~PYRO"""
     <div>
       <PageHeader title="Cellar">
-        <:meta><AvatarStack :presence={:page} /></:meta>
+        <:meta><AvatarStack :pm-presence={:page} /></:meta>
       </PageHeader>
-      <Tabs label="Views" :url="view">
+      <Tabs label="Views" :pm-bind="view">
         <Tab value="board">Board</Tab>
         <Tab value="assignees">By assignee</Tab>
         <Tab value="calendar">Calendar</Tab>
@@ -38,11 +38,11 @@ defmodule BreweryWeb.CellarPage do
         <Tab value="day_plan">Day plan</Tab>
         <:panel>
           <div :if={view == "board"}>
-            <KanbanBoard label="Cellar tasks" :lanes={:stage} :realtime="reload"
-              :read="tasks <- CellarTask.read" moving_label="Moving">
+            <KanbanBoard label="Cellar tasks" :pm-lanes={:stage} :pm-realtime="reload"
+              :pm-read="tasks <- CellarTask.read" moving_label="Moving">
               <:content :let={t}>
-                <Link :to="CellarTaskPage(id: {t.id})" :open="modal">{t.title}</Link>
-                <AvatarStack :presence={t} />
+                <Link :pm-to="CellarTaskPage(id: {t.id})" :pm-open-in="modal">{t.title}</Link>
+                <AvatarStack :pm-presence={t} />
               </:content>
               <:meta :let={t}>
                 <span :if={t.assignee != nil}>{t.assignee.name}</span>
@@ -52,11 +52,11 @@ defmodule BreweryWeb.CellarPage do
             </KanbanBoard>
           </div>
           <div :if={view == "assignees"}>
-            <KanbanBoard label="Cellar tasks by assignee" :lanes={:stage} :rows={:assignee}
-              :realtime="reload" :read="tasks_by_assignee <- CellarTask.read" moving_label="Moving">
+            <KanbanBoard label="Cellar tasks by assignee" :pm-lanes={:stage} :pm-swimlanes={:assignee}
+              :pm-realtime="reload" :pm-read="tasks_by_assignee <- CellarTask.read" moving_label="Moving">
               <:content :let={t}>
-                <Link :to="CellarTaskPage(id: {t.id})" :open="modal">{t.title}</Link>
-                <AvatarStack :presence={t} />
+                <Link :pm-to="CellarTaskPage(id: {t.id})" :pm-open-in="modal">{t.title}</Link>
+                <AvatarStack :pm-presence={t} />
               </:content>
               <:meta :let={t}>
                 <span :if={t.due_on != nil}>{t.due_on}</span>
@@ -65,33 +65,33 @@ defmodule BreweryWeb.CellarPage do
             </KanbanBoard>
           </div>
           <div :if={view == "calendar"}>
-            <Calendar label="Due days" :range={:due_on} :realtime="reload"
-              :read="due <- CellarTask.read">
+            <Calendar label="Due days" :pm-visible-range={:due_on} :pm-realtime="reload"
+              :pm-read="due <- CellarTask.read">
               <:content :let={t}>
-                <Link :to="CellarTaskPage(id: {t.id})" :open="modal">{t.title}</Link>
-                <AvatarStack :presence={t} />
+                <Link :pm-to="CellarTaskPage(id: {t.id})" :pm-open-in="modal">{t.title}</Link>
+                <AvatarStack :pm-presence={t} />
               </:content>
             </Calendar>
           </div>
           <div :if={view == "schedule"}>
-            <Calendar label="Schedule" :range={{:starts_at, :ends_at}} :realtime="reload"
-              :read="hours <- CellarTask.read" moving_label="Moving"
-              :on-move={run(schedule(detail(:id)), starts_at: detail(:start), ends_at: detail(:end))}>
+            <Calendar label="Schedule" :pm-visible-range={{:starts_at, :ends_at}} :pm-realtime="reload"
+              :pm-read="hours <- CellarTask.read" moving_label="Moving"
+              :on-move={pm_run(schedule(detail(:id)), starts_at: detail(:start), ends_at: detail(:end))}>
               <:content :let={t}>
-                <Link :to="CellarTaskPage(id: {t.id})" :open="modal">{t.title}</Link>
-                <AvatarStack :presence={t} />
+                <Link :pm-to="CellarTaskPage(id: {t.id})" :pm-open-in="modal">{t.title}</Link>
+                <AvatarStack :pm-presence={t} />
               </:content>
             </Calendar>
           </div>
           <div :if={view == "day_plan"}>
-            <Gantt label="Day plan" :range={{:starts_at, :ends_at}} :group={:assignee}
-              step={15} time_zone="Europe/Berlin" :realtime="reload" moving_label="Moving"
-              :read="plan <- CellarTask.read sort starts_at"
-              :on-move={run(schedule(detail(:id)), starts_at: detail(:start), ends_at: detail(:end))}
-              :on-resize={run(schedule(detail(:id)), starts_at: detail(:start), ends_at: detail(:end))}>
+            <Gantt label="Day plan" :pm-visible-range={{:starts_at, :ends_at}} :pm-group={:assignee}
+              step={15} time_zone="Europe/Berlin" :pm-realtime="reload" moving_label="Moving"
+              :pm-read="plan <- CellarTask.read sort starts_at"
+              :on-move={pm_run(schedule(detail(:id)), starts_at: detail(:start), ends_at: detail(:end))}
+              :on-resize={pm_run(schedule(detail(:id)), starts_at: detail(:start), ends_at: detail(:end))}>
               <:col id="task" label="Task" :let={t}>
-                <Link :to="CellarTaskPage(id: {t.id})" :open="modal">{t.title}</Link>
-                <AvatarStack :presence={t} />
+                <Link :pm-to="CellarTaskPage(id: {t.id})" :pm-open-in="modal">{t.title}</Link>
+                <AvatarStack :pm-presence={t} />
               </:col>
               <:col id="tank" label="Tank" :let={t}><span :if={t.tank != nil}>{t.tank.name}</span></:col>
             </Gantt>

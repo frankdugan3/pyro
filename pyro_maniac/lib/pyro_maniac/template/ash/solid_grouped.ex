@@ -28,17 +28,14 @@ defmodule PyroManiac.Template.Ash.SolidGrouped do
   alias PyroManiac.Template.Ash.{Grouped, Query, Solid, SolidLists}
   alias PyroManiac.Template.Ash.Grouped.Transfer
 
-  @doc "Lowers `:aggregate`, a `:grouped` (a chart's or a table's read), and `:run` of a transfer."
+  @doc "Lowers `:pm-aggregate`, a `:grouped` (a chart's or a table's read), and `:pm-run` of a transfer."
   def lower(%Directive{} = d, node, ctx) do
-    ctx = Map.put(ctx, :lists, SolidLists.info(ctx))
-
-    d
-    |> lower_one(node, ctx)
-    |> SolidLists.with_values(d, ctx)
+    ctx = Map.put_new_lazy(ctx, :lists, fn -> SolidLists.info(ctx) end)
+    lower_one(d, node, ctx)
   end
 
   @doc """
-  The accessor of an `:aggregate`'s name in the whole template: its value,
+  The accessor of an `:pm-aggregate`'s name in the whole template: its value,
   0 until the call answers (`const aggregateL4C9Value = () =>
   aggregateL4C9.value("value") ?? 0;`).
   """
@@ -183,7 +180,7 @@ defmodule PyroManiac.Template.Ash.SolidGrouped do
     )
   end
 
-  # The link of each point of a chart (`:to="BatchesPage with f"`): the
+  # The link of each point of a chart (`:pm-to="BatchesPage with f"`): the
   # spec of `pyroManiacHref`, whose values 0 and 1 are the point's row and
   # column, and the group keys without a link, as JSON.
   defp link_json(nil, _d, _ctx), do: nil
@@ -223,7 +220,7 @@ defmodule PyroManiac.Template.Ash.SolidGrouped do
           location: Pyro.Dsl.Error.source_location(ctx[:file] || "nofile", d.line, d.column),
           why: message,
           fix:
-            "link to a page with a route and a FilterBar `:as` that filters by the chart's fields."
+            "link to a page with a route and a FilterBar `:pm-bind` that filters by the chart's fields."
         )
     end
   end
@@ -413,7 +410,7 @@ defmodule PyroManiac.Template.Ash.SolidGrouped do
         id
 
       _ ->
-        case Enum.find(s.ext, &(&1.name == :field)) do
+        case Enum.find(s.ext, &(&1.name == :column)) do
           %Directive{value: %{field: field}} when is_atom(field) -> Atom.to_string(field)
           _ -> nil
         end
@@ -439,7 +436,7 @@ defmodule PyroManiac.Template.Ash.SolidGrouped do
           module: ctx[:module],
           path: [:component, :template],
           location: Pyro.Dsl.Error.source_location(ctx[:file] || "nofile", d.line, d.column),
-          why: "`#{name}` is not a `:read` of this template.",
+          why: "`#{name}` is not a `:pm-read` of this template.",
           fix: "name the read that the export takes: `export(batches, :csv)`."
         )
     end
@@ -460,13 +457,13 @@ defmodule PyroManiac.Template.Ash.SolidGrouped do
     end
   end
 
-  # The `:field` columns of the components that the read fills.
+  # The `:pm-column` columns of the components that the read fills.
   defp columns(read, ctx) do
     for {%Directive{name: :read} = r, %Component{} = node} <-
           Extension.occurrences(ctx.component.template),
         r.line == read.line and r.column == read.column,
         %SlotEntry{} = s <- node.slots,
-        %Directive{name: :field, value: %{field: field}} <- s.ext,
+        %Directive{name: :column, value: %{field: field}} <- s.ext,
         is_atom(field) do
       label =
         case Enum.find(s.attrs, &(&1.name == "label")) do

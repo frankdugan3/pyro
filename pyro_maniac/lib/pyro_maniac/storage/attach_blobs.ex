@@ -105,34 +105,33 @@ if Code.ensure_loaded?(AshStorage) do
     end
 
     # As AshStorage attaches: by the attachment resource's `belongs_to` of
-    # the record's resource, else by the record's type and id.
+    # the record's resource, else by the record's type (the `host` entry of
+    # the attachment resource) and id. Its `:create_attachment` takes no
+    # input, so the attributes are forced, as AshStorage's own rows are.
     defp attach(record, name, blob, context_opts) do
       resource = record.__struct__
       attachment_resource = AshStorage.Info.storage_attachment_resource!(resource)
       record_id = to_string(record.id)
 
-      parent =
-        attachment_resource
-        |> Spark.Dsl.Extension.get_entities([:attachment])
-        |> Enum.find(&(Map.get(&1, :resource) == resource))
+      owner =
+        case AshStorage.AttachmentResource.Info.parent(attachment_resource, resource) do
+          nil ->
+            %{record_type: AshStorage.Info.record_type(resource), record_id: record_id}
 
-      params =
-        if parent do
-          %{
-            :name => to_string(name),
-            String.to_existing_atom("#{parent.name}_id") => record_id,
-            :blob_id => blob.id
-          }
-        else
-          %{
-            name: to_string(name),
-            record_type: to_string(resource),
-            record_id: record_id,
-            blob_id: blob.id
-          }
+          parent ->
+            %{String.to_existing_atom("#{parent.name}_id") => record_id}
         end
 
-      Ash.create(attachment_resource, params, Keyword.put(context_opts, :action, :create))
+      attachment_resource
+      |> Ash.Changeset.for_create(
+        :create_attachment,
+        %{},
+        Keyword.take(context_opts, [:actor, :tenant, :authorize?, :context])
+      )
+      |> Ash.Changeset.force_change_attributes(
+        Map.merge(owner, %{name: to_string(name), blob_id: blob.id})
+      )
+      |> Ash.create(context_opts)
     end
   end
 end

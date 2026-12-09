@@ -94,7 +94,7 @@ if Code.ensure_loaded?(AshStorage) do
                 filename: filename,
                 content_type: content_type,
                 byte_size: byte_size(data),
-                checksum: checksum,
+                checksum: "md5:" <> checksum,
                 service_name: service,
                 service_opts: persistable(service, service_opts),
                 metadata: %{@uploader => uploader(scope.actor)}
@@ -102,14 +102,15 @@ if Code.ensure_loaded?(AshStorage) do
               extra
             )
 
-          Ash.create(
-            AshStorage.Info.storage_blob_resource!(resource),
-            attrs,
-            action: :create,
-            actor: scope.actor,
-            tenant: scope.tenant,
-            context: scope.context || %{}
-          )
+          # AshStorage's `:create_blob` takes no input: the attributes are
+          # forced, as AshStorage's own rows are, and the file is stored.
+          opts = [actor: scope.actor, tenant: scope.tenant, context: scope.context || %{}]
+
+          resource
+          |> AshStorage.Info.storage_blob_resource!()
+          |> Ash.Changeset.for_create(:create_blob, %{}, opts)
+          |> Ash.Changeset.force_change_attributes(Map.put(attrs, :state, :stored))
+          |> Ash.create(opts)
         end
       else
         :error -> {:error, "no storage service for #{inspect(name)}"}

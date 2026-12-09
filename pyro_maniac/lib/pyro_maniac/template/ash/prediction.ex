@@ -7,8 +7,8 @@ defmodule PyroManiac.Template.Ash.Prediction do
   - an accepted public attribute takes its input;
   - a public argument with the name of a public attribute sets it;
   - an input that the template binds to a field (`bound`: the input's
-    client name to the field's; an event's `run(...)` whose input takes the
-    detail's `end` of a Calendar whose `:range` puts the end in
+    client name to the field's; an event's `pm_run(...)` whose input takes the
+    detail's `end` of a Calendar whose `:pm-visible-range` puts the end in
     `package_date`) sets that field;
   - `change set_attribute(:stage, :brewing)` (no `where`, a literal value)
     sets a fixed value.

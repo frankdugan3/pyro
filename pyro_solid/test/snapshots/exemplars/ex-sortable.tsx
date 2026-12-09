@@ -28,6 +28,20 @@ export type ExSortableProps = Own & Omit<ComponentProps<"div">, keyof Own | "chi
 
 const defaults: Required<Pick<Own, "items" | "presence" | "moving" | "moved">> = { items: [], presence: false, moving: [], moved: [] };
 
+/** Reads every field of a value (an object or a list, at any depth), so an effect that reads it runs again when one changes: a read's records are stores that change in place. */
+const tracked = <T,>(value: T): T => {
+  const seen = new Set<object>();
+  const walk = (v: unknown): void => {
+    if (v === null || typeof v !== "object" || seen.has(v)) return;
+    const proto = Object.getPrototypeOf(v);
+    if (!Array.isArray(v) && proto !== Object.prototype && proto !== null) return;
+    seen.add(v);
+    for (const key of Object.keys(v)) walk((v as Record<string, unknown>)[key]);
+  };
+  walk(value);
+  return value;
+};
+
 /**
  * A list that reorders.
  *
@@ -58,7 +72,7 @@ export function ExSortable(props: ExSortableProps): JSX.Element {
     };
   });
   createEffect(
-    () => ({ items: p.items, presence: p.presence, moving: p.moving, moved: p.moved }),
+    () => ({ items: tracked(p.items), presence: p.presence, moving: tracked(p.moving), moved: tracked(p.moved) }),
     (next) => {
       const root = document.getElementById(id);
       if (root) { const latest = { props: next, emit, js }; reorderUpdate(root, latest); motionUpdate(root, latest); }

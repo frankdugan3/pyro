@@ -117,6 +117,8 @@ The contract and template of a component.
  * [lanes](#component-lanes)
  * [range](#component-range)
    * presence
+ * [editable](#component-editable)
+   * presence
  * [measure](#component-measure)
  * [describe](#component-describe)
  * [announce](#component-announce)
@@ -1711,7 +1713,7 @@ fragment name, template
 ```
 
 
-Template nodes that render where `<.name />` names them. A fragment reads the props of its component, and its own `args`, which each call passes (`<.group node={child} />`); a fragment may render itself.
+Template nodes that render where `<.name />` names them. A fragment reads the props of its component, and its own `args`, which each call passes (`<.group node={child} />`); a fragment may render itself. A fragment may render in several places: its parts are one part each wherever it renders, as an element's in a `:for`.
 
 
 
@@ -2963,6 +2965,9 @@ end
 
 
 ### component.field
+```elixir
+field on
+```
 
 
 The field of an input (`Pyro.Field`). The children of the root go into
@@ -2970,41 +2975,68 @@ the `frame`, with the label, the `required` mark, `hide_label`, the
 `description` slot and the `errors`. The control `on` gets its `id`,
 `aria-invalid` and `aria-describedby`. The component declares `label`
 and `errors`, and may declare `required`, `hide_label` and a
-`description` slot, which the frame then takes.
+`description` slot, which the frame then takes. With `view:`, the
+input gets a `view` prop, and shows its value as text (`display`)
+in the `view` component while it is true: a form in view mode.
+`display` and `masked` are expressions of the template, written as a
+helper's `body` is, in a `do` block.
 
 
 
 
 ### Examples
 ```
-field on: :control, frame: Pyro.Components.Field
+field :control, frame: Pyro.Components.Field
 ```
 
 ```
-field on: :control, frame: Pyro.Components.Field, inline: true
+field :control, frame: Pyro.Components.Field, inline: true
 ```
 
 ```
-field on: :options, frame: Pyro.Components.Field, group: true
+field :options, frame: Pyro.Components.Field, group: true
 ```
 
 ```
-field on: :control, frame: Pyro.Components.Field, also: [:suffix]
+field :control, frame: Pyro.Components.Field, also: [:suffix]
+```
+
+```
+field :control, frame: Pyro.Components.Field, view: Pyro.Components.Value
+```
+
+```
+field :control do
+  frame Pyro.Components.Field
+  inline true
+  view Pyro.Components.Value
+
+  display do
+    if checked, do: msg(:yes), else: msg(:no)
+  end
+end
+
 ```
 
 
 
-
-### Options
+### Arguments
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`on`](#component-field-on){: #component-field-on .spark-required} | `atom` |  | The control's part: its id is the field's. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
 | [`frame`](#component-field-frame){: #component-field-frame .spark-required} | `atom` |  | The frame component, such as `Pyro.Components.Field`. |
 | [`describe`](#component-field-describe){: #component-field-describe } | `atom` |  | The part that gets `aria-describedby`, when it is not the control (a button that stands for a hidden file input). |
 | [`inline`](#component-field-inline){: #component-field-inline } | `boolean` | `false` | The label follows the control, as for a checkbox or a switch. |
 | [`group`](#component-field-group){: #component-field-group } | `boolean` | `false` | The frame is a `<fieldset>`, described by the help text and the errors, around a group of controls. |
 | [`also`](#component-field-also){: #component-field-also } | `list(atom)` | `[]` | The parts that also describe the control, such as a unit after the value: each gets its id, and `aria-describedby` names it while it renders. |
+| [`view`](#component-field-view){: #component-field-view } | `atom` |  | The component that shows the value in view mode, such as `Pyro.Components.Value`. With it, the input has a boolean prop `view`: while it is true, the input shows its value as text, with the same label and width, instead of the control. |
+| [`display`](#component-field-display){: #component-field-display } | `any` |  | With `view`, the text of the value in view mode, an expression of the template: `display do format(value, :date, style: :medium) end`. The default is the string prop `value`. |
+| [`masked`](#component-field-masked){: #component-field-masked } | `any` |  | With `view`, an expression that is true when the value is hidden in view mode, such as a password: `masked do type == :password end`. |
 
 
 
@@ -3303,6 +3335,124 @@ end
 | [`put_down`](#component-range-presence-put_down){: #component-range-presence-put_down } | `atom` |  | Required. The event `{id}`, sent when a move ends (a drop or a cancel). |
 | [`drop_target`](#component-range-presence-drop_target){: #component-range-presence-drop_target } | `atom` |  | The event sent when the drop place changes (not on every pointer move): in a `reorder`, `{id, target, position}` (and `group` with `groups`); in a `range`, `{id, start, end}`. |
 | [`label`](#component-range-presence-label){: #component-range-presence-label } | `atom` |  | A string prop: the text beside the mover's initials on an item that another user moves ("Moving"). Nil or empty shows the initials only. |
+
+
+
+
+
+
+
+
+
+
+### component.editable
+```elixir
+editable name
+```
+
+
+The component shows a record and edits it in place: the name is the
+boolean prop of its mode, which the caller holds (true while it
+edits). `edit:` is the event that asks to edit, `save:` the event of
+Save (the form's submit) and `cancel:` the event of Cancel. `busy:` is
+the boolean prop of a save in flight, `errors:` the prop of the form's
+errors (`{:list, :string}`), `notice:` the string prop of a notice
+(someone else changed the record) and `reload:` the event of its
+Reload. An app that fills it (a template extension) handles the events
+and sets the props.
+
+The others who edit the record: a `presence` block, with the
+`editors` prop and the `start` and `stop` events.
+
+
+### Nested DSLs
+ * [presence](#component-editable-presence)
+
+
+### Examples
+```
+editable :editing, edit: :edit, save: :save, cancel: :cancel
+```
+
+```
+editable :editing do
+  edit :edit
+  save :save
+  cancel :cancel
+  busy :busy
+  errors :errors
+  notice :notice
+  reload :reload
+
+  presence :presence do
+    editors :editors
+    start :start_edit
+    stop :stop_edit
+  end
+end
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#component-editable-name){: #component-editable-name .spark-required} | `atom` |  | The boolean prop of the mode: true while editing. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`edit`](#component-editable-edit){: #component-editable-edit .spark-required} | `atom` |  | The event, without detail, that asks to edit. |
+| [`save`](#component-editable-save){: #component-editable-save .spark-required} | `atom` |  | The event, without detail, of Save. |
+| [`cancel`](#component-editable-cancel){: #component-editable-cancel .spark-required} | `atom` |  | The event, without detail, of Cancel. |
+| [`busy`](#component-editable-busy){: #component-editable-busy } | `atom` |  | The boolean prop of a save in flight. |
+| [`errors`](#component-editable-errors){: #component-editable-errors } | `atom` |  | The prop of the form's errors, `{:list, :string}`. |
+| [`notice`](#component-editable-notice){: #component-editable-notice } | `atom` |  | The string prop of a notice, such as a change that someone else made. |
+| [`reload`](#component-editable-reload){: #component-editable-reload } | `atom` |  | The event, without detail, of the notice's Reload: show the record as it is now. |
+
+
+### component.editable.presence
+```elixir
+presence prop
+```
+
+
+Inside an `editable`: the component shows who else edits the record,
+and blocks Edit while someone does. Its name is the boolean prop that
+turns it on; off (the prop's default, false), the component sends
+nothing and shows nothing. The app owns the presence: it sends `start`
+and `stop` to the other users and passes back the others who edit
+(`editors`).
+
+
+
+
+### Examples
+```
+presence :presence do
+  editors :editors
+  start :start_edit
+  stop :stop_edit
+end
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`prop`](#component-editable-presence-prop){: #component-editable-presence-prop .spark-required} | `atom` |  | The boolean prop (default false) that turns presence on. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`editors`](#component-editable-presence-editors){: #component-editable-presence-editors .spark-required} | `atom` |  | The prop of the other users who edit the record, `[%{id, name, initials}]`: while it is not empty, Edit is blocked. |
+| [`start`](#component-editable-presence-start){: #component-editable-presence-start .spark-required} | `atom` |  | The event, without detail, sent while on when the user starts editing. |
+| [`stop`](#component-editable-presence-stop){: #component-editable-presence-stop .spark-required} | `atom` |  | The event, without detail, sent while on when the user stops (a save or a cancel). |
 
 
 

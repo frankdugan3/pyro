@@ -19,32 +19,32 @@ defmodule BreweryWeb.CustomersPage do
     template ~PYRO"""
     <div>
       <PageHeader title="Customers">
-        <:meta><AvatarStack :presence={:page} /></:meta>
+        <:meta><AvatarStack :pm-presence={:page} /></:meta>
         <:actions>
-          <Button :run={create(Customer)} :open="modal" variant={:solid} :shortcut="new_customer: N">New customer</Button>
+          <Button :pm-run={create(Customer)} :pm-open-in="modal" variant={:solid} :shortcut="new_customer: N">New customer</Button>
         </:actions>
       </PageHeader>
-      <FilterBar :as="f" :facets>
-        <:search name="by_name" label="Customer name" placeholder="Taps" :where="contains(name, {input})" />
-        <:search name="distributors" label="Distributors" :where="kind == :distributor" />
+      <FilterBar :pm-bind="f" :pm-search-counts>
+        <:search name="by_name" label="Customer name" placeholder="Taps" :pm-where="contains(name, {input})" />
+        <:search name="distributors" label="Distributors" :pm-where="kind == :distributor" />
       </FilterBar>
-      <DataTable label="Customers" :as="table"
-        :read="customers <- Customer.read where {f} sort {table.sort}, name page 25"
-        :realtime="create prepend, update replace, destroy remove">
-        <:col :field={:name} :let={c} label="Customer" :show="always">
-          <Link :to="CustomerPage(id: {c.id})" :open="modal">{c.name}</Link>
-          <AvatarStack :presence={c} />
+      <DataTable label="Customers" :pm-bind="table"
+        :pm-read="customers <- Customer.read where {f} sort {table.sort}, name page 25"
+        :pm-realtime="create prepend, update replace, destroy remove">
+        <:col :pm-column={:name} :let={c} label="Customer" :pm-visibility="always">
+          <Link :pm-to="CustomerPage(id: {c.id})" :pm-open-in="modal">{c.name}</Link>
+          <AvatarStack :pm-presence={c} />
         </:col>
-        <:col :field={:kind} />
-        <:col :field={:city} />
-        <:col :field={:country} />
-        <:col :field={:shipment_count} label="Shipments" />
-        <:col :field={:credit_limit} label="Credit limit" :show="optional" />
-        <:col :field={:email} :show="optional" />
-        <:col :field={:phone} :show="optional" />
+        <:col :pm-column={:kind} />
+        <:col :pm-column={:city} />
+        <:col :pm-column={:country} />
+        <:col :pm-column={:shipment_count} label="Shipments" />
+        <:col :pm-column={:credit_limit} label="Credit limit" :pm-visibility="optional" />
+        <:col :pm-column={:email} :pm-visibility="optional" />
+        <:col :pm-column={:phone} :pm-visibility="optional" />
         <:row_actions :let={c}>
           <Menu label={"Actions for " <> c.name} icon_only size={:sm}>
-            <MenuItem value="edit" icon="edit" :run={update(c)} :open="modal">Edit</MenuItem>
+            <MenuItem value="edit" icon="edit" :pm-run={update(c)} :pm-open-in="modal">Edit</MenuItem>
           </Menu>
         </:row_actions>
       </DataTable>

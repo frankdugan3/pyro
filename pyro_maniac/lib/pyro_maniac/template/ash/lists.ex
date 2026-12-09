@@ -1,9 +1,9 @@
 defmodule PyroManiac.Template.Ash.Lists do
   @moduledoc """
   The list values of the Ash directives (`PyroManiac.Template.Ash`): what
-  `:as` binds, and the directives that go with it.
+  `:pm-bind` binds, and the directives that go with it.
 
-  `:as="name"` on a component that declares `list_value`s
+  `:pm-bind="name"` on a component that declares `list_value`s
   (`Pyro.Component.Info.list_values/1`) binds `name` in the whole
   template to them, by what the component declares:
 
@@ -18,28 +18,28 @@ defmodule PyroManiac.Template.Ash.Lists do
       their labels);
     * a `:sort`, `:columns` and `:selection` of a slot of entries (a
       DataTable): `name.sort` (a sort text, `sort {name.sort}`),
-      `name.columns` (the hidden columns), with `:select`,
+      `name.columns` (the hidden columns), with `:pm-selectable`,
       `name.selection` (`%{ids, all, count}`), and with an `<:expansion>`,
       `name.open` (the ids of the open rows, `table[open]=b1,b2`).
 
   Each value is kept under its own key in the URL (`?f[stage]=planned`,
   `pager=2`, `table[sort]=-brew_date`); the hidden columns and the saved
   filters are stored in the browser, under the component's module and the
-  `:as` name.
+  `:pm-bind` name.
 
   The other directives:
 
-    * `<:search name="..." label="..." :where="contains(batch_number,
-      {input})" />`, an entry of a FilterBar with `:as`: a search, typed
+    * `<:search name="..." label="..." :pm-where="contains(batch_number,
+      {input})" />`, an entry of a FilterBar with `:pm-bind`: a search, typed
       against the resource of the reads that take the filter; `{input}` is
       the text that the user types (no `{input}`: a toggle);
-    * `:field={:name}` on an entry of a DataTable with `:read`: a column of
+    * `:pm-field={:name}` on an entry of a DataTable with `:pm-read`: a column of
       the field, with its id, its label and its value (when the entry has
       no content), sortable where the read's `expose` sorts it;
-    * `:show="always|default|optional"` on an entry of a DataTable with
-      `:as`: whether the user can hide the column;
-    * `:select` on a DataTable with `:as`: the selection;
-    * `:presets="client"` on a FilterBar with `:as`: saved filters.
+    * `:pm-visibility="always|default|optional"` on an entry of a DataTable with
+      `:pm-bind`: whether the user can hide the column;
+    * `:pm-selectable` on a DataTable with `:pm-bind`: the selection;
+    * `:pm-saved-filters="client"` on a FilterBar with `:pm-bind`: saved filters.
   """
 
   alias Pyro.Template.{Attr, Component, Directive, Expr, Extension, SlotEntry, Types}
@@ -58,8 +58,8 @@ defmodule PyroManiac.Template.Ash.Lists do
   # Kinds -------------------------------------------------------------------------
 
   @doc """
-  What `:as` binds on a component of IR `ir`: `:filter`, `:page`, `:table`,
-  or nil when it declares no list value that `:as` binds.
+  What `:pm-bind` binds on a component of IR `ir`: `:filter`, `:page`, `:table`,
+  or nil when it declares no list value that `:pm-bind` binds.
   """
   def kind(nil), do: nil
 
@@ -80,18 +80,18 @@ defmodule PyroManiac.Template.Ash.Lists do
   # The binding -------------------------------------------------------------------
 
   @doc """
-  The template-wide bindings of the `:as` and `:url` directives
+  The template-wide bindings of the `:pm-bind` and `:pm-bind` directives
   (`prepare`): `{:ok, %{name => type}}` or `{:error, errors}`. A filter's
   type names the resource of the reads that take it, and their actions; a
-  `:url` value is a string.
+  `:pm-bind` value is a string.
   """
   def bindings(pairs, env) do
     reads =
       filter_reads(Enum.map(pairs, &{elem(&1, 0), %{}}) ++ fragment_directives(env))
 
     {bindings, errors} =
-      for {%Directive{name: kind, value: name} = d, node} <- pairs,
-          kind in [:as, :url],
+      for {%Directive{name: :bind, value: name} = d, node} <- pairs,
+          kind = bind_kind(node, env),
           is_atom(name),
           reduce: {%{}, []} do
         {acc, errors} ->
@@ -101,7 +101,7 @@ defmodule PyroManiac.Template.Ash.Lists do
                [
                  err(
                    d,
-                   "`:#{kind}=\"#{name}\"` takes a name that another `:as` or `:url` of this template takes; give each its own name."
+                   "`:pm-bind=\"#{name}\"` takes a name that another `:pm-bind` of this template takes; give each its own name."
                  )
                ]}
           else
@@ -130,8 +130,65 @@ defmodule PyroManiac.Template.Ash.Lists do
 
   defp binding(_node, _env, _reads), do: nil
 
-  defp binding_of(:url, node, env, _reads), do: url_binding(node, env)
-  defp binding_of(:as, node, env, reads), do: binding(node, env, reads)
+  defp binding_of(:value, node, env, _reads), do: url_binding(node, env)
+  defp binding_of(:list, node, env, reads), do: binding(node, env, reads)
+  defp binding_of(nil, _node, _env, _reads), do: nil
+
+  @doc """
+  What `:pm-bind` binds on a component (its IR, or the node, whose IR is
+  read from the compiled component): `:list` for its list values (a
+  filter, a page, a sort, a table's sort and columns), `:value` for its
+  controlled value (`list_value :selected`, a tab), or nil.
+  """
+  def bind_kind(%Component{module: module}), do: bind_kind(component_ir(module))
+  def bind_kind(%{list_values: _} = ir), do: if(kind(ir), do: :list, else: value_kind(ir))
+  def bind_kind(_), do: nil
+
+  @doc "As `bind_kind/1`, with the IR from the check's env."
+  def bind_kind(%Component{module: module}, env),
+    do: bind_kind(env[:component] && env.component.(module))
+
+  def bind_kind(_node, _env), do: nil
+
+  defp value_kind(ir) do
+    case lv(ir, :selected) do
+      %{prop: prop, event: event} when not is_nil(prop) and not is_nil(event) -> :value
+      _ -> nil
+    end
+  end
+
+  @doc """
+  Checks `:pm-bind`: the list values of a component (`check_as/3`), or its
+  controlled value (`check_url/3`).
+  """
+  def check_bind(%Directive{} = d, %Component{module: module} = node, env) do
+    case bind_kind(node, env) do
+      :list ->
+        check_as(d, node, env)
+
+      :value ->
+        check_url(d, node, env)
+
+      nil ->
+        {:error,
+         [
+           err(
+             d,
+             "#{short(module)} has nothing that `:pm-bind` binds: list values (a filter, a page, a sort, a table's sort and columns) or a controlled value (`list_value :selected`, the tab of Tabs)."
+           )
+         ]}
+    end
+  end
+
+  def check_bind(d, _node, _env),
+    do:
+      {:error,
+       [
+         err(
+           d,
+           "`:pm-bind` binds the values of a component: `<FilterBar :pm-bind=\"f\">`, `<Tabs label=\"Views\" :pm-bind=\"view\">`."
+         )
+       ]}
 
   defp url_binding(%Component{module: module}, env) do
     ir = env[:component] && env.component.(module)
@@ -169,7 +226,7 @@ defmodule PyroManiac.Template.Ash.Lists do
   end
 
   defp table_type(ir, node) do
-    select? = Enum.any?(node.ext, &(&1.name == :select))
+    select? = Enum.any?(node.ext, &(&1.name == :selectable))
 
     fields =
       for lv <- ir.list_values,
@@ -201,18 +258,18 @@ defmodule PyroManiac.Template.Ash.Lists do
 
   @doc """
   Checks the row expansions of a component that a read fills: its open
-  rows are a value of its `:as` (`table.open`, `?table[open]=b1,b2` in the
+  rows are a value of its `:pm-bind` (`table.open`, `?table[open]=b1,b2` in the
   URL), so a reload or a shared link opens them again.
   """
   def check_expansion(%Directive{} = d, %Component{module: module} = node, env) do
     ir = env[:component] && env.component.(module)
 
-    if expands?(node, ir) and not Enum.any?(node.ext, &(&1.name == :as)) do
+    if expands?(node, ir) and not Enum.any?(node.ext, &(&1.name == :bind)) do
       {:error,
        [
          err(
            d,
-           "#{short(module)} opens rows into their `<:expansion>`; its `:as` keeps the open rows in the URL (`?table[open]=...`). Add `:as=\"table\"`."
+           "#{short(module)} opens rows into their `<:expansion>`; its `:pm-bind` keeps the open rows in the URL (`?table[open]=...`). Add `:pm-bind=\"table\"`."
          )
        ]}
     else
@@ -248,8 +305,8 @@ defmodule PyroManiac.Template.Ash.Lists do
   end
 
   @doc """
-  The `:as` names of a compiled component (its IR), which a link's `with`
-  sets: `%{name => {kind, reads}}`, `kind` what `:as` binds (`kind/1`) and
+  The `:pm-bind` names of a compiled component (its IR), which a link's `with`
+  sets: `%{name => {kind, reads}}`, `kind` what `:pm-bind` binds (`kind/1`) and
   `reads` the `{resource, action}` of the reads that take a filter.
   """
   def as_names(%{template: template, fragments: fragments}) do
@@ -263,9 +320,10 @@ defmodule PyroManiac.Template.Ash.Lists do
           fragment_directives(env)
       )
 
-    for {%Directive{name: :as, value: name}, %Component{module: module}} <-
+    for {%Directive{name: :bind, value: name}, %Component{module: module}} <-
           Extension.occurrences(all),
         is_atom(name),
+        kind(component_ir(module)) != nil,
         into: %{},
         do:
           {name,
@@ -284,9 +342,9 @@ defmodule PyroManiac.Template.Ash.Lists do
   end
 
   # The directives of the template's fragments: a read in a fragment that
-  # takes `{f}` (an arg `f: {:filter, R}`) tells the FilterBar whose `:as`
-  # variable the calls pass (`<.late f={g} />`, `:as="g"`) its resource,
-  # as a read of the template does; without a call, the FilterBar `:as="f"`.
+  # takes `{f}` (an arg `f: {:filter, R}`) tells the FilterBar whose `:pm-bind`
+  # variable the calls pass (`<.late f={g} />`, `:pm-bind="g"`) its resource,
+  # as a read of the template does; without a call, the FilterBar `:pm-bind="f"`.
   defp fragment_directives(env) do
     fragments = Map.get(env, :fragments) || %{}
 
@@ -378,7 +436,7 @@ defmodule PyroManiac.Template.Ash.Lists do
 
   # Checks ------------------------------------------------------------------------
 
-  @doc "Checks `:as` on its node (`check/3`)."
+  @doc "Checks `:pm-bind` on its node (`check/3`)."
   def check_as(%Directive{value: name} = d, %Component{module: module} = node, env) do
     ir = env[:component] && env.component.(module)
 
@@ -388,7 +446,7 @@ defmodule PyroManiac.Template.Ash.Lists do
          [
            err(
              d,
-             "#{short(module)} declares no `list_value` that `:as` binds (a filter, a page, a sort, or a table's sort and columns)."
+             "#{short(module)} declares no `list_value` that `:pm-bind` binds (a filter, a page, a sort, or a table's sort and columns)."
            )
          ]}
 
@@ -409,7 +467,7 @@ defmodule PyroManiac.Template.Ash.Lists do
   end
 
   def check_as(d, _node, _env),
-    do: {:error, [err(d, "`:as` binds the list values of a component.")]}
+    do: {:error, [err(d, "`:pm-bind` binds the list values of a component.")]}
 
   defp table_props(ir) do
     for name <- [:columns, :selection],
@@ -424,11 +482,12 @@ defmodule PyroManiac.Template.Ash.Lists do
         {:ok, node}
 
       attr ->
-        {:error, [err(attr, "`:as` keeps #{what} in `#{attr.name}`; remove `#{attr.name}=...`.")]}
+        {:error,
+         [err(attr, "`:pm-bind` keeps #{what} in `#{attr.name}`; remove `#{attr.name}=...`.")]}
     end
   end
 
-  # The searches of a FilterBar: each `<:search>` entry with a `:where`.
+  # The searches of a FilterBar: each `<:search>` entry with a `:pm-where`.
   defp check_filter(d, name, node, ir, env) do
     type = Map.get(env.props, name)
     searches = for s <- node.slots, w = where_of(s), w != nil, do: {s, w}
@@ -548,7 +607,7 @@ defmodule PyroManiac.Template.Ash.Lists do
 
     cond do
       Enum.any?(s.attrs, &(&1.name == "inputs")) ->
-        {:error, [err(s, "`:where` with `{input.name}` sets `inputs`; remove `inputs=...`.")]}
+        {:error, [err(s, "`:pm-where` with `{input.name}` sets `inputs`; remove `inputs=...`.")]}
 
       Keyword.has_key?(fields, :inputs) ->
         items =
@@ -621,7 +680,7 @@ defmodule PyroManiac.Template.Ash.Lists do
 
     cond do
       Enum.any?(s.attrs, &(&1.name == "input")) ->
-        {:error, [err(s, "`:where` with `{input}` sets `input`; remove `input=...`.")]}
+        {:error, [err(s, "`:pm-where` with `{input}` sets `input`; remove `input=...`.")]}
 
       Keyword.has_key?(fields, :input) ->
         {:ok, %{s | attrs: s.attrs ++ [bool_attr("input", s)]}}
@@ -652,11 +711,11 @@ defmodule PyroManiac.Template.Ash.Lists do
     end
   end
 
-  # `:show` of the columns: the entry's `show`.
+  # `:pm-visibility` of the columns: the entry's `show`.
   defp check_shows(node, ir) do
     {slots, errors} =
       map_entries(node.slots, fn s ->
-        case Enum.find(s.ext, &(&1.name == :show)) do
+        case Enum.find(s.ext, &(&1.name == :visibility)) do
           %Directive{value: value} = d when is_atom(value) -> show_entry(s, d, value, ir)
           _ -> {:ok, s}
         end
@@ -667,7 +726,7 @@ defmodule PyroManiac.Template.Ash.Lists do
 
   defp show_entry(s, d, value, ir) do
     with {:ok, s} <- show_attr(s, d, value, ir),
-         do: {:ok, Extension.put(s, %{d | value: {:show, value}})}
+         do: {:ok, Extension.put(s, %{d | value: {:visibility, value}})}
   end
 
   # Each slot entry through `fun` (`{:ok, entry}` or `{:error, errors}`):
@@ -687,11 +746,16 @@ defmodule PyroManiac.Template.Ash.Lists do
 
     cond do
       Enum.any?(s.attrs, &(&1.name == "show")) ->
-        {:error, [err(d, "`:show` sets `show`; remove `show=...`.")]}
+        {:error, [err(d, "`:pm-visibility` sets `show`; remove `show=...`.")]}
 
       not Keyword.has_key?(fields, :show) ->
         {:error,
-         [err(d, "`<:#{s.name}>` of #{short(ir.module)} declares no `show`, which `:show` sets.")]}
+         [
+           err(
+             d,
+             "`<:#{s.name}>` of #{short(ir.module)} declares no `show`, which `:pm-visibility` sets."
+           )
+         ]}
 
       true ->
         attr = %Attr{
@@ -706,9 +770,9 @@ defmodule PyroManiac.Template.Ash.Lists do
   end
 
   @doc """
-  Checks `:url` on its node: a component that declares `list_value
+  Checks `:pm-bind` on its node: a component that declares `list_value
   :selected` (a prop and the event that changes it), such as Tabs. The
-  template does not write the prop; `:url` keeps it in the URL.
+  template does not write the prop; `:pm-bind` keeps it in the URL.
   """
   def check_url(%Directive{value: name} = d, %Component{module: module} = node, env)
       when is_atom(name) do
@@ -722,7 +786,12 @@ defmodule PyroManiac.Template.Ash.Lists do
 
           attr ->
             {:error,
-             [err(attr, "`:url` keeps the value in `#{attr.name}`; remove `#{attr.name}=...`.")]}
+             [
+               err(
+                 attr,
+                 "`:pm-bind` keeps the value in `#{attr.name}`; remove `#{attr.name}=...`."
+               )
+             ]}
         end
 
       _ ->
@@ -730,7 +799,7 @@ defmodule PyroManiac.Template.Ash.Lists do
          [
            err(
              d,
-             "#{short(module)} declares no `list_value :selected` (a prop and the event that changes it), which `:url` keeps in the URL."
+             "#{short(module)} declares no `list_value :selected` (a prop and the event that changes it), which `:pm-bind` keeps in the URL."
            )
          ]}
     end
@@ -742,37 +811,43 @@ defmodule PyroManiac.Template.Ash.Lists do
        [
          err(
            d,
-           "`:url` keeps a component's controlled value in the URL, under a name: `<Tabs label=\"Views\" :url=\"tab\">`."
+           "`:pm-bind` keeps a component's controlled value in the URL, under a name: `<Tabs label=\"Views\" :pm-bind=\"tab\">`."
          )
        ]}
 
-  @doc "Checks `:select` on its node: a DataTable with `:as` that declares a selection."
+  @doc "Checks `:pm-selectable` on its node: a DataTable with `:pm-bind` that declares a selection."
   def check_select(d, %Component{module: module} = node, env) do
     ir = env[:component] && env.component.(module)
 
     cond do
-      not Enum.any?(node.ext, &(&1.name == :as)) ->
+      not Enum.any?(node.ext, &(&1.name == :bind)) ->
         {:error,
          [
            err(
              d,
-             "`:select` binds the selection to the component's `:as` name; add `:as=\"table\"`."
+             "`:pm-selectable` binds the selection to the component's `:pm-bind` name; add `:pm-bind=\"table\"`."
            )
          ]}
 
       ir == nil or lv(ir, :selection) == nil ->
         {:error,
-         [err(d, "#{short(module)} declares no `list_value :selection`, which `:select` binds.")]}
+         [
+           err(
+             d,
+             "#{short(module)} declares no `list_value :selection`, which `:pm-selectable` binds."
+           )
+         ]}
 
       true ->
         {:ok, node}
     end
   end
 
-  def check_select(d, _node, _env), do: {:error, [err(d, "`:select` is a flag of a component.")]}
+  def check_select(d, _node, _env),
+    do: {:error, [err(d, "`:pm-selectable` is a flag of a component.")]}
 
   @doc """
-  Checks `:facets`: a FilterBar with `:as`, whose `search` entries take a
+  Checks `:pm-search-counts`: a FilterBar with `:pm-bind`, whose `search` entries take a
   `count`. The lowering finds the read that takes the filter.
   """
   def check_facets(d, %Component{module: module} = node, env) do
@@ -781,15 +856,16 @@ defmodule PyroManiac.Template.Ash.Lists do
     counts? = Enum.any?((ir && ir.slots) || [], &search_count?/1)
 
     cond do
-      not (Enum.any?(node.ext, &(&1.name == :as)) and kind(ir) == :filter) ->
-        {:error, [err(d, "`:facets` counts the searches of a FilterBar with `:as`.")]}
+      not (Enum.any?(node.ext, &(&1.name == :bind)) and kind(ir) == :filter) ->
+        {:error,
+         [err(d, "`:pm-search-counts` counts the searches of a FilterBar with `:pm-bind`.")]}
 
       not counts? ->
         {:error,
          [
            err(
              d,
-             "#{short(module)} has no `count` in its `search` entries, which `:facets` fills."
+             "#{short(module)} has no `count` in its `search` entries, which `:pm-search-counts` fills."
            )
          ]}
 
@@ -799,7 +875,9 @@ defmodule PyroManiac.Template.Ash.Lists do
   end
 
   def check_facets(d, _node, _env),
-    do: {:error, [err(d, "`:facets` counts the searches of a FilterBar with `:as`.")]}
+    do:
+      {:error,
+       [err(d, "`:pm-search-counts` counts the searches of a FilterBar with `:pm-bind`.")]}
 
   defp search_count?(%{name: :search, entry: entry}) when is_list(entry),
     do: Keyword.has_key?(entry, :count)
@@ -807,7 +885,7 @@ defmodule PyroManiac.Template.Ash.Lists do
   defp search_count?(_slot), do: false
 
   @doc """
-  Checks `:presets` on its node: a FilterBar with `:as`. `server
+  Checks `:pm-saved-filters` on its node: a FilterBar with `:pm-bind`. `server
   MyApp.FilterPreset` names a resource with `PyroManiac.FilterPresets`
   whose `for_page`, `create`, `update` and `destroy` have RPC actions; the
   directive's value becomes `{:server, resource, %{read:, create:, update:,
@@ -817,8 +895,8 @@ defmodule PyroManiac.Template.Ash.Lists do
     ir = env[:component] && env.component.(module)
 
     cond do
-      not (Enum.any?(node.ext, &(&1.name == :as)) and kind(ir) == :filter) ->
-        {:error, [err(d, "`:presets` saves the filter of a FilterBar with `:as`.")]}
+      not (Enum.any?(node.ext, &(&1.name == :bind)) and kind(ir) == :filter) ->
+        {:error, [err(d, "`:pm-saved-filters` saves the filter of a FilterBar with `:pm-bind`.")]}
 
       match?({:server, _}, d.value) ->
         {:server, resource} = d.value
@@ -832,7 +910,7 @@ defmodule PyroManiac.Template.Ash.Lists do
   end
 
   def check_presets(d, _node, _env),
-    do: {:error, [err(d, "`:presets` is a directive of a FilterBar.")]}
+    do: {:error, [err(d, "`:pm-saved-filters` is a directive of a FilterBar.")]}
 
   @preset_actions [read: :for_page, create: :create, update: :update, destroy: :destroy]
 
@@ -848,7 +926,7 @@ defmodule PyroManiac.Template.Ash.Lists do
        [
          err(
            d,
-           "`#{inspect(resource)}` is not a resource with `PyroManiac.FilterPresets`, which stores the presets: add the extension to it, or use `:presets=\"client\"`."
+           "`#{inspect(resource)}` is not a resource with `PyroManiac.FilterPresets`, which stores the presets: add the extension to it, or use `:pm-saved-filters=\"client\"`."
          )
        ]}
     end
@@ -867,11 +945,11 @@ defmodule PyroManiac.Template.Ash.Lists do
      ]}
   end
 
-  # `:field` columns --------------------------------------------------------------
+  # `:pm-column` columns --------------------------------------------------------------
 
   @doc """
-  The `:field` columns of a component with a read of `resource` (by
-  `action`): each entry with `:field` gets its `id` and `label` (when not
+  The `:pm-column` columns of a component with a read of `resource` (by
+  `action`): each entry with `:pm-column` gets its `id` and `label` (when not
   written), and its directive the field. Returns `{:ok, node}` or
   `{:error, errors}`.
   """
@@ -881,7 +959,7 @@ defmodule PyroManiac.Template.Ash.Lists do
 
     {slots, errors} =
       map_entries(node.slots, fn s ->
-        case Enum.find(s.ext, &(&1.name == :field)) do
+        case Enum.find(s.ext, &(&1.name == :column)) do
           %Directive{value: %Expr{}} = d -> field_column(s, d, resource, expose, ir)
           _ -> {:ok, s}
         end
@@ -917,9 +995,14 @@ defmodule PyroManiac.Template.Ash.Lists do
   defp field_column(_s, d, _resource, _expose, _ir),
     do:
       {:error,
-       [err(d, "`:field` names a field of the read's resource: `:field={:batch_number}`.")]}
+       [
+         err(
+           d,
+           "`:pm-column` names a field of the read's resource: `:pm-column={:batch_number}`."
+         )
+       ]}
 
-  # The `id` and `label` of a `:field` column, unless it gives them.
+  # The `id` and `label` of a `:pm-column` column, unless it gives them.
   defp column_attrs(s, d, name, fields) do
     s.attrs ++
       for {key, text} <- [id: Atom.to_string(name), label: humanize(name)],
@@ -934,7 +1017,7 @@ defmodule PyroManiac.Template.Ash.Lists do
   end
 
   @doc false
-  # A `:field` column whose component has a `:read` that did not check: the
+  # A `:pm-column` column whose component has a `:pm-read` that did not check: the
   # read has the error; the column gets its `id` and `label` to say no more.
   def failed_column(s, %Directive{value: %Expr{quoted: name}} = d, env) when is_atom(name) do
     ir = env[:component] && env[:parent] && env.component.(env.parent.module)

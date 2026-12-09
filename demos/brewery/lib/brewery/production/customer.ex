@@ -26,7 +26,7 @@ defmodule Brewery.Production.Customer do
       prefix "customer"
     end
 
-    # Customers: the counts of the quick searches (`:facets`).
+    # Customers: the counts of the quick searches (`:pm-search-counts`).
     expose :read do
       aggregate? true
       loads [:*, :shipments]

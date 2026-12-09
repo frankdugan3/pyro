@@ -48,32 +48,32 @@ defmodule Mix.Tasks.PyroManiac.Gen.PageTest do
     assert list =~ "component :batches_page do"
     assert list =~ ~s(route "/batches")
     assert list =~ "authorize_with(Batch)"
-    assert list =~ ~s(<FilterBar :as="f" />)
+    assert list =~ ~s(<FilterBar :pm-bind="f" />)
 
     assert list =~
-             ~s(<DataTable label="Batches" :read="batches <- Batch.read where {f} sort batch_number page 25">)
+             ~s(<DataTable label="Batches" :pm-read="batches <- Batch.read where {f} sort batch_number page 25">)
 
     assert list =~
-             ~s(<:col :field={:batch_number} :let={b}><Link :to="BatchPage\(id: {b.id}\)" :open="modal">{b.batch_number}</Link></:col>)
+             ~s(<:col :pm-column={:batch_number} :let={b}><Link :pm-to="BatchPage\(id: {b.id}\)" :pm-open-in="modal">{b.batch_number}</Link></:col>)
 
-    assert list =~ "<:col :field={:stage} />"
-    refute list =~ ":field={:id}"
-    refute list =~ ":field={:tags}"
-    refute list =~ ":field={:recipe_id}"
+    assert list =~ "<:col :pm-column={:stage} />"
+    refute list =~ ":pm-column={:id}"
+    refute list =~ ":pm-column={:tags}"
+    refute list =~ ":pm-column={:recipe_id}"
 
     assert list =~
-             ~s(<Button :run={create\(Batch\)} :open="modal" variant={:solid}>New batch</Button>)
+             ~s(<Button :pm-run={create\(Batch\)} :pm-open-in="modal" variant={:solid}>New batch</Button>)
 
     record = source(project, "lib/test_web/batch_page.ex")
     assert record =~ "defmodule TestWeb.BatchPage do"
     assert record =~ ~s(route "/batches/:id")
-    assert record =~ ~s(<div :get="batch <- Batch.read where id == {param\(:id\)}">)
+    assert record =~ ~s(<div :pm-get="batch <- Batch.read where id == {param\(:id\)}">)
     assert record =~ "<PageHeader title={batch.batch_number}>"
 
     assert record =~
-             ~s(<Button :run={update\(batch\)} :open="modal" variant={:solid}>Edit</Button>)
+             ~s(<Button :pm-run={update\(batch\)} :pm-open-in="modal" variant={:solid}>Edit</Button>)
 
-    assert record =~ ~s(<Button :to="BatchesPage">All batches</Button>)
+    assert record =~ ~s(<Button :pm-to="BatchesPage">All batches</Button>)
     assert record =~ ~s(<Value label="Batch number">{batch.batch_number}</Value>)
     assert record =~ ~s(<Value label="Stage">{text\(batch.stage\)}</Value>)
   end

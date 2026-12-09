@@ -16,9 +16,9 @@ defmodule BreweryWeb.ShipmentComments do
     authorize_with(Shipment)
 
     template ~PYRO"""
-    <div :get="shipment <- Shipment.read where id == {param(:id)}">
+    <div :pm-get="shipment <- Shipment.read where id == {param(:id)}">
       <PageHeader title={"Comments on " <> shipment.number} />
-      <Comments label={"Comments on " <> shipment.number} :comments={{shipment, Brewery.Production.Comment}} />
+      <Comments label={"Comments on " <> shipment.number} :pm-comments={{shipment, Brewery.Production.Comment}} />
     </div>
     """
   end

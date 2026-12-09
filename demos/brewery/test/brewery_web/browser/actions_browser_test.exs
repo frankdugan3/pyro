@@ -1,6 +1,6 @@
 defmodule BreweryWeb.Browser.ActionsBrowserTest do
   @moduledoc """
-  The actions and forms of the pages (`:run`, `:form`, `:field`, `:edit`)
+  The actions and forms of the pages (`:pm-run`, `:pm-form`, `:pm-field`, `:pm-inline-edit`)
   in headless Chromium, over the demo data: a create in a dialog, an
   action with its confirmation, an action that the actor may not run, an
   inline edit (and its end by the table: Enter keeps it, Escape drops it),
@@ -254,6 +254,7 @@ defmodule BreweryWeb.Browser.ActionsBrowserTest do
     conn
     |> visit("/batches/#{b.id}")
     |> assert_has("h1", text: b.batch_number)
+    |> click_button("Edit")
     |> fill_in("Batch number", with: "B-MUCH-TOO-LONG", exact: false)
     |> click_button("Save")
     |> assert_has(".pyro-text-input", text: "length must be")
@@ -267,9 +268,11 @@ defmodule BreweryWeb.Browser.ActionsBrowserTest do
     conn
     |> visit("/batches/#{b.id}")
     |> assert_has("h1", text: b.batch_number)
+    |> click_button("Edit")
     |> fill_in("Brew log", with: "Half way through the boil")
     |> reload_page()
     |> assert_has("h1", text: b.batch_number)
+    # The Card opens editing, with the draft.
     |> assert_has(".pyro-notice", text: "Unsaved changes restored")
     |> assert_has("textarea", value: "Half way through the boil")
   end
@@ -282,6 +285,7 @@ defmodule BreweryWeb.Browser.ActionsBrowserTest do
       conn
       |> visit("/batches/#{b.id}")
       |> assert_has("h1", text: b.batch_number)
+      |> click_button("Edit")
       |> fill_in("Brew log", with: "Mine")
 
     Ash.update!(reload(b), %{notes: "Theirs"}, actor: admin)

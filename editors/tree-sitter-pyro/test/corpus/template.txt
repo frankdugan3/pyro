@@ -1,0 +1,138 @@
+==================
+Element with text and expression
+==================
+
+<p class="lead">Hello {user.name}</p>
+
+---
+
+(template
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (text)
+    (expression
+      (expression_value))
+    (end_tag
+      (tag_name))))
+
+==================
+Void element and comment
+==================
+
+<!-- note -->
+<input autofocus>
+
+---
+
+(template
+  (comment)
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (attribute_name)))))
+
+==================
+Components, slot entries and directives
+==================
+
+<Pyro.Components.Badge :if={x.ok} variant={:solid}>
+  <:col :let={t} label="Name">{t.name}</:col>
+  <:slot name="leading" />
+</Pyro.Components.Badge>
+
+---
+
+(template
+  (element
+    (start_tag
+      (component_name)
+      (directive
+        (directive_name)
+        (expression
+          (expression_value)))
+      (attribute
+        (attribute_name)
+        (expression
+          (expression_value))))
+    (element
+      (start_tag
+        (slot_name)
+        (directive
+          (directive_name)
+          (expression
+            (expression_value)))
+        (attribute
+          (attribute_name)
+          (quoted_attribute_value
+            (attribute_value))))
+      (expression
+        (expression_value))
+      (end_tag
+        (slot_name)))
+    (element
+      (self_closing_tag
+        (slot_name)
+        (attribute
+          (attribute_name)
+          (quoted_attribute_value
+            (attribute_value)))))
+    (end_tag
+      (component_name))))
+
+==================
+Directive with holes, bare directive, fragment call
+==================
+
+<DataTable :pm-read="tests <- Test.read where {f} sort {t.sort}" :pm-selectable>
+  <.row />
+</DataTable>
+
+---
+
+(template
+  (element
+    (start_tag
+      (component_name)
+      (directive
+        (directive_name)
+        (quoted_directive_value
+          (directive_value)
+          (expression
+            (expression_value))
+          (directive_value)
+          (expression
+            (expression_value))))
+      (directive
+        (directive_name)))
+    (element
+      (self_closing_tag
+        (fragment_name)))
+    (end_tag
+      (component_name))))
+
+==================
+Nested braces and strings in expressions
+==================
+
+<b>{%{a: "}"}} &amp; a < b</b>
+
+---
+
+(template
+  (element
+    (start_tag
+      (tag_name))
+    (expression
+      (expression_value))
+    (entity)
+    (text)
+    (text)
+    (text)
+    (end_tag
+      (tag_name))))

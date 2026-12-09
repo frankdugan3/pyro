@@ -22,62 +22,62 @@ defmodule BreweryWeb.DashboardPage do
     template ~PYRO"""
     <div>
       <PageHeader title="Dashboard">
-        <:meta><AvatarStack :presence={:page} /></:meta>
+        <:meta><AvatarStack :pm-presence={:page} /></:meta>
       </PageHeader>
       <DashboardGrid size={:tile} framed={false} label="What needs attention">
         <Metric label="In production" icon="flask"
-          :aggregate="active <- count of Batch.read where stage in [:brewing, :fermenting, :conditioning, :packaging]"
-          :to="BatchesPage with f.stage in [:brewing, :fermenting, :conditioning, :packaging]" />
+          :pm-aggregate="active <- count of Batch.read where stage in [:brewing, :fermenting, :conditioning, :packaging]"
+          :pm-to="BatchesPage with f.stage in [:brewing, :fermenting, :conditioning, :packaging]" />
         <Metric label="Late batches" icon="clock" action="Review"
           higher_is_better={false} warning_at={1.0} danger_at={3.0}
-          :aggregate="late <- count of Batch.late" :to="BatchesPage with f.late? == true" />
+          :pm-aggregate="late <- count of Batch.late" :pm-to="BatchesPage with f.late? == true" />
         <Metric label="Low stock" icon="package" action="Reorder"
           higher_is_better={false} warning_at={1.0} danger_at={5.0}
-          :aggregate="low <- count of Ingredient.read where low_stock? == true"
-          :to="IngredientsPage with f.low_stock? == true" />
+          :pm-aggregate="low <- count of Ingredient.read where low_stock? == true"
+          :pm-to="IngredientsPage with f.low_stock? == true" />
         <Metric label="To approve" icon="check-circle" action="Approve"
           higher_is_better={false} warning_at={1.0}
-          :aggregate="pending <- count of Shipment.read where status == :awaiting_approval"
-          :to="ShipmentsPage with f.status == :awaiting_approval" />
+          :pm-aggregate="pending <- count of Shipment.read where status == :awaiting_approval"
+          :pm-to="ShipmentsPage with f.status == :awaiting_approval" />
       </DashboardGrid>
       <DashboardGrid>
         <DashboardTile title="Batches by stage">
-          <DonutChart label="Batches by stage" :read="stages <- Batch.read" by={:stage}
-            measure={count()} :to="BatchesPage with f" />
+          <DonutChart label="Batches by stage" :pm-read="stages <- Batch.read" by={:stage}
+            measure={count()} :pm-to="BatchesPage with f" />
         </DashboardTile>
         <DashboardTile title="Batches brewed by week">
-          <LineChart label="Batches brewed by week" :read="brewed <- Batch.read"
+          <LineChart label="Batches brewed by week" :pm-read="brewed <- Batch.read"
             by={week(:brew_date, 12)} measure={count()} />
         </DashboardTile>
         <DashboardTile title="Latest quality tests">
-          <:actions><Link :to="QualityTestsPage">View all</Link></:actions>
-          <DataTable label="Latest quality tests" :realtime="reload"
-            :read="tests <- QualityTest.read sort -tested_at limit 5">
+          <:actions><Link :pm-to="QualityTestsPage">View all</Link></:actions>
+          <DataTable label="Latest quality tests" :pm-realtime="reload"
+            :pm-read="tests <- QualityTest.read sort -tested_at limit 5">
             <:col :let={t} id="batch" label="Batch">
-              <Link :to="BatchPage(id: {t.batch.id})" :open="modal">{t.batch.batch_number}</Link>
-              <AvatarStack :presence={t.batch} />
+              <Link :pm-to="BatchPage(id: {t.batch.id})" :pm-open-in="modal">{t.batch.batch_number}</Link>
+              <AvatarStack :pm-presence={t.batch} />
             </:col>
-            <:col :let={t} id="kind" label="Test">{text(t.kind)}</:col>
+            <:col :let={t} id="kind" label="Test">{pm_text(t.kind)}</:col>
             <:col :let={t} id="passed" label="Result">
               <Badge variant={if t.passed, do: :success, else: :danger}>{if t.passed, do: "Passed", else: "Failed"}</Badge>
             </:col>
           </DataTable>
         </DashboardTile>
         <DashboardTile title="Low in stock">
-          <:actions><Link :to="IngredientsPage with f.low_stock? == true">View all</Link></:actions>
+          <:actions><Link :pm-to="IngredientsPage with f.low_stock? == true">View all</Link></:actions>
           <DataTable label="Ingredients low in stock"
-            :read="short <- Ingredient.read where low_stock? == true sort stock_kg limit 5">
+            :pm-read="short <- Ingredient.read where low_stock? == true sort stock_kg limit 5">
             <:col :let={i} id="name" label="Ingredient">{i.name}</:col>
-            <:col :field={:stock_kg} label="Stock" />
-            <:col :field={:reorder_level_kg} label="Reorder" />
+            <:col :pm-column={:stock_kg} label="Stock" />
+            <:col :pm-column={:reorder_level_kg} label="Reorder" />
           </DataTable>
         </DashboardTile>
         <DashboardTile title="Brew calendar" span={:row}>
-          <Calendar label="Brew calendar" :range={{:brew_date, :package_date}}
-            :read="brews <- Batch.read" :realtime="reload">
+          <Calendar label="Brew calendar" :pm-visible-range={{:brew_date, :package_date}}
+            :pm-read="brews <- Batch.read" :pm-realtime="reload">
             <:content :let={b}>
-              <Link :to="BatchPage(id: {b.id})" :open="modal">{b.batch_number}</Link>
-              <AvatarStack :presence={b} />
+              <Link :pm-to="BatchPage(id: {b.id})" :pm-open-in="modal">{b.batch_number}</Link>
+              <AvatarStack :pm-presence={b} />
             </:content>
           </Calendar>
         </DashboardTile>

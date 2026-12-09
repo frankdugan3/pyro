@@ -3,7 +3,7 @@ defmodule BreweryWeb.Browser.BatchBrowserTest do
   A batch's forms and actions in headless Chromium, over the demo data:
   Add test, a create whose batch is fixed (`create(QualityTest, batch_id:
   batch.id)`); the measures, inputs of the update only
-  (`action_of(form) == :update`), saved by Mod+S; and Delete, confirmed.
+  (`pm_action_of(form) == :update`), saved by Mod+S; and Delete, confirmed.
 
       mise run browsers
       npm --prefix assets run build:test
@@ -101,6 +101,9 @@ defmodule BreweryWeb.Browser.BatchBrowserTest do
       conn
       |> visit("/batches/#{first(:fermenting).id}")
       |> assert_has("h2", text: "Measures")
+      # In view mode the Card shows the values, and Edit makes them inputs.
+      |> assert_has("dt", text: "OG")
+      |> click_button("Edit")
       |> assert_has("label", text: "OG")
       |> visit("/batches")
       |> click_button("New batch")
@@ -119,6 +122,7 @@ defmodule BreweryWeb.Browser.BatchBrowserTest do
       conn
       |> visit("/batches/#{planned.id}")
       |> assert_has("h1", text: planned.batch_number)
+      |> click_button("Edit")
       |> assert_has("label", text: "Brew log")
       |> refute_has("h2", text: "Measures")
     end
@@ -128,8 +132,12 @@ defmodule BreweryWeb.Browser.BatchBrowserTest do
 
       conn
       |> visit("/batches/#{batch.id}")
+      |> click_button("Edit")
       |> fill_in("FG", with: "1.011", exact: true)
       |> click_button("form button[type=submit]", "Save")
+      # Saved, the Card is in view mode again, with the new value.
+      |> assert_has("button", text: "Edit")
+      |> assert_has("dd", text: "1.011")
 
       eventually(fn -> Decimal.equal?(reload(batch).actual_fg || 0, Decimal.new("1.011")) end)
     end
@@ -140,6 +148,7 @@ defmodule BreweryWeb.Browser.BatchBrowserTest do
       conn =
         conn
         |> visit("/batches/#{batch.id}")
+        |> click_button("Edit")
         |> fill_in("FG", with: "1.011", exact: true)
 
       # The key goes to the input that the user typed in.

@@ -1,5 +1,5 @@
 // The list values of `~PYRO` templates (PyroManiac.Template.Ash.Lists): the
-// values that a component's `:as` binds and that reads take, each kept
+// values that a component's `:pm-bind` binds and that reads take, each kept
 // under its own key in the URL, the flat form:
 //
 //   ?f[stage]=planned&f[q][by_number]=B-12   a FilterBar's filter (`createFilterValue`)
@@ -8,7 +8,7 @@
 //   &pager=2&pager[size]=50                    a Pagination's page (`createPageValue`)
 //
 // The hidden columns and the saved filters are stored in the browser, under
-// the component's module and the `:as` name (`BreweryWeb.BatchesPage:f`).
+// the component's module and the `:pm-bind` name (`BreweryWeb.BatchesPage:f`).
 //
 // A value follows the URL (Back, a link, a reload) and writes it when the
 // user changes it; a read takes it (`f.filter()`, `table.sortInput()`,
@@ -23,6 +23,7 @@ import { COMMANDS, commandAttributes, type ShortcutAttributes } from './shortcut
 import { allOf } from './read';
 import { parseSort, encodeSort, sortOf, toggleSort } from './state';
 import { setListPager } from './layers';
+import { rowView } from './rows';
 import { createPresets, type PresetsMenu, type PresetsRpc } from './presets';
 import { createConditions, createFieldCounts, type ConditionEditor, type FilterChipView } from './filter_editor';
 import type { SelectOption } from './components';
@@ -157,7 +158,7 @@ function writeStore(store: string | undefined, what: string, value: unknown): vo
   }
 }
 
-/** A value stored in the browser under the component's module and `:as` name. */
+/** A value stored in the browser under the component's module and `:pm-bind` name. */
 function createStoredValue<T>(store: string | undefined, what: string, initial: T): Owned<T> {
   const [box, setBox] = createSignal<{ v: T }>({ v: readStore<T>(store, what) ?? initial });
   const value = () => box().v;
@@ -221,9 +222,9 @@ export interface ListFilterField {
 }
 
 export interface FilterOptions {
-  /** The key in the URL: the `:as` name. */
+  /** The key in the URL: the `:pm-bind` name. */
   key: string;
-  /** The key of the saved filters: the component's module and the `:as` name. */
+  /** The key of the saved filters: the component's module and the `:pm-bind` name. */
   store?: string;
   /** The fields that conditions may name, by their Ash names. */
   fields: Record<string, ListFilterField>;
@@ -240,7 +241,7 @@ export interface FilterOptions {
   /** The FilterBar has the condition editor (`PyroManiacFilterEditor`): its chips are editable. */
   editor?: boolean;
   /**
-   * `:facets`: the aggregate of the read that takes the filter. The editor
+   * `:pm-search-counts`: the aggregate of the read that takes the filter. The editor
    * counts the values of a field with a `group` when the field opens.
    */
   facets?: { action: string; resource: string };
@@ -510,7 +511,7 @@ export interface TableSelection {
 
 const noSelection = (): TableSelection => ({ ids: [], all: false, count: 0 });
 
-// The selection of the table that follows a read (`:select`), by the read.
+// The selection of the table that follows a read (`:pm-selectable`), by the read.
 const selections = new WeakMap<object, () => TableSelection>();
 
 /**
@@ -523,17 +524,17 @@ export function pickedIds(read: object | undefined): string[] {
 }
 
 export interface TableOptions {
-  /** The key in the URL: the `:as` name (`table[sort]=-brew_date`). */
+  /** The key in the URL: the `:pm-bind` name (`table[sort]=-brew_date`). */
   key: string;
-  /** The key of the stored columns: the component's module and the `:as` name. */
+  /** The key of the stored columns: the component's module and the `:pm-bind` name. */
   store?: string;
   /** The sortable columns: the id of each to the client name of its field. */
   sort: Record<string, string>;
-  /** The columns hidden until the user shows them (`:show="optional"`). */
+  /** The columns hidden until the user shows them (`:pm-visibility="optional"`). */
   optional: string[];
   /** The ids of the columns, in the template's order. */
   columns?: string[];
-  /** The rows can be selected (`:select`). */
+  /** The rows can be selected (`:pm-selectable`). */
   select?: boolean;
   /** The rows open into their expansion (`<:expansion>`): the open rows are in the URL (`table[open]=b1,b2`). */
   expand?: boolean;
@@ -624,6 +625,11 @@ export function createTableValue(options: TableOptions): TableValue {
   const stored = createStoredValue<string[]>(options.store, 'order', []);
   const order = () => orderedColumns(options.columns ?? [], stored.value());
   const selection = createStoredValue<TableSelection>(undefined, 'selection', noSelection());
+  // A row with `selected`, read from the selection where the table reads it.
+  const selectable = rowView<any>(['selected'], (row) => {
+    const s = selection.value();
+    return s.all || s.ids.includes(row.id);
+  });
   const openKey = `${options.key}[open]`;
   const open = createUrlValue<string[]>({
     key: openKey,
@@ -689,11 +695,7 @@ export function createTableValue(options: TableOptions): TableValue {
     },
     hidden: columns.value,
     order,
-    rows: (rows) => {
-      const s = selection.value();
-      const ids = new Set(s.ids);
-      return rows.map((row) => ({ ...row, selected: s.all || ids.has(row.id) }));
-    },
+    rows: (rows) => rows.map(selectable),
     moreMatching: () => {
       const r = read();
       return r !== undefined && r.count !== undefined && r.count > r.rows.length;
@@ -721,7 +723,7 @@ export interface Page {
 }
 
 export interface PageOptions {
-  /** The key in the URL: the `:as` name (`pager=2`, `pager[size]=50`). */
+  /** The key in the URL: the `:pm-bind` name (`pager=2`, `pager[size]=50`). */
   key: string;
   /** The size of a page, unless the user chose another. */
   size: number;
@@ -845,10 +847,10 @@ function followPageLinks(router: RouterAdapter, key: string): void {
   onCleanup(() => document.removeEventListener('click', listener, true));
 }
 
-// A choice in the URL (`:url`) -----------------------------------------------------
+// A choice in the URL (`:pm-bind`) -----------------------------------------------------
 
 export interface ChoiceOptions {
-  /** The key in the URL: the `:url` name (`tab=quality`). */
+  /** The key in the URL: the `:pm-bind` name (`tab=quality`). */
   key: string;
   /** The value when the URL has none (the first tab); it is left out of the URL. */
   initial: string;
@@ -868,7 +870,7 @@ export interface ChoiceValue extends ListValue<string> {
   shortcut(value: string): ShortcutAttributes;
 }
 
-/** A controlled value of a component kept in the URL (`<Tabs :url="tab">`): the open tab, a view. */
+/** A controlled value of a component kept in the URL (`<Tabs :pm-bind="tab">`): the open tab, a view. */
 export function createChoiceValue(options: ChoiceOptions): ChoiceValue {
   const value = createUrlValue<string>({
     key: options.key,
@@ -909,7 +911,7 @@ export interface FollowOptions {
   selection?: TableValue;
 }
 
-/** Links a read to its list values (the lowering of `page {pager}`, `where {f}`, `sort {table.sort}`, `:select`). */
+/** Links a read to its list values (the lowering of `page {pager}`, `where {f}`, `sort {table.sort}`, `:pm-selectable`). */
 export function followRead<T extends { id: string }>(read: Read<T>, options: FollowOptions): void {
   const { page, resets = [], selection } = options;
   if (page) setListPager(read, page);

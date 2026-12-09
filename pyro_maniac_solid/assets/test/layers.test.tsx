@@ -1,4 +1,4 @@
-// The layers of a page (`:to ... :open="modal"`): the URL of the stack,
+// The layers of a page (`:pm-to ... :pm-open-in="modal"`): the URL of the stack,
 // the routes, record navigation, and the host that renders them.
 //
 // jsdom has no `showModal`: a stub opens the dialog with the `open`
@@ -184,7 +184,7 @@ describe('a read with a key', () => {
   });
 });
 
-describe('createChoiceValue (`:url`)', () => {
+describe('createChoiceValue (`:pm-bind`)', () => {
   it('keeps the choice in the URL, and leaves out the first', async () => {
     const { router, navigate } = fakeRouter('/batches/b1', '?tab=activity');
     const tab = createRoot(() => createChoiceValue({ key: 'tab', initial: 'quality', router }));
@@ -203,7 +203,7 @@ describe('LayerHost', () => {
     const pyro = usePyro();
     const layers = useLayers();
     const tab = createChoiceValue({ key: 'tab', initial: 'one' });
-    // The record's label titles the layer (a `:get` of a route component).
+    // The record's label titles the layer (a `:pm-get` of a route component).
     titleLayer(() => `Record ${props.params.id}`);
     return (
       <div data-testid={`page-${props.params.id}`} data-depth={layers.depth} data-count={layers.count()}>

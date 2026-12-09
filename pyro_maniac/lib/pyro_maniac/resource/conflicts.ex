@@ -16,7 +16,7 @@ defmodule PyroManiac.Resource.Conflicts do
   the version it was opened with, and the update fails with an error on
   `expected_version` when the record changed since: the form then shows
   the record's current values next to the user's. Every other update of a
-  record in the client (an inline edit, `run(...)` on an event, a card's
+  record in the client (an inline edit, `pm_run(...)` on an event, a card's
   move) sends the version of the record that it shows; on a conflict the
   record shows as it is now, and a toast lists theirs and mine with Apply
   mine again.

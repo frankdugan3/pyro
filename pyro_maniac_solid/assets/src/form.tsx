@@ -1,5 +1,5 @@
-// The forms of the Ash directives (`:form`, `:field`, `:run` with inputs,
-// `:inputs`): the state of a form of an action, its fields, its submit
+// The forms of the Ash directives (`:pm-form`, `:pm-field`, `:pm-run` with inputs,
+// `:pm-each-input`): the state of a form of an action, its fields, its submit
 // through the RPC, its errors, its draft, and its conflict check.
 //
 //   const formL12C5 = createForm({
@@ -13,7 +13,7 @@
 // reads; `formOf(values)` is the form itself, whose functions fill the
 // inputs (`text`, `errors`, `set`) and run the submit.
 
-import { createSignal, getOwner, onCleanup, runWithOwner, untrack } from 'solid-js';
+import { createEffect, createSignal, getOwner, onCleanup, runWithOwner, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { usePyro } from './context';
 import type { SelectOption } from './components';
@@ -22,8 +22,10 @@ import { allOf, refreshResource, withoutNulls } from './read';
 import { errorMessage, type ReadArgs, type RpcError, type RpcResult } from './rpc';
 import type { Selection } from './types';
 import { englishMessages, type MessageKey } from './messages';
-import { toast } from './pyro';
-import { invalidateCan } from './can';
+import { dismissToast, toast } from './pyro';
+import { canRun, invalidateCan } from './can';
+import { editStart, editStop, followLive, othersEditing } from './live';
+import type { UserSummary } from './components';
 import { changeRecord, predict, type Prediction } from './optimistic';
 import { codeOptions, shiftDecimal, unitName, type CodeKind } from './meaning';
 import { formSaveCommand } from './shortcuts';
@@ -112,6 +114,15 @@ export interface FormOptions {
   name?: string;
   /** A create whose form starts with the values of a record (`clone(b)`), read with `read`. */
   clone?: boolean;
+  /**
+   * A form on a Card (`editable`): the Card shows the record (view mode)
+   * until Edit, which shows while the actor may run the action. `channel`
+   * is the component's channel, which brings the record's changes and,
+   * with `presence`, the others who edit it; `idle` the milliseconds
+   * without input after which the user is asked whether they still edit
+   * (15 minutes by default).
+   */
+  editable?: { channel: string; presence?: boolean; idle?: number };
   /** After a successful submit. */
   onDone?: (record: Record<string, unknown> | undefined, id: string | null) => void;
   /** The calls; default the provider's. */
@@ -162,7 +173,7 @@ export interface FormHandle {
   loading(field: string): boolean;
   /** Searches the options of a field: what a search function of an adapter's Combobox returns. */
   find(field: string): (text: string) => Promise<SelectOption[]>;
-  /** The rows of a field with rows (`:inputs`), each the values of a row. */
+  /** The rows of a field with rows (`:pm-each-input`), each the values of a row. */
   rows(field: string): FormValues[];
   /** Adds a row to a field with rows. */
   add(field: string): () => void;
@@ -180,9 +191,32 @@ export interface FormHandle {
   dirty(): boolean;
   /** The notices of the form: a draft restored, a conflict, an error of the whole form. */
   notice(): JSX.Element;
+  /** On a Card (`editable`): whether it edits; always true for another form. */
+  editing(): boolean;
+  /** On a Card: whether the inputs show their values (view mode). */
+  view(): boolean;
+  /** On a Card: Edit, while the actor may run the action; undefined hides it. */
+  edit(): (() => void) | undefined;
+  /** On a Card: Save, which submits and goes back to view mode. */
+  save(): () => void;
+  /** On a Card: Cancel, which leaves the changes. */
+  cancel(): () => void;
+  /** On a Card: the errors that are no field's, at its top. */
+  formErrors(): string[];
+  /** On a Card: its notice (a change by someone else, an edit that ended), or undefined. */
+  cardNotice(): string | undefined;
+  /** On a Card: Reload, while the record changed during the edit; undefined hides it. */
+  reload(): (() => void) | undefined;
+  /** On a Card: whether it follows the others who edit the record. */
+  presence(): boolean;
+  /** On a Card: the others who edit the record. */
+  editors(): UserSummary[];
+  /** On a Card: its `start_edit` and `stop_edit`, which the form sends itself on Edit, Save and Cancel. */
+  startEdit(): () => void;
+  stopEdit(): () => void;
   /** The fields of the form (or the row). */
   specs(): Record<string, FieldSpec>;
-  /** The read of a key's options from a `:read` on its input (`pyroField`'s last argument). */
+  /** The read of a key's options from `:pm-options` on its input (`pyroField`'s last argument). */
   relate(field: string, read: RelationRead): void;
   /** The current values. */
   values(): FormValues;
@@ -219,8 +253,8 @@ export function formOf(values: FormValues | undefined | null): FormHandle {
 }
 
 /**
- * The values of the form of a record that may load later (`:form={update(batch)}`
- * under a `:get`): each read goes to `family.at(record())`, the form of the
+ * The values of the form of a record that may load later (`:pm-form={update(batch)}`
+ * under a `:pm-get`): each read goes to `family.at(record())`, the form of the
  * record as it is then. `formOf` takes them.
  */
 export function lazyForm(family: FormFamily, record?: () => { id?: string } | null | undefined, input?: () => Values): FormValues {
@@ -257,21 +291,53 @@ export type FieldMethod =
   | 'unit';
 
 /**
- * What `:field`, `:form` and `:inputs` read of a form (the lowering's
+ * What `:pm-field`, `:pm-form` and `:pm-each-input` read of a form (the lowering's
  * calls): `pyroField(form, "text", "notes")`, `pyroField(form, "rows",
  * "lines")`, `pyroField(line, "remove", "")`.
  */
 export function pyroField(values: FormValues, method: FieldMethod, field: string, relation?: RelationRead): any;
-export function pyroField(values: FormValues, method: 'onSubmit' | 'notice' | 'remove' | 'submittable' | 'shortcut', field?: string): any;
+export function pyroField(values: FormValues, method: CardMethod | 'onSubmit' | 'notice' | 'remove' | 'submittable' | 'shortcut', field?: string): any;
 export function pyroField(values: FormValues, method: string, field = '', relation?: RelationRead): any {
   // The `<form>`'s ref: Mod+S saves the focused form.
   if (method === 'shortcut') return formSaveCommand;
   if (relation) formOf(values).relate(field, relation);
   const handle = formOf(values) as unknown as Record<string, (field: string) => unknown>;
-  if (method === 'onSubmit' || method === 'notice' || method === 'remove' || method === 'submittable')
+  if (method === 'onSubmit' || method === 'notice' || method === 'remove' || method === 'submittable' || cardMethods.has(method))
     return (handle[method] as () => unknown)();
   return handle[method](field);
 }
+
+/** What `:pm-form` on a Card (`editable`) and `view` on its inputs read of the form. */
+export type CardMethod =
+  | 'editing'
+  | 'view'
+  | 'edit'
+  | 'save'
+  | 'cancel'
+  | 'formErrors'
+  | 'cardNotice'
+  | 'reload'
+  | 'presence'
+  | 'editors'
+  | 'startEdit'
+  | 'stopEdit'
+  | 'busy';
+
+const cardMethods = new Set<string>([
+  'editing',
+  'view',
+  'edit',
+  'save',
+  'cancel',
+  'formErrors',
+  'cardNotice',
+  'reload',
+  'presence',
+  'editors',
+  'startEdit',
+  'stopEdit',
+  'busy',
+]);
 
 // Values ------------------------------------------------------------------------
 
@@ -381,8 +447,8 @@ function rememberLabel(value: string, label: string): void {
 
 /**
  * The options of a `belongs_to` key: the records of `rpc` by their `label`
- * field. `filter`, `sort` and `input` come from a `:read` on the input
- * (`<Combobox :field={:brewer_id} :read="b <- Staff.read where active ==
+ * field. `filter`, `sort` and `input` come from `:pm-options` on the input
+ * (`<Combobox :pm-field={:brewer_id} :pm-options="b <- Staff.read where active ==
  * true">`, `RelationRead`).
  */
 export interface Relation {
@@ -395,7 +461,7 @@ export interface Relation {
   input?: () => Record<string, unknown> | undefined;
 }
 
-/** The read of a key's options that a `:read` on its input gives (the lowering's `optionsL12C5`). */
+/** The read of a key's options that `:pm-options` on its input gives (the lowering's `optionsL12C5`). */
 export type RelationRead = Pick<Relation, 'rpc' | 'filter' | 'sort' | 'input'>;
 
 // The arguments of a read of a key's options, with the text that a search adds.
@@ -512,7 +578,7 @@ function callsOf(given: FormCalls | undefined): FormCalls {
   return pyro.calls as unknown as FormCalls;
 }
 
-/** The forms of an action (`:form`, `:run` with inputs). Call it in a component's setup. */
+/** The forms of an action (`:pm-form`, `:pm-run` with inputs). Call it in a component's setup. */
 export function createForm(options: FormOptions): FormFamily {
   const calls = callsOf(options.calls);
   const pyro = options.calls ? undefined : usePyro();
@@ -791,6 +857,149 @@ function makeForm(
     return true;
   };
 
+  // A form on a Card (`editable`): view mode until Edit. In view mode the
+  // values follow the record; in edit mode a change by someone else shows
+  // a notice with Reload. With presence, Edit is blocked while someone
+  // else edits the record, and of two who overlap the first keeps editing.
+  // An edit without input for `idle` asks whether the user still edits,
+  // and ends a minute later. An edit that ends this way keeps its values
+  // as a draft, which the next Edit restores (`:pm-draft="recover"`).
+  const card = options.editable;
+  const [editing, setRawEditing] = createSignal(!card || draft !== null);
+  // The mode now: a write shows in the signal only after the flush.
+  let editingNow = untrack(editing);
+  const setEditing = (next: boolean) => {
+    editingNow = next;
+    setRawEditing(next);
+  };
+  const [cardNotice, setCardNotice] = createSignal<string | undefined>(undefined);
+  const [stale, setStale] = createSignal(false);
+  let kept: Values | null = null;
+  let since = 0;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  let closeTimer: ReturnType<typeof setTimeout> | undefined;
+  const idleToast = `idle:${options.key ?? options.rpc}:${id ?? 'new'}`;
+  const watched = card?.presence === true && id !== null;
+
+  const editors = (): (UserSummary & { since?: number })[] =>
+    watched
+      ? othersEditing(options.resource, options.action)
+          .filter((user) => user.ids.includes(String(id)))
+          .map((user) => ({ id: user.id, name: user.name, initials: user.initials, since: user.since ?? undefined }))
+      : [];
+
+  const reloadRecord = async () => {
+    const record = await load();
+    if (!record) return;
+    const read = recordValues(record);
+    setInitial(read);
+    setValues(read);
+    version = options.version ? record[options.version] : version;
+  };
+
+  const clearIdle = () => {
+    if (idleTimer) clearTimeout(idleTimer);
+    if (closeTimer) clearTimeout(closeTimer);
+    idleTimer = closeTimer = undefined;
+    dismissToast(idleToast);
+  };
+
+  const armIdle = () => {
+    clearIdle();
+    if (!card || !editingNow) return;
+    idleTimer = setTimeout(() => {
+      toast({
+        id: idleToast,
+        decoration: 'warning',
+        message: m('stillEditing'),
+        action: { label: m('keepEditing'), onClick: armIdle },
+        duration: 60_000,
+      });
+      closeTimer = setTimeout(() => leave(m('editEnded')), 60_000);
+    }, card.idle ?? 15 * 60_000);
+  };
+
+  const stopEditing = () => {
+    clearIdle();
+    setEditing(false);
+    setStale(false);
+    if (watched) editStop(card!.channel, options.resource, options.action);
+  };
+
+  // Ends the edit without saving: the values stay as a draft.
+  const leave = (why: string) => {
+    if (!editingNow) return;
+    kept = options.draft === 'recover' && untrack(dirty) ? untrack(values) : null;
+    setValues(untrack(initial));
+    stopEditing();
+    setCardNotice(why);
+  };
+
+  // Two who overlap: the one who started first keeps editing.
+  const yieldToFirst = (others: (UserSummary & { since?: number })[]) => {
+    if (!editingNow || !watched) return;
+    const first = others.find((user) => user.since != null && user.since < since);
+    if (first) leave(m('editingFirst', { name: first.name }));
+  };
+
+  // The edit presence: the server says when the edit started, in its time.
+  // Until it does, the edit counts as the latest one, so it yields to whoever
+  // started already; with the stamp it checks again.
+  const lock = () => {
+    since = Number.MAX_SAFE_INTEGER;
+    if (!watched) return;
+    editStart(card!.channel, options.resource, options.action, [String(id)], null, (stamp) => {
+      if (!editingNow) return;
+      since = stamp;
+      yieldToFirst(untrack(editors));
+    });
+  };
+
+  const startEditing = () => {
+    if (untrack(editors).length > 0) return;
+    setCardNotice(undefined);
+    if (kept) {
+      setValues(kept);
+      setRestored(true);
+      kept = null;
+    }
+    setEditing(true);
+    lock();
+    armIdle();
+  };
+
+  if (card && id !== null) {
+    followLive(card.channel, {
+      resource: options.resource,
+      edits: watched,
+      change: (change) => {
+        if (String(change.id) !== String(id) || change.type === 'destroy') return;
+        if (untrack(busy)) return;
+        if (editingNow) {
+          setStale(true);
+          setCardNotice(change.actor?.name ? m('changedWhileEditingBy', { name: change.actor.name }) : m('changedWhileEditing'));
+        } else {
+          void reloadRecord();
+        }
+      },
+    });
+    if (getOwner()) {
+      createEffect(() => editors(), yieldToFirst);
+      onCleanup(() => {
+        clearIdle();
+        if (editingNow && watched) editStop(card.channel, options.resource, options.action);
+      });
+    }
+    // A draft restored: the card opens editing, as after Edit.
+    if (editingNow) {
+      lock();
+      armIdle();
+    }
+  }
+
+  // Edit shows while the actor may run the action on the record.
+  const may = (): boolean => (pyro && id !== null ? canRun(pyro.companion, options.resource, options.action, String(id)) === true : id !== null);
+
   const notice = (): JSX.Element => <FormNotice handle={handle} />;
 
   // A row's handle: the same functions, on the fields of the row.
@@ -847,6 +1056,18 @@ function makeForm(
       busy,
       dirty,
       notice: () => null,
+      editing: () => handle.editing(),
+      view: () => handle.view(),
+      edit: () => handle.edit(),
+      save: () => handle.save(),
+      cancel: () => handle.cancel(),
+      formErrors: () => [],
+      cardNotice: () => undefined,
+      reload: () => undefined,
+      presence: () => false,
+      editors: () => [],
+      startEdit: () => () => undefined,
+      stopEdit: () => () => undefined,
       specs: () => inner,
       values: () => proxy,
     };
@@ -875,19 +1096,39 @@ function makeForm(
 
   const searches = new Map<string, Search>();
 
-  // The keys whose options a `:read` on their input reads (`relate`), by the
+  // The keys whose options `:pm-options` on their input reads (`relate`), by the
   // key of their search (the client name, or `lines.batchId` in a row).
   const overrides = new Map<string, { read: RelationRead; spec: FieldSpec }>();
   const related = (key: string, base: FieldSpec | undefined): FieldSpec | undefined => overrides.get(key)?.spec ?? base;
+  // Another object of the same read (the input's component rendered again,
+  // while the old one still shows) replaces the functions only: the search
+  // stays, or two inputs would reset each other's search forever.
   const relate = (key: string, base: FieldSpec | undefined, read: RelationRead) => {
-    if (overrides.get(key)?.read === read || !base?.relation) return;
-    overrides.set(key, { read, spec: { ...base, relation: { ...base.relation, ...read } } });
+    const prior = overrides.get(key);
+    if (prior?.read === read || !base?.relation) return;
+    if (prior && prior.read.rpc === read.rpc) {
+      prior.read = read;
+      return;
+    }
+    const entry = { read, spec: base };
+    const relation: Relation = {
+      ...base.relation,
+      rpc: read.rpc,
+      filter: read.filter && (() => entry.read.filter?.()),
+      sort: read.sort && (() => entry.read.sort?.()),
+      input: read.input && (() => entry.read.input?.()),
+    };
+    entry.spec = { ...base, relation };
+    overrides.set(key, entry);
     searches.delete(key);
   };
   const searchOf = (key: string, spec: FieldSpec | undefined): Search => {
     let found = searches.get(key);
     if (!found) {
-      found = createSearch(calls, spec ?? { name: key, kind: 'string', label: key });
+      // Its signals belong to the form, not to the input's computation that
+      // first reads them (an input that mounts when a Card starts editing).
+      const given = spec ?? { name: key, kind: 'string' as const, label: key };
+      found = untrack(() => runWithOwner(null, () => createSearch(calls, given)))!;
       searches.set(key, found);
     }
     return found;
@@ -913,6 +1154,7 @@ function makeForm(
     required: (field) => specOf(field)?.required ?? false,
     set: (field) => (detail) => {
       const client = clientOf(field);
+      if (card) armIdle();
       update({ ...now(), [client]: detailValue(detail) });
       if (errors()[client]) {
         const { [client]: _dropped, ...rest } = errors();
@@ -943,6 +1185,39 @@ function makeForm(
     busy,
     dirty,
     notice,
+    editing,
+    view: () => card !== undefined && !editing(),
+    edit: () => (card && !editing() && may() ? startEditing : undefined),
+    save: () => () => {
+      void submit().then((done) => {
+        if (done && card) stopEditing();
+      });
+    },
+    cancel: () => () => {
+      if (storeKey) clearDraft(storeKey);
+      kept = null;
+      setRestored(false);
+      setErrors({});
+      setBase([]);
+      setValues(untrack(initial));
+      stopEditing();
+      setCardNotice(undefined);
+      if (untrack(stale)) void reloadRecord();
+    },
+    formErrors: () => base(),
+    cardNotice: () => cardNotice(),
+    reload: () =>
+      stale()
+        ? () => {
+            setStale(false);
+            setCardNotice(undefined);
+            void reloadRecord();
+          }
+        : undefined,
+    presence: () => watched,
+    editors: () => editors().map(({ id: user, name, initials }) => ({ id: user, name, initials })),
+    startEdit: () => () => undefined,
+    stopEdit: () => () => undefined,
     specs: () => specs,
     relate: (field, read) => relate(clientOf(field), baseSpecOf(field), read),
     values: () => proxy,
@@ -953,13 +1228,14 @@ function makeForm(
       if (typeof property !== 'string') return undefined;
       const spec = specs[property];
       if (spec) return forTemplate(spec, values()[property]);
-      // The form's action (`action_of(form) == :update` in a fragment of
+      // The form's action (`pm_action_of(form) == :update` in a fragment of
       // several actions): a key that no input has.
       return property === '$action' ? options.action : undefined;
     },
   });
   handles.set(proxy, handle);
   internals.set(handle, {
+    card: card !== undefined,
     restored,
     discard: () => {
       if (storeKey) clearDraft(storeKey);
@@ -1040,6 +1316,8 @@ function readFields(specs: Record<string, FieldSpec>, allRows = false): Selectio
 }
 
 interface Internals {
+  /** A form on a Card, which shows the errors of the whole form itself. */
+  card: boolean;
   restored: () => boolean;
   discard: () => void;
   conflict: () => Conflict | null;
@@ -1094,7 +1372,7 @@ function FormNotice(props: { handle: FormHandle }): JSX.Element {
           </ul>
         </ui.Notice>
       ) : null}
-      {inner.base().length > 0 ? (
+      {inner.base().length > 0 && !inner.card ? (
         <ui.Notice decoration="danger" title={inner.m('notSaved')}>
           {inner.base().join(' ')}
         </ui.Notice>
@@ -1105,7 +1383,7 @@ function FormNotice(props: { handle: FormHandle }): JSX.Element {
 
 // Steps ------------------------------------------------------------------------------
 
-/** A step of a form (`:steps`): its value, its label, and the server names of its inputs. */
+/** A step of a form (`:pm-steps`): its value, its label, and the server names of its inputs. */
 export interface StepSpec {
   value: string;
   label?: string | null;
@@ -1265,7 +1543,7 @@ function makeSteps(handle: FormHandle, steps: StepSpec[], pyro: ReturnType<typeo
 
 let idCounter = 0;
 
-/** The inputs of a form's fields, each by its kind (the form of `:run` without a fragment). */
+/** The inputs of a form's fields, each by its kind (the form of `:pm-run` without a fragment). */
 export function DefaultFields(props: { form: FormValues }): JSX.Element {
   const handle = formOf(props.form);
   return <>{Object.entries(handle.specs()).map(([client, spec]) => <FieldInput handle={handle} field={client} spec={spec} />)}</>;

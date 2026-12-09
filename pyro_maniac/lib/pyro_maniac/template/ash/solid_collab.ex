@@ -1,6 +1,6 @@
 defmodule PyroManiac.Template.Ash.SolidCollab do
   @moduledoc """
-  The Solid lowering of `:comments`, `:activity` and `:notifications`
+  The Solid lowering of `:pm-comments`, `:pm-activity` and `:pm-notifications`
   (`PyroManiac.Template.Ash.Collab`), through the runtime of
   `pyro-maniac-solid` (`collab.ts`):
 
@@ -15,14 +15,14 @@ defmodule PyroManiac.Template.Ash.SolidCollab do
 
   With files, also `pendingFiles`, `onAttach` and `onRemoveFile`.
 
-  `:comments` on a component without a composer (Timeline) is
+  `:pm-comments` on a component without a composer (Timeline) is
   `createCommentEvents({resource, parent, rpc: "batchThread", channel,
-  record})` with `items` and `busy`; `:activity` is
+  record})` with `items` and `busy`; `:pm-activity` is
   `createActivity({resource, versions: {resource, rpc, source, named, mode,
   actor, fields, actions}, files: {rpc, id, files: [{field, action, id, at,
   blob, name}]}, comments: {resource, parent, rpc}, channel, record})` (each
   of versions, files and comments may be null) with `items` and `busy`;
-  `:notifications` is `createNotifications({...,
+  `:pm-notifications` is `createNotifications({...,
   subjects: [{field: "batchId", route: "/batches/:id"}]})` with `items`,
   `busy`, `onRead` and `onReadAll`.
   """
@@ -44,7 +44,7 @@ defmodule PyroManiac.Template.Ash.SolidCollab do
     notifications: [{"read", "onRead"}, {"read_all", "onReadAll"}]
   }
 
-  @doc "Lowers `:comments` and `:notifications`."
+  @doc "Lowers `:pm-comments` and `:pm-notifications`."
   def lower(%Directive{value: %Expr{typed: typed}} = d, node, ctx) when is_tuple(typed) do
     const = Solid.const(d)
     kind = elem(typed, 0)

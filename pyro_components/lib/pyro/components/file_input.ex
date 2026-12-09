@@ -62,7 +62,7 @@ defmodule Pyro.Components.FileInput do
     end
 
     announce :refused
-    field on: :control, frame: Pyro.Components.Field, describe: :browse
+    field :control, frame: Pyro.Components.Field, describe: :browse
     form_field name: :name, errors: :errors
 
     template ~PYRO"""

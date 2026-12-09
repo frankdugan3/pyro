@@ -1,17 +1,17 @@
 defmodule PyroManiac.Template.Ash.Collab do
   @moduledoc """
-  The checks of `:comments`, `:activity` and `:notifications`
+  The checks of `:pm-comments`, `:pm-activity` and `:pm-notifications`
   (`PyroManiac.Template.Ash`): the comments on a record and the user's
   notifications. A directive validates the resource that it names (written
   whole, `MyApp.Production.Comment`): it has the extension, and a
   relationship to the record (to each subject).
 
-  `:comments={batch}` finds the comment resource by a `has_many` of the
+  `:pm-comments={batch}` finds the comment resource by a `has_many` of the
   record's resource to a resource with `PyroManiac.Comments`;
-  `:comments={{batch, MyApp.Comment}}` names it.
+  `:pm-comments={{batch, MyApp.Comment}}` names it.
 
     * On a component with a `post` event (Comments),
-      `<Comments label="Comments" :comments={batch} />` fills the
+      `<Comments label="Comments" :pm-comments={batch} />` fills the
       component's `collection` with the thread of the record (the `thread`
       action of the comment resource; each body as sanitized HTML,
       `body_html`), its `people` with the users that match the `@` query
@@ -23,9 +23,9 @@ defmodule PyroManiac.Template.Ash.Collab do
       `PyroManiac.Storage.Plug` (`upload`), `pending_files` shows them, and
       `post` attaches the uploaded ones (`PyroManiac.Storage.AttachBlobs`).
     * On another component (Timeline), `<Timeline label="Comments"
-      :comments={batch} />` fills its `collection` with the comments as
+      :pm-comments={batch} />` fills its `collection` with the comments as
       events (`id`, `date`, `label`), oldest first, and its `busy`.
-    * `<Timeline label="Activity" :activity={batch} />` fills its
+    * `<Timeline label="Activity" :pm-activity={batch} />` fills its
       `collection` with the record's activity, oldest first: its changes
       (the AshPaperTrail versions of its resource: who ran which action,
       and what changed, by the labels of the fields and of the enum
@@ -35,13 +35,13 @@ defmodule PyroManiac.Template.Ash.Collab do
       `actor:` resource through the RPC of its primary read; else
       "recipe.pdf attached") and
       its comments (when its resource has a comment resource, or
-      `:activity={{batch, MyApp.Comment}}` names it). The version
+      `:pm-activity={{batch, MyApp.Comment}}` names it). The version
       resource is exposed (`expose :read`, through `version_extensions`
       and a mixin) and its read loads the actor. The attachment resource
-      has `create_timestamp :inserted_at, public?: true` (AshStorage adds
-      no timestamp), and the `expose :read` of the record's resource loads
+      has `create_timestamp :inserted_at, public?: true` (AshStorage's own
+      `inserted_at` is private), and the `expose :read` of the record's resource loads
       the attachments.
-    * `<Notifications :notifications={{[batch: BatchPage], MyApp.Notification}} />`
+    * `<Notifications :pm-notifications={{[batch: BatchPage], MyApp.Notification}} />`
       fills the component's `collection` with the user's unread
       notifications (the `unread` action, `PyroManiac.Notifications`); a
       notification about a record opens the page that the keyword names
@@ -89,7 +89,7 @@ defmodule PyroManiac.Template.Ash.Collab do
                    status: {:enum, [:uploading, :ready, :failed]}
                  ]}
 
-  @doc "The type of the state of `:comments`."
+  @doc "The type of the state of `:pm-comments`."
   def comments_state,
     do:
       {:map,
@@ -101,13 +101,13 @@ defmodule PyroManiac.Template.Ash.Collab do
          busy: :boolean
        ]}
 
-  @doc "The type of the state of `:comments` on a component without a composer (Timeline)."
+  @doc "The type of the state of `:pm-comments` on a component without a composer (Timeline)."
   def events_state, do: {:map, [items: {:list, @event}, busy: :boolean]}
 
-  @doc "The type of the state of `:notifications`."
+  @doc "The type of the state of `:pm-notifications`."
   def notifications_state, do: {:map, [items: {:list, @notification}, busy: :boolean]}
 
-  @doc "Checks `:comments={record}` (or `{{record, CommentResource}}`)."
+  @doc "Checks `:pm-comments={record}` (or `{{record, CommentResource}}`)."
   def check_comments(%Directive{value: %Expr{} = e} = d, %Component{} = node, env) do
     {record, named} =
       case e.quoted do
@@ -130,7 +130,7 @@ defmodule PyroManiac.Template.Ash.Collab do
     do:
       error(
         d,
-        "`:comments` takes a record, on a component: `<Comments :comments={batch} />`, or `:comments={{batch, MyApp.Production.Comment}}`."
+        "`:pm-comments` takes a record, on a component: `<Comments :pm-comments={batch} />`, or `:pm-comments={{batch, MyApp.Production.Comment}}`."
       )
 
   defp fill_thread(d, node, env, te, comments, resource, prop, events) do
@@ -166,7 +166,7 @@ defmodule PyroManiac.Template.Ash.Collab do
   end
 
   @doc """
-  Checks `:activity={record}` (or `{{record, CommentResource}}`): the
+  Checks `:pm-activity={record}` (or `{{record, CommentResource}}`): the
   record's AshPaperTrail versions, its AshStorage files and its comments, as
   the events of a component's `collection` (a Timeline).
   """
@@ -200,7 +200,7 @@ defmodule PyroManiac.Template.Ash.Collab do
     do:
       error(
         d,
-        "`:activity` takes a record, on a component: `<Timeline :activity={batch} />`, or `:activity={{batch, MyApp.Production.Comment}}`."
+        "`:pm-activity` takes a record, on a component: `<Timeline :pm-activity={batch} />`, or `:pm-activity={{batch, MyApp.Production.Comment}}`."
       )
 
   # The comments of an activity: the named comment resource, else the one of
@@ -216,7 +216,7 @@ defmodule PyroManiac.Template.Ash.Collab do
       {:error, _} ->
         error(
           d,
-          "#{Schema.short(resource)} has no versions (AshPaperTrail), no files (AshStorage) and no comments (a `has_many` to a resource with `PyroManiac.Comments`), which `:activity` shows."
+          "#{Schema.short(resource)} has no versions (AshPaperTrail), no files (AshStorage) and no comments (a `has_many` to a resource with `PyroManiac.Comments`), which `:pm-activity` shows."
         )
     end
   end
@@ -341,7 +341,7 @@ defmodule PyroManiac.Template.Ash.Collab do
 
   # The files of the record (its AshStorage attachments, read through the
   # exposed read of its resource), as events: which file, when (the
-  # attachment's `inserted_at`, which AshStorage does not add), and the
+  # attachment's `inserted_at`, which the app makes public), and the
   # blob's metadata, whose mark (`pyro_maniac_uploader`, `PyroManiac.Storage`)
   # is the id of who attached it, named by `uploader`. Nil without
   # attachments.
@@ -441,16 +441,10 @@ defmodule PyroManiac.Template.Ash.Collab do
       %{public?: true} ->
         :ok
 
-      %{} ->
+      _private_or_none ->
         error(
           d,
-          "The files of #{Schema.short(resource)} (#{code_list(names)}) show in its activity by the time they were attached, which the client cannot read: add `public?: true` to `create_timestamp :inserted_at` of #{inspect(attachment)}."
-        )
-
-      nil ->
-        error(
-          d,
-          "The files of #{Schema.short(resource)} (#{code_list(names)}) show in its activity by the time they were attached, which AshStorage does not keep: add `create_timestamp :inserted_at, public?: true` to the attributes of #{inspect(attachment)}, and generate its migration."
+          "The files of #{Schema.short(resource)} (#{code_list(names)}) show in its activity by the time they were attached, which the client cannot read (AshStorage's own `inserted_at` is private): add `create_timestamp :inserted_at, public?: true` to the attributes of #{inspect(attachment)}."
         )
     end
   end
@@ -480,7 +474,7 @@ defmodule PyroManiac.Template.Ash.Collab do
 
   defp code_list(names), do: Enum.map_join(names, ", ", &"`#{&1}`")
 
-  @doc "Checks `:notifications={{[subject: Page], NotificationResource}}`."
+  @doc "Checks `:pm-notifications={{[subject: Page], NotificationResource}}`."
   def check_notifications(
         %Directive{value: %Expr{quoted: {quoted, named}} = e} = d,
         %Component{} = node,
@@ -504,7 +498,7 @@ defmodule PyroManiac.Template.Ash.Collab do
     do:
       error(
         d,
-        "`:notifications` takes the pages of the subjects and the notification resource, on a component: `<Notifications :notifications={{[batch: BatchPage], MyApp.Production.Notification}} />`."
+        "`:pm-notifications` takes the pages of the subjects and the notification resource, on a component: `<Notifications :pm-notifications={{[batch: BatchPage], MyApp.Production.Notification}} />`."
       )
 
   # The record ------------------------------------------------------------------------
@@ -515,7 +509,7 @@ defmodule PyroManiac.Template.Ash.Collab do
         nil ->
           error(
             d,
-            "`:#{d.name}` takes a record of a resource: the record of a `:get` (`:#{d.name}={batch}`)."
+            "`:pm-#{d.name}` takes a record of a resource: the record of a `:pm-get` (`:pm-#{d.name}={batch}`)."
           )
 
         resource ->
@@ -540,7 +534,7 @@ defmodule PyroManiac.Template.Ash.Collab do
       module == nil ->
         error(
           d,
-          "`:#{d.name}` names the #{what} resource second, written whole: `MyApp.Production.#{String.capitalize(what)}`."
+          "`:pm-#{d.name}` names the #{what} resource second, written whole: `MyApp.Production.#{String.capitalize(what)}`."
         )
 
       not Schema.resource?(module) ->
@@ -628,7 +622,7 @@ defmodule PyroManiac.Template.Ash.Collab do
     }
   end
 
-  # The comment resource of `:comments`: the one that it names, else the one
+  # The comment resource of `:pm-comments`: the one that it names, else the one
   # that a `has_many` of the record's resource leads to; it has comments on
   # the record's resource.
   defp comment_resource(d, nil, resource) do
@@ -643,7 +637,7 @@ defmodule PyroManiac.Template.Ash.Collab do
       nil ->
         error(
           d,
-          "#{Schema.short(resource)} has no `has_many` to a comment resource (`PyroManiac.Comments`): add one, or name the comment resource: `:comments={{batch, MyApp.Production.Comment}}`."
+          "#{Schema.short(resource)} has no `has_many` to a comment resource (`PyroManiac.Comments`): add one, or name the comment resource: `:pm-comments={{batch, MyApp.Production.Comment}}`."
         )
 
       comments ->
@@ -728,7 +722,7 @@ defmodule PyroManiac.Template.Ash.Collab do
     do:
       error(
         d,
-        "`:notifications` takes a keyword of the subjects and their pages: `:notifications={[batch: BatchPage]}`."
+        "`:pm-notifications` takes a keyword of the subjects and their pages: `:pm-notifications={[batch: BatchPage]}`."
       )
 
   defp page_module(module) when is_atom(module) and module not in [nil, true, false], do: module
@@ -743,16 +737,16 @@ defmodule PyroManiac.Template.Ash.Collab do
 
     cond do
       ir == nil ->
-        error(d, "#{name} is not a component that `:#{d.name}` knows.")
+        error(d, "#{name} is not a component that `:pm-#{d.name}` knows.")
 
       ir.collections == [] ->
-        error(d, "#{name} declares no `collection`, which `:#{d.name}` fills.")
+        error(d, "#{name} declares no `collection`, which `:pm-#{d.name}` fills.")
 
       true ->
         prop = Atom.to_string(hd(ir.collections).name)
 
         if Enum.any?(node.attrs, &(&1.name == prop)),
-          do: error(d, "`:#{d.name}` fills `#{prop}` of #{name}; remove `#{prop}=...`."),
+          do: error(d, "`:pm-#{d.name}` fills `#{prop}` of #{name}; remove `#{prop}=...`."),
           else: {:ok, prop}
     end
   end

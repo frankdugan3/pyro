@@ -14,6 +14,10 @@ defmodule Pyro.Studio.Highlight.Pyro do
       `line_numbers: true` adds the gutter of the code tabs.
     * `template?/1` tells whether Elixir source has one of the sigils.
 
+  A directive and a function of a template carry their doc as a hover
+  (`title`, `Pyro.Studio.Directives.annotate/2`); `hover: false` leaves
+  it out.
+
   The lexer is part of `pyro`, which Studio has in dev and test only; without
   it, `available?/0` is false and callers highlight plain Elixir.
   """
@@ -62,6 +66,11 @@ defmodule Pyro.Studio.Highlight.Pyro do
       end)
 
     pre_class = Enum.join(["lumis" | List.wrap(opts[:pre_class])], " ")
+
+    body =
+      if opts[:hover] == false,
+        do: String.replace(body, " data-expr>", ">"),
+        else: Pyro.Studio.Directives.annotate(body)
 
     ~s(<pre class="#{pre_class}"><code class="language-#{language}" translate="no" tabindex="0">) <>
       body <> "</code></pre>"
@@ -130,7 +139,7 @@ defmodule Pyro.Studio.Highlight.Pyro do
       for {at, a, b} <- starts,
           {x, y, scope} <- elixir,
           x < at + (b - a) and y > at,
-          do: {a + max(x, at) - at, a + min(y, at + (b - a)) - at, scope}
+          do: {a + max(x, at) - at, a + min(y, at + (b - a)) - at, expr_scope(scope)}
 
     tokens
     |> Enum.reject(&match?({_, _, :elixir}, &1))
@@ -197,11 +206,26 @@ defmodule Pyro.Studio.Highlight.Pyro do
     events |> Enum.reverse() |> List.flatten() |> Kernel.++(tail)
   end
 
+  # The operators, keywords and calls of a template's expressions render
+  # as Lumis's, marked `data-expr`, so the hover of an operator
+  # (`Pyro.Studio.Directives.annotate/2`) goes only on an expression's, not
+  # on the CSS's (`>`) or the Elixir's around the sigils (`|>`).
+  @expr_scopes ~w(operator keyword.operator keyword function.call)
+
+  defp expr_scope(scope) when scope in @expr_scopes, do: "pyro.expr." <> scope
+  defp expr_scope(scope), do: scope
+
   defp attrs do
     case :persistent_term.get({__MODULE__, :attrs}, nil) do
       nil ->
         attrs =
           Map.new(HTML.classes(), fn {scope, _} -> {scope, HTML.span_linked_attrs(scope)} end)
+          |> Map.merge(
+            Map.new(
+              @expr_scopes,
+              &{"pyro.expr." <> &1, HTML.span_linked_attrs(&1) <> " data-expr"}
+            )
+          )
 
         :persistent_term.put({__MODULE__, :attrs}, attrs)
         attrs

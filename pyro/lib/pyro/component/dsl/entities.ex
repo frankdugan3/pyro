@@ -124,6 +124,27 @@ defmodule Pyro.Component.Dsl.Range do
   ]
 end
 
+defmodule Pyro.Component.Dsl.Editable do
+  @moduledoc false
+  defstruct [
+    :name,
+    :edit,
+    :save,
+    :cancel,
+    :busy,
+    :errors,
+    :notice,
+    :reload,
+    :presence,
+    :__spark_metadata__
+  ]
+end
+
+defmodule Pyro.Component.Dsl.EditPresence do
+  @moduledoc false
+  defstruct [:prop, :editors, :start, :stop, :__spark_metadata__]
+end
+
 defmodule Pyro.Component.Dsl.Measure do
   @moduledoc false
   defstruct [:name, :by, :__spark_metadata__]
@@ -324,7 +345,18 @@ end
 
 defmodule Pyro.Component.Dsl.Field do
   @moduledoc false
-  defstruct [:on, :frame, :describe, :__spark_metadata__, inline: false, group: false, also: []]
+  defstruct [
+    :on,
+    :frame,
+    :describe,
+    :view,
+    :display,
+    :masked,
+    :__spark_metadata__,
+    inline: false,
+    group: false,
+    also: []
+  ]
 end
 
 defmodule Pyro.Component.Dsl.KeepFocus do

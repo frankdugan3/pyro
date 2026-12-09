@@ -8,7 +8,7 @@ defmodule PyroManiac.Localize do
   (a number in the type's `base_unit`, loaded as a `%Localize.Unit{}`), a
   `:territory`, a `:currency_code`, a `:locale`, a `:timezone` (codes, as
   strings), a `:rating` (`out_of`). PyroManiac formats and edits such a
-  field by its meaning (`meaning/2`): a `:field` column and `text(...)`
+  field by its meaning (`meaning/2`): a `:pm-column` column and `pm_text(...)`
   show a percentage as a percent, a unit with its unit, a code by its
   localized name; a form's input of a unit shows the unit, a code is a
   Select of the localized names.

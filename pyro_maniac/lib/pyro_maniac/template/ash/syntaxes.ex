@@ -1,8 +1,8 @@
 defmodule PyroManiac.Template.Ash.ReadSyntax do
   @moduledoc """
-  The syntax of `:read` (`PyroManiac.Template.Ash.Query`):
+  The syntax of `:pm-read` (`PyroManiac.Template.Ash.Query`):
 
-      :read="batches <- Batch.read where stage != :dumped sort -batch_number page {pager}"
+      :pm-read="batches <- Batch.read where stage != :dumped sort -batch_number page {pager}"
   """
   use Pyro.Template.Syntax
 
@@ -20,10 +20,10 @@ end
 
 defmodule PyroManiac.Template.Ash.GetSyntax do
   @moduledoc """
-  The syntax of `:get` (`PyroManiac.Template.Ash.Query`), a source and an
+  The syntax of `:pm-get` (`PyroManiac.Template.Ash.Query`), a source and an
   optional `where`:
 
-      :get="batch <- Batch.read where id == {id}"
+      :pm-get="batch <- Batch.read where id == {id}"
   """
   use Pyro.Template.Syntax
 
@@ -41,19 +41,19 @@ end
 
 defmodule PyroManiac.Template.Ash.To do
   @moduledoc """
-  A link's target (`:to`): the target component with its route params, and
-  after `with` the values of the target's components, by their `:as`
+  A link's target (`:pm-to`): the target component with its route params, and
+  after `with` the values of the target's components, by their `:pm-bind`
   names, in the `where` syntax of a read:
 
-      :to="BatchPage(id: {b.id})"
-      :to="QualityTestsPage with f.batch_id == {b.id}"
+      :pm-to="BatchPage(id: {b.id})"
+      :pm-to="QualityTestsPage with f.batch_id == {b.id}"
 
   `target` is the alias as written (`["BatchPage"]`), `module` the alias
   expanded by the template module's `alias`es, `params` the route params
   (`[{name, value}]`, values as in `PyroManiac.Template.Ash.Query`), `with`
   nil or a condition. `check` fills `resolved`.
 
-  A path is a route of the server, not of the app (`:to="/sign-out"`):
+  A path is a route of the server, not of the app (`:pm-to="/sign-out"`):
   `server` is the path, and the link loads it in full, past the app's
   router.
   """
@@ -61,13 +61,13 @@ defmodule PyroManiac.Template.Ash.To do
 end
 
 defmodule PyroManiac.Template.Ash.ToSyntax do
-  @moduledoc "The syntax of `:to` (`PyroManiac.Template.Ash.To`)."
+  @moduledoc "The syntax of `:pm-to` (`PyroManiac.Template.Ash.To`)."
   use Pyro.Template.Syntax
 
   alias PyroManiac.Template.Ash.{Query, To}
 
   @impl true
-  # A route of the server: a path, with no holes (`:to="/sign-out"`).
+  # A route of the server: a path, with no holes (`:pm-to="/sign-out"`).
   def parse([{:text, text, _pos}] = parts, ctx) when is_binary(text) do
     case String.trim(text) do
       "/" <> _ = path -> server_path(path, ctx)
@@ -81,7 +81,8 @@ defmodule PyroManiac.Template.Ash.ToSyntax do
     if Regex.match?(~r{^/[A-Za-z0-9_\-./~]*$}, path),
       do: {:ok, %To{server: path, at: Syntax.position(ctx, 0)}},
       else:
-        {:error, "A route of the server is a path without spaces or values: `:to=\"/sign-out\"`.",
+        {:error,
+         "A route of the server is a path without spaces or values: `:pm-to=\"/sign-out\"`.",
          Syntax.position(ctx, 0)}
   end
 
@@ -174,7 +175,7 @@ defmodule PyroManiac.Template.Ash.ToSyntax do
 end
 
 defmodule PyroManiac.Template.Ash.OpenSyntax do
-  @moduledoc "The syntax of `:open`: `page`, `modal` or `drawer`."
+  @moduledoc "The syntax of `:pm-open-in`: `page`, `modal` or `drawer`."
   use Pyro.Template.Syntax
 
   @values ~w(page modal drawer)
@@ -188,13 +189,13 @@ defmodule PyroManiac.Template.Ash.OpenSyntax do
     else
       lead = byte_size(text) - byte_size(String.trim_leading(text))
 
-      {:error, "`:open` is `page`, `modal` or `drawer`, not `#{value}`.",
+      {:error, "`:pm-open-in` is `page`, `modal` or `drawer`, not `#{value}`.",
        Syntax.position(ctx, pos.offset + lead)}
     end
   end
 
   def parse(_parts, ctx),
-    do: {:error, "`:open` is `page`, `modal` or `drawer`.", Syntax.position(ctx, 0)}
+    do: {:error, "`:pm-open-in` is `page`, `modal` or `drawer`.", Syntax.position(ctx, 0)}
 
   @impl true
   def format(value, _opts), do: [Atom.to_string(value)]
@@ -239,10 +240,10 @@ defmodule PyroManiac.Template.Ash.WordSyntax do
   end
 end
 
-defmodule PyroManiac.Template.Ash.AsSyntax do
+defmodule PyroManiac.Template.Ash.BindSyntax do
   @moduledoc """
-  The syntax of `:as`: the name that binds a component's list values in
-  the whole template, `:as="f"`.
+  The syntax of `:pm-bind`: the name that binds a component's values in
+  the whole template, `:pm-bind="f"`.
   """
   use Pyro.Template.Syntax
 
@@ -255,7 +256,7 @@ defmodule PyroManiac.Template.Ash.AsSyntax do
         do: {:ok, String.to_atom(value)},
         else:
           {:error,
-           "`:as` is a name in lower case, such as `:as=\"f\"`#{if value != "", do: ", not `#{value}`", else: ""}."}
+           "`:pm-bind` is a name in lower case, such as `:pm-bind=\"f\"`#{if value != "", do: ", not `#{value}`", else: ""}."}
     end)
   end
 
@@ -268,7 +269,13 @@ end
 
 defmodule PyroManiac.Template.Ash.ChoiceSyntax do
   @moduledoc false
-  # `:show` and `:presets`: one word of a list.
+  # `:pm-visibility` and `:pm-draft`: one word of a list.
+  @doc "The values as text: `` `a`, `b` or `c` ``."
+  def choices(values) do
+    {init, [last]} = values |> Enum.map(&"`#{&1}`") |> Enum.split(-1)
+    if init == [], do: last, else: Enum.join(init, ", ") <> " or " <> last
+  end
+
   defmacro __using__(opts) do
     quote bind_quoted: [opts: opts] do
       use Pyro.Template.Syntax
@@ -285,7 +292,7 @@ defmodule PyroManiac.Template.Ash.ChoiceSyntax do
             do: {:ok, String.to_atom(value)},
             else:
               {:error,
-               "`:#{@directive}` is #{Enum.map_join(@values, ", ", &"`#{&1}`")}#{if value != "", do: ", not `#{value}`", else: ""}."}
+               "`:pm-#{@directive}` is #{PyroManiac.Template.Ash.ChoiceSyntax.choices(@values)}#{if value != "", do: ", not `#{value}`", else: ""}."}
         end)
       end
 
@@ -298,144 +305,71 @@ defmodule PyroManiac.Template.Ash.ChoiceSyntax do
   end
 end
 
-defmodule PyroManiac.Template.Ash.ShowSyntax do
-  @moduledoc "The syntax of `:show`: `always`, `default` or `optional`."
-  use PyroManiac.Template.Ash.ChoiceSyntax, directive: :show, values: ~w(always default optional)
+defmodule PyroManiac.Template.Ash.VisibilitySyntax do
+  @moduledoc "The syntax of `:pm-visibility`: `always`, `default` or `optional`."
+  use PyroManiac.Template.Ash.ChoiceSyntax,
+    directive: :visibility,
+    values: ~w(always default optional)
 end
 
-defmodule PyroManiac.Template.Ash.PresetsSyntax do
+defmodule PyroManiac.Template.Ash.DraftSyntax do
+  @moduledoc "The syntax of `:pm-draft`: `recover`, `guard` or `discard`."
+  use PyroManiac.Template.Ash.ChoiceSyntax, directive: :draft, values: ~w(recover guard discard)
+end
+
+defmodule PyroManiac.Template.Ash.DurationSyntax do
   @moduledoc """
-  The syntax of `:presets`: `client` (the value is `:client`), or `server`
-  and the preset resource (`server MyApp.FilterPreset`, an alias of the
-  template's module; the value is `{:server, module}`).
+  The syntax of `:pm-edit-idle`: a whole number and a unit, `s`, `m` or
+  `h` (`90s`, `30m`, `1h`). The value is the duration in milliseconds.
   """
   use Pyro.Template.Syntax
 
   alias PyroManiac.Template.Ash.WordSyntax
 
-  @usage "`:presets` is `client`, or `server` and the preset resource: `:presets=\"server MyApp.FilterPreset\"`"
+  @units %{"s" => 1_000, "m" => 60_000, "h" => 3_600_000}
 
   @impl true
   def parse(parts, ctx) do
     WordSyntax.parse(parts, ctx, fn value ->
-      case String.split(value) do
-        ["client"] -> {:ok, :client}
-        ["server", module] -> server(module, ctx)
-        _ -> {:error, "#{@usage}#{if value != "", do: ", not `#{value}`", else: ""}."}
+      case Regex.run(~r/^([1-9][0-9]*)(s|m|h)$/, value) do
+        [_, n, unit] ->
+          {:ok, String.to_integer(n) * @units[unit]}
+
+        nil ->
+          {:error,
+           "`:pm-edit-idle` is a duration: a whole number and `s`, `m` or `h` (`30m`)#{if value != "", do: ", not `#{value}`", else: ""}."}
       end
     end)
   end
 
-  defp server(module, ctx) do
-    if Regex.match?(~r/^[A-Z][A-Za-z0-9_]*(\.[A-Z][A-Za-z0-9_]*)*$/, module),
-      do: {:ok, {:server, Pyro.Template.Syntax.module(ctx, String.split(module, "."))}},
-      else: {:error, "#{@usage}, not `#{module}`."}
+  @impl true
+  def format(ms, _opts) do
+    {unit, size} =
+      Enum.find([{"h", 3_600_000}, {"m", 60_000}], {"s", 1_000}, fn {_, size} ->
+        rem(ms, size) == 0
+      end)
+
+    ["#{div(ms, size)}#{unit}"]
   end
 
   @impl true
-  def format(:client, _opts), do: ["client"]
-  def format({:server, module}, _opts), do: ["server " <> inspect(module)]
-
-  @impl true
   def highlight(text) do
-    case Regex.run(~r/^(\s*)([a-z]+)(\s+)?([A-Za-z0-9_.]+)?/, text, return: :index) do
-      [_, _, {at, len}, _, {mat, mlen}] -> [{at, at + len, "keyword"}, {mat, mat + mlen, "type"}]
-      [_, _, {at, len} | _] -> [{at, at + len, "keyword"}]
+    case Regex.run(~r/[0-9]+[smh]?/, text, return: :index) do
+      [{at, len}] -> [{at, at + len, "number"}]
       nil -> []
     end
   end
 end
 
-defmodule PyroManiac.Template.Ash.FormSyntax do
-  @moduledoc """
-  The syntax of `:form`: an action call, with the name of the form's
-  values before `<-` (`form` without one), as `:read` and `:get` bind
-  their names:
-
-      :form="update(b)"
-      :form="f <- update(b)"
-
-  The value is `%{name: name, call: %Pyro.Template.Expr{}, named?:
-  boolean}`; the call is a Pyro expression, typed by the check.
-  """
-  use Pyro.Template.Syntax
-
-  @name ~r/^(\s*)([a-z_][A-Za-z0-9_]*)\s*<-\s*/
-
-  @impl true
-  def parse([{:text, text, _pos}], ctx) do
-    {name, named?, offset} =
-      case Regex.run(@name, text) do
-        [all, _lead, name] -> {String.to_atom(name), true, byte_size(all)}
-        nil -> {:form, false, 0}
-      end
-
-    source = binary_part(text, offset, byte_size(text) - offset)
-
-    if String.trim(source) == "" do
-      {:error, "`:form` names an action: `:form=\"update(b)\"` or `:form=\"f <- update(b)\"`.",
-       Syntax.position(ctx, offset)}
-    else
-      case Syntax.expr(ctx, offset, source) do
-        {:ok, e} -> {:ok, %{name: name, call: expand(e, ctx), named?: named?}}
-        {:error, message, at} -> {:error, message, at}
-      end
-    end
-  end
-
-  def parse(_parts, ctx),
-    do:
-      {:error,
-       "`:form` is an action call without braces inside: `:form=\"f <- update(b)\"`, `:form=\"create(Batch)\"`.",
-       Syntax.position(ctx, 0)}
-
-  defp expand(%Pyro.Template.Expr{quoted: quoted} = e, ctx) do
-    quoted =
-      Macro.prewalk(quoted, fn
-        {:__aliases__, _, segments} -> Syntax.module(ctx, segments)
-        other -> other
-      end)
-
-    %{e | quoted: quoted}
-  end
-
-  @impl true
-  def format(%{name: name, call: e, named?: named?}, opts) do
-    call = Syntax.format_expr(e, opts)
-    [if(named?, do: "#{name} <- #{call}", else: call)]
-  end
-
-  @impl true
-  def highlight(text) do
-    tokens =
-      case Regex.run(@name, text, return: :index) do
-        [{0, all}, _lead, {at, len}] ->
-          {gap, _} = :binary.match(binary_part(text, at + len, all - at - len), "<-")
-          arrow = at + len + gap
-
-          [
-            {at, at + len, "variable"},
-            {arrow, arrow + 2, "operator"},
-            {all, byte_size(text), :elixir}
-          ]
-
-        nil ->
-          [{0, byte_size(text), :elixir}]
-      end
-
-    Enum.filter(tokens, fn {from, to, _} -> to > from end)
-  end
-end
-
 defmodule PyroManiac.Template.Ash.WhereSyntax do
   @moduledoc """
-  The syntax of a search's `:where` (`<:search>` of a FilterBar): a
+  The syntax of a search's `:pm-where` (`<:search>` of a FilterBar): a
   condition in the `where` syntax of a read
   (`PyroManiac.Template.Ash.Query`), where `{input}` is the text that the
   user types:
 
-      :where="contains(batch_number, {input})"
-      :where="late? == true"
+      :pm-where="contains(batch_number, {input})"
+      :pm-where="late? == true"
   """
   use Pyro.Template.Syntax
 
@@ -447,8 +381,11 @@ defmodule PyroManiac.Template.Ash.WhereSyntax do
     {condition, rest} = Query.condition(state.tokens, state)
 
     case rest do
-      [] -> {:ok, condition}
-      [t | _] -> Query.fail("A search's `:where` is one condition, joined by `and` and `or`.", t)
+      [] ->
+        {:ok, condition}
+
+      [t | _] ->
+        Query.fail("A search's `:pm-where` is one condition, joined by `and` and `or`.", t)
     end
   catch
     {:syntax, message, offset} -> {:error, message, Syntax.position(ctx, offset)}
@@ -463,11 +400,11 @@ end
 
 defmodule PyroManiac.Template.Ash.AggregateSyntax do
   @moduledoc """
-  The syntax of `:aggregate` (`PyroManiac.Template.Ash.Query.parse_aggregate/2`):
+  The syntax of `:pm-aggregate` (`PyroManiac.Template.Ash.Query.parse_aggregate/2`):
   a measure, `of`, and a read's source and `where`:
 
-      :aggregate="n <- count of Batch.late"
-      :aggregate="v <- sum volume_l of Batch.this_month where {f}"
+      :pm-aggregate="n <- count of Batch.late"
+      :pm-aggregate="v <- sum volume_l of Batch.this_month where {f}"
   """
   use Pyro.Template.Syntax
 
@@ -485,11 +422,11 @@ end
 
 defmodule PyroManiac.Template.Ash.CallSyntax do
   @moduledoc """
-  The syntax of `:call` (`PyroManiac.Template.Ash.Query.parse_call/2`): a
+  The syntax of `:pm-call` (`PyroManiac.Template.Ash.Query.parse_call/2`): a
   name and a generic action of a resource, with its arguments:
 
-      :call="stats <- Batch.stats"
-      :call="stats <- Batch.stats(days: {d})"
+      :pm-call="stats <- Batch.stats"
+      :pm-call="stats <- Batch.stats(days: {d})"
   """
   use Pyro.Template.Syntax
 
@@ -500,27 +437,6 @@ defmodule PyroManiac.Template.Ash.CallSyntax do
 
   @impl true
   def format(query, opts), do: Query.format(query, opts)
-
-  @impl true
-  def highlight(text), do: Query.highlight(text)
-end
-
-defmodule PyroManiac.Template.Ash.PreviousSyntax do
-  @moduledoc """
-  The syntax of `:previous` (`PyroManiac.Template.Ash.Query.parse_source/3`):
-  a read of the same resource as the `:aggregate` beside it, alone:
-
-      :previous="Batch.last_month"
-  """
-  use Pyro.Template.Syntax
-
-  alias PyroManiac.Template.Ash.Query
-
-  @impl true
-  def parse(parts, ctx), do: Query.parse_source(parts, ctx, :previous)
-
-  @impl true
-  def format(query, opts), do: Query.format_previous(query, opts)
 
   @impl true
   def highlight(text), do: Query.highlight(text)

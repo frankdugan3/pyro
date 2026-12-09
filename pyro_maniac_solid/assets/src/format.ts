@@ -124,7 +124,7 @@ export function usePresenter(): Presenter {
 }
 
 /**
- * The text of a value for the template function `text(value)`: its kind
+ * The text of a value for the template function `pm_text(value)`: its kind
  * and an enum's labels (flat, `["fermenting", "Fermenting", ...]`) come
  * from the compiler (`PyroManiac.Template.Ash.Functions`).
  */
@@ -139,7 +139,7 @@ export function presentText(presenter: Presenter, t: Translate, value: unknown, 
 }
 
 /**
- * Makes `text(value)` of the generated components (`functions.ts`, which
+ * Makes `pm_text(value)` of the generated components (`functions.ts`, which
  * has no imports) present values with `presenter`: the page's locale, time
  * zone and messages. `PyroManiacProvider` sets it.
  */

@@ -16,28 +16,28 @@ defmodule BreweryWeb.NewShipmentPage do
     template ~PYRO"""
     <div>
       <PageHeader title="New shipment" />
-      <form :form="form <- create(Shipment)" :draft={:recover}>
+      <form :pm-form={form <- create(Shipment)} :pm-draft="recover">
         <Row>
-          <TextInput :field={:number} autofocus />
-          <Combobox :field={:customer_id} />
+          <TextInput :pm-field={:number} autofocus />
+          <Combobox :pm-field={:customer_id} />
         </Row>
         <Row>
-          <DateInput :field={:ship_date} />
-          <DateInput :field={:delivery_date} />
-          <RadioGroup :field={:carrier} />
+          <DateInput :pm-field={:ship_date} />
+          <DateInput :pm-field={:delivery_date} />
+          <RadioGroup :pm-field={:carrier} />
         </Row>
-        <Textarea :field={:notes} />
+        <Textarea :pm-field={:notes} />
         <Section title="Lines">
-          <div :inputs={line <- :lines} data-line>
+          <div :pm-each-input={line <- :lines} data-line>
             <Row>
-              <TextInput :field={line[:description]} />
-              <Combobox :field={line[:batch_id]} />
-              <TextInput :field={line[:kegs]} type={:number} />
-              <TextInput :if={form.carrier != :pickup} :field={line[:cases]} type={:number} />
-              <IconButton :run={remove(line)} icon="x" label="Remove the line" />
+              <TextInput :pm-field={line[:description]} />
+              <Combobox :pm-field={line[:batch_id]} />
+              <TextInput :pm-field={line[:kegs]} type={:number} />
+              <TextInput :if={form.carrier != :pickup} :pm-field={line[:cases]} type={:number} />
+              <IconButton :pm-run={remove(line)} icon="x" label="Remove the line" />
             </Row>
           </div>
-          <Button :run={add(:lines)} :shortcut="add_line: Mod+Enter">Add a line</Button>
+          <Button :pm-run={add(:lines)} :shortcut="add_line: Mod+Enter">Add a line</Button>
         </Section>
         <Button type={:submit} variant={:solid}>Create the shipment</Button>
       </form>

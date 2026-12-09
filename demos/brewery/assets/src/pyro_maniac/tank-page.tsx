@@ -68,7 +68,7 @@ export function TankPage(props: TankPageProps): JSX.Element {
     prediction: { inputs: {}, values: {"status":"available"}, labels: { "status": pyroManiacT("Status") } },
     read: "listTanks",
   });
-  const canL42C10 = createCan({ resource: "Brewery.Production.Tank", action: "start_cleaning", kind: "update" });
+  const ifCanL42C10 = createCan({ resource: "Brewery.Production.Tank", action: "start_cleaning", kind: "update" });
   const readL45C32 = createRead<{ id: string; batchNumber: string; stage: "planned" | "brewing" | "fermenting" | "conditioning" | "packaging" | "complete" | "dumped"; version: number }>({
     action: "listBatches",
     resource: "Brewery.Production.Batch",
@@ -86,7 +86,7 @@ export function TankPage(props: TankPageProps): JSX.Element {
         <PageHeader
           title={tank.name}
           meta={<><Badge variant={tank.statusTone}>
-          {fn.text(tank.status, "enum", ["available", "Available", "in_use", "In use", "cleaning", "Cleaning", "maintenance", "Maintenance"])}
+          {fn.pmText(tank.status, "enum", ["available", "Available", "in_use", "In use", "cleaning", "Cleaning", "maintenance", "Maintenance"])}
         </Badge>
         {" "}
         <Show when={pyroManiacPresent("BreweryWeb.TankPage", "Brewery.Production.Tank", tank.id)}>
@@ -126,12 +126,12 @@ export function TankPage(props: TankPageProps): JSX.Element {
       {" "}
       <Show when={getL22C10.found}>
         <Value label={pyroManiacT("Kind")}>
-          {fn.text(tank.kind, "enum", ["mash_tun", "Mash tun", "kettle", "Kettle", "fermenter", "Fermenter", "brite", "Brite tank"])}
+          {fn.pmText(tank.kind, "enum", ["mash_tun", "Mash tun", "kettle", "Kettle", "fermenter", "Fermenter", "brite", "Brite tank"])}
         </Value>
       </Show>
       {" "}
       <Show when={getL22C10.found}>
-        <Value label={pyroManiacT("Capacity")}>{fn.text(tank.capacityL, "decimal", [])}</Value>
+        <Value label={pyroManiacT("Capacity")}>{fn.pmText(tank.capacityL, "decimal", [])}</Value>
       </Show>
       {" "}
       <Show when={getL22C10.found}>
@@ -139,7 +139,7 @@ export function TankPage(props: TankPageProps): JSX.Element {
       </Show>
       {" "}
       <Show when={getL22C10.found}>
-        <Value label={pyroManiacT("Last cleaned")}>{fn.text(tank.lastCleanedOn, "date", [])}</Value>
+        <Value label={pyroManiacT("Last cleaned")}>{fn.pmText(tank.lastCleanedOn, "date", [])}</Value>
       </Show>
       {" "}
       <Show when={getL22C10.found}>
@@ -147,7 +147,7 @@ export function TankPage(props: TankPageProps): JSX.Element {
           <Show when={tank.temperatureC !== undefined && { temperatureC: tank.temperatureC }}>
             {(given) => (
               <span data-part="temperature">
-                {fn.text(given().temperatureC, "decimal", [])} {pyroManiacT("°C")}
+                {fn.pmText(given().temperatureC, "decimal", [])} {pyroManiacT("°C")}
               </span>
             )}
           </Show>
@@ -155,7 +155,7 @@ export function TankPage(props: TankPageProps): JSX.Element {
       </Show>
       {" "}
       <Show when={getL22C10.found}>
-        <Show when={canL42C10.allowed(tank)}>
+        <Show when={ifCanL42C10.allowed(tank)}>
           <p data-part="cleaning-note">
             {pyroManiacT("Clean the tank after each batch: Start cleaning takes it out of service.")}
           </p>
@@ -174,7 +174,7 @@ export function TankPage(props: TankPageProps): JSX.Element {
                     {b.batchNumber}
                   </Link>
                   {" "}
-                  {fn.text(b.stage, "enum", ["planned", "Planned", "brewing", "Brewing", "fermenting", "Fermenting", "conditioning", "Conditioning", "packaging", "Packaging", "complete", "Complete", "dumped", "Dumped"])}
+                  {fn.pmText(b.stage, "enum", ["planned", "Planned", "brewing", "Brewing", "fermenting", "Fermenting", "conditioning", "Conditioning", "packaging", "Packaging", "complete", "Complete", "dumped", "Dumped"])}
                 </li>
               )}
             </For>

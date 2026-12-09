@@ -3,7 +3,7 @@ defmodule Pyro.TestApp.BatchList do
   # An app component that uses library components by their short names
   # and another app component by its alias. Each slot's `:let` gets the
   # caller's batches, with their fields beyond the library's item:
-  # `SlotArgs`'s through the extension's `:source`, `Entries`'s through
+  # `SlotArgs`'s through the extension's `:app-source`, `Entries`'s through
   # `rows`.
   use Pyro.TestApp.UI, :component
 
@@ -16,7 +16,7 @@ defmodule Pyro.TestApp.BatchList do
 
     template ~PYRO"""
     <div>
-      <SlotArgs :source={batches}>
+      <SlotArgs :app-source={batches}>
         <:item :let={b}><BatchRow batch={b} /></:item>
       </SlotArgs>
       <Entries rows={batches}>

@@ -204,7 +204,7 @@ export function RecipePage(props: RecipePageProps): JSX.Element {
               label={pyroManiacT("Ingredients of the recipe")}
               rows={readL45C15.rows}
               onMove={runOnMoveL46C25.fromDetail("id", { targetId: "target", placement: "position" }, {  })}
-              col={[{ id: "ingredient", label: pyroManiacT("Ingredient"), children: (i) => <>{i.ingredient.name}</> }, { id: "quantity", label: pyroManiacT("Quantity"), children: (i) => <>{fn.text(i.quantity, "decimal", [])} {fn.text(i.unit, "enum", ["kg", "kg", "g", "g", "l", "L", "ml", "mL", "pkg", "pkg"])}</> }, { id: "addition", label: pyroManiacT("Addition"), children: (pyroRow) => <>{presenter.present(pyroRow.addition, { type: "enum" })}</> }, { label: pyroManiacT("Minute"), id: "minute", children: (pyroRow) => <>{presenter.present(pyroRow.minute, { type: "integer" })}</> }]}
+              col={[{ id: "ingredient", label: pyroManiacT("Ingredient"), children: (i) => <>{i.ingredient.name}</> }, { id: "quantity", label: pyroManiacT("Quantity"), children: (i) => <>{fn.pmText(i.quantity, "decimal", [])} {fn.pmText(i.unit, "enum", ["kg", "kg", "g", "g", "l", "L", "ml", "mL", "pkg", "pkg"])}</> }, { id: "addition", label: pyroManiacT("Addition"), children: (pyroRow) => <>{presenter.present(pyroRow.addition, { type: "enum" })}</> }, { label: pyroManiacT("Minute"), id: "minute", children: (pyroRow) => <>{presenter.present(pyroRow.minute, { type: "integer" })}</> }]}
             />
           </div>
         </Show>

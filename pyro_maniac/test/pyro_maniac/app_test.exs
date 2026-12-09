@@ -63,7 +63,7 @@ defmodule PyroManiac.AppTest do
     batch = files[dir <> "app-batch.tsx"]
     assert batch =~ "filter: () => allOf([{ id: { eq: props.id } }]),"
 
-    # The page's first `:get` titles a layer that shows it: the record's label.
+    # The page's first `:pm-get` titles a layer that shows it: the record's label.
     assert batch =~ ~S|labels: {"$":"batchNumber"},|
     assert batch =~ ~r/titleLayer\(\(\) => getL\d+C\d+\.record\?\.label\);/
     assert batch =~ ~s(\\"route\\":\\"/batches\\")
@@ -75,7 +75,7 @@ defmodule PyroManiac.AppTest do
              ~s|  { path: "/batches/:id", component: (props) => <AppBatch id={props.params.id ?? ""} /> },|
   end
 
-  test "a :field column shows a date-time as a date and an attachment's files as badges" do
+  test "a :pm-column column shows a date-time as a date and an attachment's files as badges" do
     files = Map.new(Pyro.App.files(UI, [PyroManiac.Fixtures.AppTests]))
     tests = files["tmp/fixture_app/solid/app-tests.tsx"]
 

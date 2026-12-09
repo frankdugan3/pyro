@@ -60,9 +60,9 @@ defmodule PyroManiac.Fixtures.AppBatches do
 
     template ~PYRO"""
     <div>
-      <Table :read="batches <- Batch.read sort -batch_number page 25">
+      <Table :pm-read="batches <- Batch.read sort -batch_number page 25">
         <:row :let={b}>
-          <Link :to="AppBatch(id: {b.id})" :open="modal">{b.batch_number}</Link>
+          <Link :pm-to="AppBatch(id: {b.id})" :pm-open-in="modal">{b.batch_number}</Link>
           <AppStage batch={b} />
         </:row>
       </Table>
@@ -83,8 +83,8 @@ defmodule PyroManiac.Fixtures.AppBatchFields do
 
     template ~PYRO"""
     <div>
-      <Input :field={:batch_number} />
-      <Input :if={form.stage != :planned} :field={:notes} label="Brew log" />
+      <Input :pm-field={:batch_number} />
+      <Input :if={form.stage != :planned} :pm-field={:notes} label="Brew log" />
     </div>
     """
   end
@@ -102,18 +102,18 @@ defmodule PyroManiac.Fixtures.AppBatchActions do
     route "/batches/:id/edit"
 
     template ~PYRO"""
-    <div :get="batch <- Batch.read where id == {param(:id)}">
-      <Button :run={advance(batch)} :confirm="Move it on?">Next</Button>
-      <Button :run={create(Batch)} :open="modal" :draft={:recover} :form-fragment={AppBatchFields}>New</Button>
-      <Button :run={dump(batch)} :confirm={if batch.stage == :planned, do: "Dump a planned batch?"}>Dump</Button>
-      <Button :can={destroy(batch)} :to="AppBatches">Back</Button>
-      <form :form="update(batch)" :draft={:guard}>
+    <div :pm-get="batch <- Batch.read where id == {param(:id)}">
+      <Button :pm-run={advance(batch)} :pm-confirm="Move it on?">Next</Button>
+      <Button :pm-run={create(Batch)} :pm-open-in="modal" :pm-draft="recover" :pm-run-form={AppBatchFields}>New</Button>
+      <Button :pm-run={dump(batch)} :pm-confirm={if batch.stage == :planned, do: "Dump a planned batch?"}>Dump</Button>
+      <Button :pm-if-can={destroy(batch)} :pm-to="AppBatches">Back</Button>
+      <form :pm-form={update(batch)} :pm-draft="guard">
         <AppBatchFields />
-        <Input :field={:brew_date} />
+        <Input :pm-field={:brew_date} />
       </form>
       <div role="menu">
-        <MenuItem value="advance" :run={advance(batch)} :confirm="Move it on?">Next</MenuItem>
-        <MenuItem value="back" :to="AppBatches">Back</MenuItem>
+        <MenuItem value="advance" :pm-run={advance(batch)} :pm-confirm="Move it on?">Next</MenuItem>
+        <MenuItem value="back" :pm-to="AppBatches">Back</MenuItem>
       </div>
     </div>
     """
@@ -132,20 +132,20 @@ defmodule PyroManiac.Fixtures.AppRecipePlan do
     route "/recipes/:id/plan"
 
     template ~PYRO"""
-    <div :get="recipe <- Recipe.read where id == {param(:id)}">
-      <form :form="f <- plan(recipe)">
-        <Input :field={:name} />
-        <div :inputs={b <- :batches}>
-          <Input :field={b[:batch_number]} />
-          <Input :if={f.name != "Pale"} :field={b[:notes]} />
-          <Button :run={remove(b)}>Remove</Button>
+    <div :pm-get="recipe <- Recipe.read where id == {param(:id)}">
+      <form :pm-form={f <- plan(recipe)}>
+        <Input :pm-field={:name} />
+        <div :pm-each-input={b <- :batches}>
+          <Input :pm-field={b[:batch_number]} />
+          <Input :if={f.name != "Pale"} :pm-field={b[:notes]} />
+          <Button :pm-run={remove(b)}>Remove</Button>
         </div>
-        <Button :run={add(:batches)}>Add</Button>
+        <Button :pm-run={add(:batches)}>Add</Button>
       </form>
-      <div :read="batches <- {recipe}.batches">
-        <form :for={b <- batches} :form="update(b)">
-          <Input :field={:notes} />
-          <Button :run={clone(b)} :open="modal" :form-fragment={AppBatchFields}>Clone</Button>
+      <div :pm-read="batches <- {recipe}.batches">
+        <form :for={b <- batches} :pm-form={update(b)}>
+          <Input :pm-field={:notes} />
+          <Button :pm-run={clone(b)} :pm-open-in="modal" :pm-run-form={AppBatchFields}>Clone</Button>
         </form>
       </div>
     </div>
@@ -155,7 +155,7 @@ end
 
 defmodule PyroManiac.Fixtures.AppTests do
   @moduledoc false
-  # `:field` columns without a body: a date-time and an attachment's files
+  # `:pm-field` columns without a body: a date-time and an attachment's files
   # show with the library's Time and AttachmentBadge.
   use PyroManiac.Fixtures.UI, :component
   alias PyroManiac.Fixtures.Brew.QualityTest
@@ -163,10 +163,10 @@ defmodule PyroManiac.Fixtures.AppTests do
   component :app_tests do
     template ~PYRO"""
     <div>
-      <Grid :read="tests <- QualityTest.read">
-        <:col :field={:kind} />
-        <:col :field={:tested_at} />
-        <:col :field={:reports} />
+      <Grid :pm-read="tests <- QualityTest.read">
+        <:col :pm-column={:kind} />
+        <:col :pm-column={:tested_at} />
+        <:col :pm-column={:reports} />
       </Grid>
     </div>
     """

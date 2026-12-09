@@ -441,6 +441,114 @@ defmodule Pyro.Component.Dsl do
     ]
   }
 
+  @edit_presence %Entity{
+    name: :presence,
+    describe: """
+    Inside an `editable`: the component shows who else edits the record,
+    and blocks Edit while someone does. Its name is the boolean prop that
+    turns it on; off (the prop's default, false), the component sends
+    nothing and shows nothing. The app owns the presence: it sends `start`
+    and `stop` to the other users and passes back the others who edit
+    (`editors`).
+    """,
+    examples: [
+      """
+      presence :presence do
+        editors :editors
+        start :start_edit
+        stop :stop_edit
+      end
+      """
+    ],
+    target: D.EditPresence,
+    args: [:prop],
+    schema: [
+      prop: [
+        type: :atom,
+        required: true,
+        doc: "The boolean prop (default false) that turns presence on."
+      ],
+      editors: [
+        type: :atom,
+        required: true,
+        doc:
+          "The prop of the other users who edit the record, `[%{id, name, initials}]`: while it is not empty, Edit is blocked."
+      ],
+      start: [
+        type: :atom,
+        required: true,
+        doc: "The event, without detail, sent while on when the user starts editing."
+      ],
+      stop: [
+        type: :atom,
+        required: true,
+        doc: "The event, without detail, sent while on when the user stops (a save or a cancel)."
+      ]
+    ]
+  }
+
+  @editable %Entity{
+    name: :editable,
+    describe: """
+    The component shows a record and edits it in place: the name is the
+    boolean prop of its mode, which the caller holds (true while it
+    edits). `edit:` is the event that asks to edit, `save:` the event of
+    Save (the form's submit) and `cancel:` the event of Cancel. `busy:` is
+    the boolean prop of a save in flight, `errors:` the prop of the form's
+    errors (`{:list, :string}`), `notice:` the string prop of a notice
+    (someone else changed the record) and `reload:` the event of its
+    Reload. An app that fills it (a template extension) handles the events
+    and sets the props.
+
+    The others who edit the record: a `presence` block, with the
+    `editors` prop and the `start` and `stop` events.
+    """,
+    examples: [
+      "editable :editing, edit: :edit, save: :save, cancel: :cancel",
+      """
+      editable :editing do
+        edit :edit
+        save :save
+        cancel :cancel
+        busy :busy
+        errors :errors
+        notice :notice
+        reload :reload
+
+        presence :presence do
+          editors :editors
+          start :start_edit
+          stop :stop_edit
+        end
+      end
+      """
+    ],
+    target: D.Editable,
+    args: [:name],
+    entities: [presence: [@edit_presence]],
+    singleton_entity_keys: [:presence],
+    schema: [
+      name: [
+        type: :atom,
+        required: true,
+        doc: "The boolean prop of the mode: true while editing."
+      ],
+      edit: [type: :atom, required: true, doc: "The event, without detail, that asks to edit."],
+      save: [type: :atom, required: true, doc: "The event, without detail, of Save."],
+      cancel: [type: :atom, required: true, doc: "The event, without detail, of Cancel."],
+      busy: [type: :atom, doc: "The boolean prop of a save in flight."],
+      errors: [type: :atom, doc: "The prop of the form's errors, `{:list, :string}`."],
+      notice: [
+        type: :atom,
+        doc: "The string prop of a notice, such as a change that someone else made."
+      ],
+      reload: [
+        type: :atom,
+        doc: "The event, without detail, of the notice's Reload: show the record as it is now."
+      ]
+    ]
+  }
+
   @measure %Entity{
     name: :measure,
     describe: """
@@ -1512,15 +1620,32 @@ defmodule Pyro.Component.Dsl do
     `description` slot and the `errors`. The control `on` gets its `id`,
     `aria-invalid` and `aria-describedby`. The component declares `label`
     and `errors`, and may declare `required`, `hide_label` and a
-    `description` slot, which the frame then takes.
+    `description` slot, which the frame then takes. With `view:`, the
+    input gets a `view` prop, and shows its value as text (`display`)
+    in the `view` component while it is true: a form in view mode.
+    `display` and `masked` are expressions of the template, written as a
+    helper's `body` is, in a `do` block.
     """,
     examples: [
-      "field on: :control, frame: Pyro.Components.Field",
-      "field on: :control, frame: Pyro.Components.Field, inline: true",
-      "field on: :options, frame: Pyro.Components.Field, group: true",
-      "field on: :control, frame: Pyro.Components.Field, also: [:suffix]"
+      "field :control, frame: Pyro.Components.Field",
+      "field :control, frame: Pyro.Components.Field, inline: true",
+      "field :options, frame: Pyro.Components.Field, group: true",
+      "field :control, frame: Pyro.Components.Field, also: [:suffix]",
+      "field :control, frame: Pyro.Components.Field, view: Pyro.Components.Value",
+      """
+      field :control do
+        frame Pyro.Components.Field
+        inline true
+        view Pyro.Components.Value
+
+        display do
+          if checked, do: msg(:yes), else: msg(:no)
+        end
+      end
+      """
     ],
     target: D.Field,
+    args: [:on],
     schema: [
       on: [type: :atom, required: true, doc: "The control's part: its id is the field's."],
       frame: [
@@ -1549,6 +1674,21 @@ defmodule Pyro.Component.Dsl do
         default: [],
         doc:
           "The parts that also describe the control, such as a unit after the value: each gets its id, and `aria-describedby` names it while it renders."
+      ],
+      view: [
+        type: :atom,
+        doc:
+          "The component that shows the value in view mode, such as `Pyro.Components.Value`. With it, the input has a boolean prop `view`: while it is true, the input shows its value as text, with the same label and width, instead of the control."
+      ],
+      display: [
+        type: :quoted,
+        doc:
+          "With `view`, the text of the value in view mode, an expression of the template: `display do format(value, :date, style: :medium) end`. The default is the string prop `value`."
+      ],
+      masked: [
+        type: :quoted,
+        doc:
+          "With `view`, an expression that is true when the value is hidden in view mode, such as a password: `masked do type == :password end`."
       ]
     ]
   }
@@ -2152,6 +2292,7 @@ defmodule Pyro.Component.Dsl do
       @navigation,
       @lanes,
       @range,
+      @editable,
       @measure,
       @describe,
       @announce,

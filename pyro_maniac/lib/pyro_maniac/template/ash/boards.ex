@@ -1,29 +1,29 @@
 defmodule PyroManiac.Template.Ash.Boards do
   @moduledoc """
-  The checks of `:lanes` and `:range` (`PyroManiac.Template.Ash`): a board
-  and a time axis over the records of a `:read`.
+  The checks of `:pm-lanes` and `:pm-visible-range` (`PyroManiac.Template.Ash`): a board
+  and a time axis over the records of a `:pm-read`.
 
-    * `<KanbanBoard :read="b <- Batch.read" :lanes={:stage}>` groups the
+    * `<KanbanBoard :pm-read="b <- Batch.read" :pm-lanes={:stage}>` groups the
       records into the lanes of the resource's board (`PyroManiac.KanBan`):
       the values of an enum attribute, or the records of a `belongs_to`'s
       destination. The component's `lanes` declaration names the prop of
       the lanes and the event that moves a card; a move runs the board's
       move action (`move_card`), which ranks the card in its new lane.
-    * `<Calendar :read="b <- Batch.read" :range={{:brew_date, :package_date}}>`
-      (or one field, `:range={:due_on}`) limits the read to the days that
+    * `<Calendar :pm-read="b <- Batch.read" :pm-visible-range={{:brew_date, :package_date}}>`
+      (or one field, `:pm-visible-range={:due_on}`) limits the read to the days that
       the component shows: its `range` declaration names the prop of the
       loaded days and the event that asks for others. The component's
       period (its `period` prop and the event that sends it) and, on a
       Calendar, its `date` follow the user.
 
-    * `<Gantt :read="b <- Batch.read" :range={...} :group={:stage}>` groups
+    * `<Gantt :pm-read="b <- Batch.read" :pm-visible-range={...} :pm-group={:stage}>` groups
       the items by an enum attribute or a `belongs_to` of the records: it
       fills the component's `groups` and each item's `group`.
 
-  On a component with a `:read`, an event may run an action on the record
+  On a component with a `:pm-read`, an event may run an action on the record
   of its detail: `:on-move={run(schedule(detail(:id)), brew_date:
   detail(:start), package_date: detail(:end))}`. The extension claims
-  `run(...)` in any `:on-*` (`Pyro.Template.Extension.handlers/0`).
+  `pm_run(...)` in any `:on-*` (`Pyro.Template.Extension.handlers/0`).
   """
 
   alias Pyro.Template.{Attr, Component, Directive, Expr, Extension, Types}
@@ -33,7 +33,7 @@ defmodule PyroManiac.Template.Ash.Boards do
 
   defmodule Lanes do
     @moduledoc """
-    A checked `:lanes`: the lane `field` of the resource's board, the
+    A checked `:pm-lanes`: the lane `field` of the resource's board, the
     attribute that holds a card's lane (`attribute`, its `client` name),
     the rank (`rank`, `rank_client`), the static lanes (`values`,
     `[%{value:, label:, limit:}]`, `limit` nil for no limit) or `dynamic:
@@ -84,7 +84,7 @@ defmodule PyroManiac.Template.Ash.Boards do
 
   defmodule Range do
     @moduledoc """
-    A checked `:range`: the start and the end fields of the records (`end`
+    A checked `:pm-visible-range`: the start and the end fields of the records (`end`
     nil for one field) and their client names, the keys of the
     component's item that take them (`start_key`, `end_key`) and its
     `title` (filled with the record's label), the component's range prop
@@ -98,7 +98,7 @@ defmodule PyroManiac.Template.Ash.Boards do
 
     `presence` (nil when the component shows no drags of other users, or
     its move event runs no update action of the resource): the action of
-    the move event's `run(...)` (`action`, its name, whose edit topic
+    the move event's `pm_run(...)` (`action`, its name, whose edit topic
     carries the drags) and the component's props and events of its `range`
     declaration (`prop`, `moving`, `drops`, `pick_up`, `put_down`,
     `drop_target`).
@@ -125,7 +125,7 @@ defmodule PyroManiac.Template.Ash.Boards do
 
   defmodule Group do
     @moduledoc """
-    A checked `:group`: the field that groups the items (`field`), the
+    A checked `:pm-group`: the field that groups the items (`field`), the
     client name of the attribute that holds an item's group (`client`),
     and the groups: an enum's values in order (`values`, `[%{id:,
     label:}]`), or `dynamic: true` (a `belongs_to`: the records of the
@@ -137,7 +137,7 @@ defmodule PyroManiac.Template.Ash.Boards do
 
   defmodule Rows do
     @moduledoc """
-    A checked `:rows` (swimlanes): the field of the rows as a `Group` (an
+    A checked `:pm-swimlanes` (swimlanes): the field of the rows as a `Group` (an
     enum's values, or `dynamic` for a `belongs_to`'s records) and the
     component's rows prop (`rows:` of its `lanes` declaration). For a
     `belongs_to`, the rows are the records of the cards, and `add` names
@@ -150,9 +150,9 @@ defmodule PyroManiac.Template.Ash.Boards do
 
   defmodule Tree do
     @moduledoc """
-    The tree of a `:read` on a TreeView (a resource with
+    The tree of a `:pm-read` on a TreeView (a resource with
     `PyroManiac.Ordering`'s `parent`): the client names of the parent
-    attribute (`parent`) and of the rank (`rank`). A `:reorder` beside it
+    attribute (`parent`) and of the rank (`rank`). A `:pm-reorder` beside it
     holds the move.
     """
     defstruct [:resource, :parent, :rank]
@@ -160,7 +160,7 @@ defmodule PyroManiac.Template.Ash.Boards do
 
   defmodule Run do
     @moduledoc """
-    A checked `run(...)` in an `:on-*` (`event`, the event as an atom): the
+    A checked `pm_run(...)` in an `:on-*` (`event`, the event as an atom): the
     action's call, the key of the record's id in the event's detail (`id`),
     the inputs from the detail (`detail`, `[{client, key}]`) and the fixed
     ones (`fixed`, `[{client, typed}]`).
@@ -172,9 +172,9 @@ defmodule PyroManiac.Template.Ash.Boards do
 
   defp short(module), do: inspect(module) |> String.split(".") |> List.last()
 
-  # `:lanes` -------------------------------------------------------------------------
+  # `:pm-lanes` -------------------------------------------------------------------------
 
-  @doc "Checks `:lanes={:field}`: a component that declares `lanes`, with a `:read` of a board."
+  @doc "Checks `:pm-lanes={:field}`: a component that declares `lanes`, with a `:pm-read` of a board."
   def check_lanes(%Directive{value: %Lanes{}}, node, _env), do: {:ok, node}
 
   def check_lanes(%Directive{value: %Expr{quoted: field}} = d, %Component{} = node, env)
@@ -182,7 +182,7 @@ defmodule PyroManiac.Template.Ash.Boards do
     ir = env[:component] && env.component.(node.module)
 
     with {:ok, decl} <- declaration(d, node, ir, :lanes),
-         {:ok, resource} <- read_resource(d, node, ":lanes"),
+         {:ok, resource} <- read_resource(d, node, ":pm-lanes"),
          {:ok, lanes} <- board(d, resource, field) do
       lanes = %{
         lanes
@@ -203,7 +203,7 @@ defmodule PyroManiac.Template.Ash.Boards do
        [
          err(
            d,
-           "`:lanes` names the lane field of the read's resource, on a board: `<KanbanBoard :read=\"b <- Batch.read\" :lanes={:stage}>`."
+           "`:pm-lanes` names the lane field of the read's resource, on a board: `<KanbanBoard :pm-read=\"b <- Batch.read\" :pm-lanes={:stage}>`."
          )
        ]}
 
@@ -380,9 +380,9 @@ defmodule PyroManiac.Template.Ash.Boards do
     end
   end
 
-  # `:range` -------------------------------------------------------------------------
+  # `:pm-visible-range` -------------------------------------------------------------------------
 
-  @doc "Checks `:range={{:start, :end}}` or `:range={:day}`: date fields, on a component that declares `range`."
+  @doc "Checks `:pm-visible-range={{:start, :end}}` or `:pm-visible-range={:day}`: date fields, on a component that declares `range`."
   def check_range(%Directive{value: %Range{}}, node, _env), do: {:ok, node}
 
   def check_range(%Directive{value: %Expr{quoted: quoted}} = d, %Component{} = node, env) do
@@ -390,7 +390,7 @@ defmodule PyroManiac.Template.Ash.Boards do
 
     with {:ok, fields} <- range_fields(d, quoted),
          {:ok, decl} <- declaration(d, node, ir, :ranges),
-         {:ok, resource} <- read_resource(d, node, ":range"),
+         {:ok, resource} <- read_resource(d, node, ":pm-visible-range"),
          {:ok, clients, kinds, datetimes} <- date_fields(d, resource, fields),
          {:ok, item} <- range_item(d, node, ir) do
       {start, end_} = fields
@@ -428,13 +428,13 @@ defmodule PyroManiac.Template.Ash.Boards do
        [
          err(
            d,
-           "`:range` names the date fields of the read's records, on a calendar or a time axis: `:range={{:brew_date, :package_date}}` or `:range={:due_on}`."
+           "`:pm-visible-range` names the date fields of the read's records, on a calendar or a time axis: `:pm-visible-range={{:brew_date, :package_date}}` or `:pm-visible-range={:due_on}`."
          )
        ]}
 
   # The drags of other users, when the component's `range` declares them (its
   # `presence` block) and its move event runs an exposed update action of
-  # the resource (`:on-move={run(schedule(detail(:id)), ...)}`): its edit
+  # the resource (`:on-move={pm_run(schedule(detail(:id)), ...)}`): its edit
   # topic carries them.
   defp range_presence(%{presence: %{prop: prop, move: move} = p}, node, resource)
        when not is_nil(move) do
@@ -480,7 +480,7 @@ defmodule PyroManiac.Template.Ash.Boards do
        [
          err(
            d,
-           "`:range` takes a date field, or a start and an end field: `:range={:due_on}`, `:range={{:brew_date, :package_date}}`."
+           "`:pm-visible-range` takes a date field, or a start and an end field: `:pm-visible-range={:due_on}`, `:pm-visible-range={{:brew_date, :package_date}}`."
          )
        ]}
 
@@ -527,17 +527,22 @@ defmodule PyroManiac.Template.Ash.Boards do
              [
                err(
                  d,
-                 "The items of #{short(node.module)} have no `start` or `date`, which `:range` fills."
+                 "The items of #{short(node.module)} have no `start` or `date`, which `:pm-visible-range` fills."
                )
              ]}
 
       _ ->
         {:error,
-         [err(d, "#{short(node.module)} declares no `collection`, whose items `:range` fills.")]}
+         [
+           err(
+             d,
+             "#{short(node.module)} declares no `collection`, whose items `:pm-visible-range` fills."
+           )
+         ]}
     end
   end
 
-  # A controlled prop that `:range` keeps when the template does not set it
+  # A controlled prop that `:pm-visible-range` keeps when the template does not set it
   # (the `period:` and `date:` of the `range` declaration): the prop and the
   # event whose detail is a field of the prop's name (`period` and
   # `period_change`, `zoom` and `zoom`, `date` and `date_change`).
@@ -568,10 +573,10 @@ defmodule PyroManiac.Template.Ash.Boards do
 
   defp fill_day(node, _range, _d), do: node
 
-  # `:rows` --------------------------------------------------------------------------
+  # `:pm-swimlanes` --------------------------------------------------------------------------
 
   @doc """
-  Checks `:rows={:field}` beside `:lanes`: swimlanes, rows across the lanes
+  Checks `:pm-swimlanes={:field}` beside `:pm-lanes`: swimlanes, rows across the lanes
   by an enum attribute or a `belongs_to` that the resource's board lists in
   its `rows` (its move action accepts it), on a component whose `lanes`
   declaration names a `rows` prop (a KanbanBoard).
@@ -585,7 +590,7 @@ defmodule PyroManiac.Template.Ash.Boards do
     with {:ok, decl} <- declaration(d, node, ir, :lanes),
          :ok <- rows_prop(d, node, decl),
          :ok <- beside_lanes(d, node),
-         {:ok, resource} <- read_resource(d, node, ":rows"),
+         {:ok, resource} <- read_resource(d, node, ":pm-swimlanes"),
          :ok <- board_row(d, resource, field),
          {:ok, group} <- group_field(d, resource, field) do
       rows = %Rows{group: group, prop: Map.get(decl, :rows), add: row_add(group, decl)}
@@ -599,7 +604,7 @@ defmodule PyroManiac.Template.Ash.Boards do
        [
          err(
            d,
-           "`:rows` names the field of the rows across the lanes: `<KanbanBoard :read=\"t <- Task.read\" :lanes={:stage} :rows={:assignee}>`."
+           "`:pm-swimlanes` names the field of the rows across the lanes: `<KanbanBoard :pm-read=\"t <- Task.read\" :pm-lanes={:stage} :pm-swimlanes={:assignee}>`."
          )
        ]}
 
@@ -634,7 +639,13 @@ defmodule PyroManiac.Template.Ash.Boards do
     if Enum.any?(node.ext, &(&1.name == :lanes)),
       do: :ok,
       else:
-        {:error, [err(d, "`:rows` splits the lanes of a board; add `:lanes` to the component.")]}
+        {:error,
+         [
+           err(
+             d,
+             "`:pm-swimlanes` splits the lanes of a board; add `:pm-lanes` to the component."
+           )
+         ]}
   end
 
   defp board_row(d, resource, field) do
@@ -651,10 +662,10 @@ defmodule PyroManiac.Template.Ash.Boards do
           ]}
   end
 
-  # `:group` -------------------------------------------------------------------------
+  # `:pm-group` -------------------------------------------------------------------------
 
   @doc """
-  Checks `:group={:field}`: beside a `:range`, on a component whose items
+  Checks `:pm-group={:field}`: beside a `:pm-visible-range`, on a component whose items
   have a `group` and that takes `groups` (a Gantt); the field is an enum
   attribute or a `belongs_to` of the read's records.
   """
@@ -666,7 +677,7 @@ defmodule PyroManiac.Template.Ash.Boards do
 
     with :ok <- beside_range(d, node),
          :ok <- groups_of(d, node, ir),
-         {:ok, resource} <- read_resource(d, node, ":group"),
+         {:ok, resource} <- read_resource(d, node, ":pm-group"),
          {:ok, group} <- group_field(d, resource, field) do
       {:ok, Extension.put(node, %{d | value: group})}
     end
@@ -678,16 +689,21 @@ defmodule PyroManiac.Template.Ash.Boards do
        [
          err(
            d,
-           "`:group` names the field that groups the items, beside a `:range`: `<Gantt :read=\"b <- Batch.read\" :range={...} :group={:stage}>`."
+           "`:pm-group` names the field that groups the items, beside a `:pm-visible-range`: `<Gantt :pm-read=\"b <- Batch.read\" :pm-visible-range={...} :pm-group={:stage}>`."
          )
        ]}
 
   defp beside_range(d, node) do
-    if Enum.any?(node.ext, &(&1.name == :range)),
+    if Enum.any?(node.ext, &(&1.name == :"visible-range")),
       do: :ok,
       else:
         {:error,
-         [err(d, "`:group` groups the items of a `:range`; add `:range` to the component.")]}
+         [
+           err(
+             d,
+             "`:pm-group` groups the items of a `:pm-visible-range`; add `:pm-visible-range` to the component."
+           )
+         ]}
   end
 
   defp groups_of(d, node, ir) do
@@ -704,7 +720,7 @@ defmodule PyroManiac.Template.Ash.Boards do
          [
            err(
              d,
-             "#{short(node.module)} has no groups: `:group` fills a component whose items have a `group` and that takes `groups` (a Gantt)."
+             "#{short(node.module)} has no groups: `:pm-group` fills a component whose items have a `group` and that takes `groups` (a Gantt)."
            )
          ]}
   end
@@ -726,7 +742,7 @@ defmodule PyroManiac.Template.Ash.Boards do
          [
            err(
              d,
-             "`#{field}` of #{Schema.short(resource)} is a to-many relationship; `:group` takes an enum attribute or a `belongs_to`."
+             "`#{field}` of #{Schema.short(resource)} is a to-many relationship; `:pm-group` takes an enum attribute or a `belongs_to`."
            )
          ]}
 
@@ -751,7 +767,7 @@ defmodule PyroManiac.Template.Ash.Boards do
          [
            err(
              d,
-             "`#{field}` of #{Schema.short(resource)} is #{Schema.show(kind)}; `:group` takes an enum attribute or a `belongs_to`."
+             "`#{field}` of #{Schema.short(resource)} is #{Schema.show(kind)}; `:pm-group` takes an enum attribute or a `belongs_to`."
            )
          ]}
 
@@ -780,7 +796,7 @@ defmodule PyroManiac.Template.Ash.Boards do
   # The read's state ------------------------------------------------------------------
 
   @doc """
-  What a `:read` on a board or a time axis fills instead of its rows: `{key,
+  What a `:pm-read` on a board or a time axis fills instead of its rows: `{key,
   type}`, the field of the read's state and its type (`lanes`, the lanes
   with their cards; `items`, the records as the component's items, with
   their days), or nil for a plain read.
@@ -793,7 +809,7 @@ defmodule PyroManiac.Template.Ash.Boards do
       tree_component?(module, env) and tree_resource(record) != nil ->
         {:items, {:list, tree_item_type(record)}}
 
-      Enum.any?(ext, &(&1.name == :range)) ->
+      Enum.any?(ext, &(&1.name == :"visible-range")) ->
         range_field(module, record, env)
 
       true ->
@@ -844,7 +860,7 @@ defmodule PyroManiac.Template.Ash.Boards do
   end
 
   @doc """
-  The tree of a `:read` on a TreeView of a resource with
+  The tree of a `:pm-read` on a TreeView of a resource with
   `PyroManiac.Ordering`'s `parent` (nil for another read): a `Tree`, which
   the read's lowering takes from the node.
   """
@@ -864,14 +880,14 @@ defmodule PyroManiac.Template.Ash.Boards do
   end
 
   @doc """
-  Checks `:reorder` on a TreeView with a `:read` of a tree (a resource with
+  Checks `:pm-reorder` on a TreeView with a `:pm-read` of a tree (a resource with
   `PyroManiac.Ordering`'s `parent`): its `move` runs the ordering's move
   action, exposed on the resource.
   """
   def check_reorder(%Directive{} = d, %Component{} = node, env) do
     ir = env[:component] && env.component.(node.module)
 
-    with {:ok, resource} <- read_resource(d, node, ":reorder"),
+    with {:ok, resource} <- read_resource(d, node, ":pm-reorder"),
          :ok <- tree_reorder(d, node, ir, resource),
          %{move_action: move} = PyroManiac.Ordering.Info.ordering(resource),
          {:ok, rpc} <- exposed_rpc(d, resource, move, "The tree moves its items") do
@@ -891,7 +907,7 @@ defmodule PyroManiac.Template.Ash.Boards do
        [
          err(
            d,
-           "`:reorder` moves the items of a TreeView with a `:read` of a tree: `<TreeView :read=\"c <- Category.read\" :reorder>`."
+           "`:pm-reorder` moves the items of a TreeView with a `:pm-read` of a tree: `<TreeView :pm-read=\"c <- Category.read\" :pm-reorder>`."
          )
        ]}
 
@@ -900,14 +916,15 @@ defmodule PyroManiac.Template.Ash.Boards do
 
     cond do
       not (ir && move?) ->
-        {:error, [err(d, "#{short(node.module)} has no `move` event, which `:reorder` handles.")]}
+        {:error,
+         [err(d, "#{short(node.module)} has no `move` event, which `:pm-reorder` handles.")]}
 
       PyroManiac.Ordering.Info.ordering(resource)[:parent] == nil ->
         {:error,
          [
            err(
              d,
-             "`:reorder` moves the items of a tree so far: #{Schema.short(resource)} needs `PyroManiac.Ordering` with a `parent` (`ordering do attribute :position; parent :parent end`)."
+             "`:pm-reorder` moves the items of a tree so far: #{Schema.short(resource)} needs `PyroManiac.Ordering` with a `parent` (`ordering do attribute :position; parent :parent end`)."
            )
          ]}
 
@@ -965,13 +982,13 @@ defmodule PyroManiac.Template.Ash.Boards do
          [
            err(
              d,
-             "#{name} declares no `#{word}`, which `:#{if key == :lanes, do: "lanes", else: "range"}` fills. Use a component that declares it (#{if key == :lanes, do: "a KanbanBoard", else: "a Calendar, a Gantt or a Timeline"})."
+             "#{name} declares no `#{word}`, which `:pm-#{if key == :lanes, do: "lanes", else: "visible-range"}` fills. Use a component that declares it (#{if key == :lanes, do: "a KanbanBoard", else: "a Calendar, a Gantt or a Timeline"})."
            )
          ]}
     end
   end
 
-  # The resource of the `:read` on the node.
+  # The resource of the `:pm-read` on the node.
   defp read_resource(d, node, what) do
     case Enum.find(node.ext, &(&1.name == :read)) do
       %Directive{value: %Query{resolved: %{resource: resource}}} when resource != nil ->
@@ -988,7 +1005,7 @@ defmodule PyroManiac.Template.Ash.Boards do
          [
            err(
              d,
-             "`#{what}` works on the records of a `:read` of a resource's action on the same component: `:read=\"b <- Batch.read\"`."
+             "`#{what}` works on the records of a `:pm-read` of a resource's action on the same component: `:pm-read=\"b <- Batch.read\"`."
            )
          ]}
     end
@@ -998,8 +1015,8 @@ defmodule PyroManiac.Template.Ash.Boards do
 
   @doc """
   Checks a claimed `:on-*` handler that runs an action on the record of the
-  event's detail (`:on-move={run(schedule(detail(:id)), brew_date:
-  detail(:start))}`), on a component with a `:read` of the record's
+  event's detail (`:on-move={pm_run(schedule(detail(:id)), brew_date:
+  detail(:start))}`), on a component with a `:pm-read` of the record's
   resource: puts back a `Run`.
   """
   def check_handler(%Directive{value: %Run{}}, node, _env), do: {:ok, node}
@@ -1007,7 +1024,7 @@ defmodule PyroManiac.Template.Ash.Boards do
   def check_handler(%Directive{handler: event, value: %Expr{} = e} = d, %Component{} = node, env) do
     ir = env[:component] && env.component.(node.module)
 
-    with {:ok, resource} <- read_resource(d, node, "run(...)` in `:on-#{event}"),
+    with {:ok, resource} <- read_resource(d, node, "pm_run(...)` in `:on-#{event}"),
          {:ok, run} <- event_run(event, e, resource, ir, env) do
       {:ok, Extension.put(node, %{d | value: run})}
     end
@@ -1019,7 +1036,7 @@ defmodule PyroManiac.Template.Ash.Boards do
        [
          err(
            d,
-           "`run` in `:on-#{event}` runs an action on the record of a component's event, on a component with a `:read`: `<Gantt :read=\"b <- Batch.read\" :on-move={run(schedule(detail(:id)), brew_date: detail(:start))}>`."
+           "`pm_run(...)` in `:on-#{event}` runs an action on the record of a component's event, on a component with a `:pm-read`: `<Gantt :pm-read=\"b <- Batch.read\" :on-move={pm_run(schedule(detail(:id)), brew_date: detail(:start))}>`."
          )
        ]}
 
@@ -1060,7 +1077,7 @@ defmodule PyroManiac.Template.Ash.Boards do
        [
          err(
            e,
-           "`run` takes an action on the record of the event's detail, then its inputs: `run(schedule(detail(:id)), brew_date: detail(:start))`."
+           "`pm_run` takes an action on the record of the event's detail, then its inputs: `pm_run(schedule(detail(:id)), brew_date: detail(:start))`."
          )
        ]}
 
@@ -1090,7 +1107,7 @@ defmodule PyroManiac.Template.Ash.Boards do
          [
            err(
              e,
-             "`#{fun}` of #{Schema.short(resource)} does not change a record; an event's `run` runs an update or a destroy on the record of its detail."
+             "`#{fun}` of #{Schema.short(resource)} does not change a record; an event's `pm_run` runs an update or a destroy on the record of its detail."
            )
          ]}
     end

@@ -1,5 +1,5 @@
 defmodule PyroManiac.Template.CallTest do
-  # `:call` (`PyroManiac.Template.Ash.Call`): a generic action's result
+  # `:pm-call` (`PyroManiac.Template.Ash.Call`): a generic action's result
   # bound in the template, with its Solid lowering.
   use ExUnit.Case, async: true
 
@@ -28,10 +28,10 @@ defmodule PyroManiac.Template.CallTest do
     Enum.join(out.imports ++ out.setup ++ [out.jsx], "\n")
   end
 
-  test "`:call` binds a generic action's result in the whole template" do
+  test "`:pm-call` binds a generic action's result in the whole template" do
     tsx =
       tsx(~S"""
-      <div :call="stats <- Brew.Batch.stats(days: 7)">
+      <div :pm-call="stats <- Brew.Batch.stats(days: 7)">
         <span :if={stats != nil}>{stats.late}</span>
       </div>
       """)
@@ -53,35 +53,35 @@ defmodule PyroManiac.Template.CallTest do
   test "a scalar result takes no fields" do
     tsx =
       tsx(~S"""
-      <span :call="n <- Brew.Batch.late_count">{n}</span>
+      <span :pm-call="n <- Brew.Batch.late_count">{n}</span>
       """)
 
     refute tsx =~ "fields:"
   end
 
-  test "`:call` names an exposed generic action whose result a template reads" do
-    assert [msg] = messages(~S|<div :call="n <- Brew.Batch.read" />|)
-    assert msg =~ "`read` of Batch is a read action; `:call` runs a generic action"
+  test "`:pm-call` names an exposed generic action whose result a template reads" do
+    assert [msg] = messages(~S|<div :pm-call="n <- Brew.Batch.read" />|)
+    assert msg =~ "`read` of Batch is a read action; `:pm-call` runs a generic action"
 
-    assert [msg] = messages(~S|<div :call="n <- Brew.Batch.touch" />|)
+    assert [msg] = messages(~S|<div :pm-call="n <- Brew.Batch.touch" />|)
     assert msg =~ "`touch` of Batch returns nothing"
 
-    assert [msg] = messages(~S|<div :call="n <- Brew.Batch.stats" />|)
+    assert [msg] = messages(~S|<div :pm-call="n <- Brew.Batch.stats" />|)
     assert msg =~ "needs its argument `days`"
 
     assert {:error, [%{message: msg}]} =
-             Parser.parse(~S|<div :call="n <- Brew.Batch.stats(days: 1) where late == 1" />|,
+             Parser.parse(~S|<div :pm-call="n <- Brew.Batch.stats(days: 1) where late == 1" />|,
                extensions: @ext,
                env: __ENV__
              )
 
-    assert msg =~ "`:call` names a generic action alone"
+    assert msg =~ "`:pm-call` names a generic action alone"
   end
 
   test "the name has the result's type" do
     assert [msg] =
              messages(~S"""
-             <div :call="stats <- Brew.Batch.stats(days: 7)">{stats.nope}</div>
+             <div :pm-call="stats <- Brew.Batch.stats(days: 7)">{stats.nope}</div>
              """)
 
     assert msg =~ "nope"

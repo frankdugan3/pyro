@@ -55,7 +55,22 @@ defmodule Pyro.Components.TriState do
     form_field name: :name, errors: :errors
 
     read_only :read_only
-    field on: :options, frame: Pyro.Components.Field, group: true
+
+    field :options do
+      frame Pyro.Components.Field
+      group true
+      view Pyro.Components.Value
+
+      display do
+        if value == nil,
+          do: nil,
+          else:
+            if(value,
+              do: if(yes_label == nil, do: msg(:yes), else: yes_label),
+              else: if(no_label == nil, do: msg(:no), else: no_label)
+            )
+      end
+    end
 
     template ~PYRO"""
     <div>

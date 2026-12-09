@@ -1,6 +1,6 @@
 defmodule PyroManiac.Template.Ash.SolidCall do
   @moduledoc """
-  The Solid lowering of `:call` (`PyroManiac.Template.Ash.Call`), through
+  The Solid lowering of `:pm-call` (`PyroManiac.Template.Ash.Call`), through
   `createCall` of `pyro-maniac-solid`:
 
       const callL4C9 = createCall<{ late: number; volume: string }>({
@@ -21,14 +21,14 @@ defmodule PyroManiac.Template.Ash.SolidCall do
   alias Pyro.Template.Directive
   alias PyroManiac.Template.Ash.{Call, Query, Solid, SolidLive}
 
-  @doc "The accessor of the name of a `:call` in the whole template."
+  @doc "The accessor of the name of a `:pm-call` in the whole template."
   def bound(%Directive{value: %Query{kind: :call, name: name}} = d)
       when is_atom(name) and name != nil,
       do: %{name => value_const(d)}
 
   def bound(_d), do: %{}
 
-  @doc "Lowers `:call`."
+  @doc "Lowers `:pm-call`."
   def lower(%Directive{value: %Query{kind: :call, resolved: %{} = r} = q} = d, node, ctx) do
     name = Solid.const(d)
     fields = Call.fields(r.returns, r.constraints)

@@ -4,7 +4,7 @@ defmodule BreweryWeb.Browser.RecipeActionsBrowserTest do
   ingredients put in the order of the brew day by their handles (the flat
   `PyroManiac.Ordering` of the recipe's lines, `:on-move` on the
   DataTable), the tasting notes' empty state, Retire, which asks first only
-  for a recipe with batches (a `:confirm` expression), and the selected
+  for a recipe with batches (a `:pm-confirm` expression), and the selected
   recipes retired together (the bulk `retire`).
 
       mise run browsers

@@ -1,5 +1,5 @@
 // The built-in commands (`shortcuts.ts`): Next view and Previous view on
-// the tabs of a `:url` switcher, Save on an action's
+// the tabs of a `:pm-bind` switcher, Save on an action's
 // form; and the user's keys (`pyro-shortcuts`) applied from the server.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRoot, createSignal, flush } from 'solid-js';

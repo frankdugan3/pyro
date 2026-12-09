@@ -5,7 +5,7 @@ defmodule BreweryWeb.Browser.TanksBrowserTest do
   tanks that are available, and a row's Start cleaning asks first, then
   takes the tank out of service; a tank opens as a modal with its batches
   and Mark available; its cleaning note shows only to a user who may
-  clean it (`:can`); New tank creates one.
+  clean it (`:pm-if-can`); New tank creates one.
 
       mise run test:browser-assets
       mise run test:browser -- test/brewery_web/browser/tanks_browser_test.exs

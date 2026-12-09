@@ -1,4 +1,4 @@
-// The inline edits of a DataTable (`:edit={update(b)}` on a `:field`
+// The inline edits of a DataTable (`:pm-inline-edit={update(b)}` on a `:pm-column`
 // column): a double click (or Enter in a grid) opens the cell's editor, an
 // input of the field; Enter or leaving it saves the value through the
 // action, Escape cancels.
@@ -17,6 +17,7 @@ import type { JSX } from '@solidjs/web';
 import { usePyro } from './context';
 import { defaultInput, fromRecord, toInput, type FieldSpec } from './form';
 import { runOnRecord } from './change';
+import { rowView } from './rows';
 
 export interface EditColumn {
   resource: string;
@@ -84,11 +85,15 @@ export function createEdits(options: EditsOptions): Edits {
     });
   };
 
+  // A row with `editing`, the column whose editor is open, read where the
+  // table reads it.
+  const editable = rowView<Record<string, any>>(['editing'], (row) => {
+    const current = editing();
+    return current && String(row.id) === current.id ? [current.column] : undefined;
+  });
+
   return {
-    rows: (rows) => {
-      const current = editing();
-      return rows.map((row) => (current && row.id === current.id ? { ...row, editing: [current.column] } : row));
-    },
+    rows: <T extends { id: string }>(rows: T[]) => rows.map(editable) as (T & { editing?: string[] })[],
     start: () => (detail) => {
       if (options.columns[detail.column]) setEditing({ id: detail.id, column: detail.column });
     },

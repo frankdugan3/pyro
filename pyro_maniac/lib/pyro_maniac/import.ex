@@ -8,7 +8,7 @@ defmodule PyroManiac.Import do
 
   - `:preview` checks each row against the action (its validations and
     changes, with the actor) and creates nothing;
-  - `:run` creates the rows that pass, in one `Ash.bulk_create/4`, and
+  - `:pm-run` creates the rows that pass, in one `Ash.bulk_create/4`, and
     reports the others. Each row succeeds or fails on its own: when the
     data layer refuses a batch (a unique index), its rows are created one
     by one. With `upsert: identity` (`import_upsert` of
@@ -51,7 +51,7 @@ defmodule PyroManiac.Import do
 
   @doc """
   Imports `rows` with the create `action` of `resource` (`mode` `:preview`
-  or `:run`). Options: `:actor`, `:tenant`, `:context`, and `:upsert` (an
+  or `:pm-run`). Options: `:actor`, `:tenant`, `:context`, and `:upsert` (an
   identity of the resource: rows that match a record update it).
   """
   def run(resource, action, rows, mode, opts \\ []) do

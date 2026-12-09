@@ -8,6 +8,7 @@ defmodule Pyro.Exemplars.Live.ExFieldInput do
   use Phoenix.Component
 
   import Pyro.Exemplars.Live.ExFieldFrame, only: [ex_field_frame: 1]
+  import Pyro.Exemplars.Live.ExFieldValue, only: [ex_field_value: 1]
   alias Pyro.Exemplars.Live.ExFieldFrame
 
   attr :id, :string,
@@ -20,6 +21,12 @@ defmodule Pyro.Exemplars.Live.ExFieldInput do
   attr :errors, :list, default: [], doc: "The errors."
   attr :required, :boolean, default: false, doc: "Whether the form needs a value."
   attr :hide_label, :boolean, default: false, doc: "Whether the label is hidden."
+
+  attr :view, :boolean,
+    default: false,
+    doc:
+      "When true, the input shows its value as text, with its label, instead of the control: a form in view mode."
+
   attr :class, :any, default: nil, doc: "Extra classes."
   attr :rest, :global
   slot :description, doc: "The help text."
@@ -27,24 +34,32 @@ defmodule Pyro.Exemplars.Live.ExFieldInput do
   def ex_field_input(assigns) do
     ~H"""
     <div id={@id} class={["pyro-ex-field-input", @class]} {@rest}>
-      <.ex_field_frame
-        for={"#{@id}-control"}
-        label={@label}
-        required={@required}
-        hide_label={@hide_label}
-        errors={@errors}
-      >
-        <input
-          data-part="control"
-          value={@value}
+      <%= if !@view do %>
+        <.ex_field_frame
+          for={"#{@id}-control"}
+          label={@label}
           required={@required}
-          id={"#{@id}-control"}
-          aria-invalid={@errors != [] && "true"}
-          aria-describedby={ExFieldFrame.described_by("#{@id}-control", @description != [], @errors, if(@unit, do: ["#{@id}-unit"], else: []))}
+          hide_label={@hide_label}
+          errors={@errors}
+        >
+          <input
+            data-part="control"
+            value={@value}
+            required={@required}
+            id={"#{@id}-control"}
+            aria-invalid={@errors != [] && "true"}
+            aria-describedby={ExFieldFrame.described_by("#{@id}-control", @description != [], @errors, if(@unit, do: ["#{@id}-unit"], else: []))}
+          />
+          <span :if={@unit} data-part="unit" id={"#{@id}-unit"}>{@unit}</span>
+          <:description :if={@description != []}>{render_slot(@description)}</:description>
+        </.ex_field_frame>
+      <% else %>
+        <.ex_field_value
+          label={@label}
+          value={if @value && @unit, do: @value <> " " <> @unit, else: @value}
+          hide_label={@hide_label}
         />
-        <span :if={@unit} data-part="unit" id={"#{@id}-unit"}>{@unit}</span>
-        <:description :if={@description != []}>{render_slot(@description)}</:description>
-      </.ex_field_frame>
+      <% end %>
     </div>
     """
   end

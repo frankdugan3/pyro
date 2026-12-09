@@ -191,6 +191,9 @@ defmodule Pyro.IR.Component do
     lanes: [],
     ranges: [],
     measures: [],
+    # The component that edits a record in place (`editable`):
+    # `%Pyro.IR.Editable{}` or nil.
+    editable: nil,
     # The fields that the template reads of each prop that is a map or a
     # list of maps, through the components it passes the value to: `%{prop
     # => [path]}`, a path a list of field names (`[:recipe, :name]`). See
@@ -414,6 +417,18 @@ defmodule Pyro.IR.Range do
   name, or nil when it is not given), as a reorder's presence is.
   """
   defstruct [:name, :event, :period, :date, :presence]
+end
+
+defmodule Pyro.IR.Editable do
+  @moduledoc """
+  A component that shows a record and edits it in place (`editable`): the
+  boolean prop `name` of its mode, the events `edit`, `save` and `cancel`,
+  the props `busy`, `errors` and `notice` and the event `reload` (or nil).
+  `presence` is the others who
+  edit the record (its `presence` block), or nil: a map of the `prop`
+  that turns it on, the `editors` prop and the `start` and `stop` events.
+  """
+  defstruct [:name, :edit, :save, :cancel, :busy, :errors, :notice, :reload, :presence]
 end
 
 defmodule Pyro.IR.Measure do

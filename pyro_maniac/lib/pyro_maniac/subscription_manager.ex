@@ -225,7 +225,7 @@ defmodule PyroManiac.SubscriptionManager do
 
   @doc """
   The presence topic of the users who are on records of a resource (a
-  record view open, `:presence` in a template), with the ids of the records
+  record view open, `:pm-presence` in a template), with the ids of the records
   in each user's meta.
 
   The topic is of the resource, not of a page: a list of the resource on

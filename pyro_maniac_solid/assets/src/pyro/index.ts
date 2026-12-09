@@ -13,7 +13,7 @@
 
 import type { PyroComponents } from '../components';
 import { baseComponents } from './base';
-import { primsComponents, toast, ToastHost } from './prims';
+import { dismissToast, primsComponents, toast, ToastHost } from './prims';
 import { layoutComponents } from './layout';
 import { overlaysComponents } from './overlays';
 import { inputsComponents } from './inputs';
@@ -21,7 +21,7 @@ import { filtersComponents } from './filters';
 import { dataComponents } from './data';
 import { timeComponents } from './time';
 
-export { toast, ToastHost };
+export { dismissToast, toast, ToastHost };
 
 export const pyroComponents: PyroComponents = {
   ...baseComponents,

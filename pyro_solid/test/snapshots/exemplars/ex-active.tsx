@@ -21,6 +21,20 @@ export type ExActiveProps = Own;
 
 const defaults: Required<Pick<Own, "items">> = { items: [] };
 
+/** Reads every field of a value (an object or a list, at any depth), so an effect that reads it runs again when one changes: a read's records are stores that change in place. */
+const tracked = <T,>(value: T): T => {
+  const seen = new Set<object>();
+  const walk = (v: unknown): void => {
+    if (v === null || typeof v !== "object" || seen.has(v)) return;
+    const proto = Object.getPrototypeOf(v);
+    if (!Array.isArray(v) && proto !== Object.prototype && proto !== null) return;
+    seen.add(v);
+    for (const key of Object.keys(v)) walk((v as Record<string, unknown>)[key]);
+  };
+  walk(value);
+  return value;
+};
+
 /**
  * Active options by aria-activedescendant.
  *
@@ -49,7 +63,7 @@ export function ExActive(props: ExActiveProps): JSX.Element {
     };
   });
   createEffect(
-    () => ({ items: p.items, selected: p.selected }),
+    () => ({ items: tracked(p.items), selected: p.selected }),
     () => {
       const root = document.getElementById(id);
       if (!root) return;

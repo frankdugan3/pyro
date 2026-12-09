@@ -1,5 +1,5 @@
 defmodule PyroManiac.Template.BoardsTest do
-  # `:range` with `:group`, and `run(...)` in an `:on-*`
+  # `:pm-visible-range` with `:pm-group`, and `pm_run(...)` in an `:on-*`
   # (`PyroManiac.Template.Ash.Boards`), with their Solid lowering.
   use ExUnit.Case, async: true
 
@@ -28,10 +28,10 @@ defmodule PyroManiac.Template.BoardsTest do
     Enum.join(out.imports ++ out.setup ++ [out.jsx], "\n")
   end
 
-  test "`:range` keeps the day that the `range` declaration names (`date:`)" do
+  test "`:pm-visible-range` keeps the day that the `range` declaration names (`date:`)" do
     tsx =
       tsx(~S"""
-      <PyroManiac.Fixtures.Agenda :read="b <- Brew.Batch.read" :range={:brew_date} />
+      <PyroManiac.Fixtures.Agenda :pm-read="b <- Brew.Batch.read" :pm-visible-range={:brew_date} />
       """)
 
     assert tsx =~ ~s|"date":"day"|
@@ -40,21 +40,21 @@ defmodule PyroManiac.Template.BoardsTest do
     assert tsx =~ ~r/onDayChange=\{readL1C\d+\.onView\("day", "day"\)\}/
   end
 
-  test "`:range` names the fields that are date-times" do
+  test "`:pm-visible-range` names the fields that are date-times" do
     assert tsx(~S"""
-           <PyroManiac.Fixtures.Agenda :read="t <- Brew.QualityTest.read" :range={:tested_at} />
+           <PyroManiac.Fixtures.Agenda :pm-read="t <- Brew.QualityTest.read" :pm-visible-range={:tested_at} />
            """) =~ ~s|"datetimes":["testedAt"]|
 
     refute tsx(~S"""
-           <PyroManiac.Fixtures.Agenda :read="b <- Brew.Batch.read" :range={:brew_date} />
+           <PyroManiac.Fixtures.Agenda :pm-read="b <- Brew.Batch.read" :pm-visible-range={:brew_date} />
            """) =~ "datetimes"
   end
 
-  test "`:group` fills the groups of an enum, and the rows' group" do
+  test "`:pm-group` fills the groups of an enum, and the rows' group" do
     tsx =
       tsx(~S"""
-      <PyroManiac.Fixtures.Chart :read="b <- Brew.Batch.read" :range={{:brew_date, :package_date}}
-        :group={:stage} />
+      <PyroManiac.Fixtures.Chart :pm-read="b <- Brew.Batch.read" :pm-visible-range={{:brew_date, :package_date}}
+        :pm-group={:stage} />
       """)
 
     assert tsx =~
@@ -66,10 +66,10 @@ defmodule PyroManiac.Template.BoardsTest do
     assert tsx =~ ~s|"stage"|
   end
 
-  test "`:group` by a belongs_to names each group by its record's label" do
+  test "`:pm-group` by a belongs_to names each group by its record's label" do
     tsx =
       tsx(~S"""
-      <PyroManiac.Fixtures.Chart :read="b <- Brew.Batch.read" :range={:brew_date} :group={:brewer} />
+      <PyroManiac.Fixtures.Chart :pm-read="b <- Brew.Batch.read" :pm-visible-range={:brew_date} :pm-group={:brewer} />
       """)
 
     assert tsx =~
@@ -78,29 +78,29 @@ defmodule PyroManiac.Template.BoardsTest do
     assert tsx =~ ~s|{ brewer: [|
   end
 
-  test "`:group` takes an enum or a belongs_to, beside a `:range`" do
+  test "`:pm-group` takes an enum or a belongs_to, beside a `:pm-visible-range`" do
     assert [msg] =
              messages(~S"""
-             <PyroManiac.Fixtures.Chart :read="b <- Brew.Batch.read" :range={:brew_date} :group={:notes} />
+             <PyroManiac.Fixtures.Chart :pm-read="b <- Brew.Batch.read" :pm-visible-range={:brew_date} :pm-group={:notes} />
              """)
 
     assert msg =~
-             "`notes` of Batch is a string; `:group` takes an enum attribute or a `belongs_to`."
+             "`notes` of Batch is a string; `:pm-group` takes an enum attribute or a `belongs_to`."
 
     assert [msg] =
              messages(~S"""
-             <PyroManiac.Fixtures.Chart :read="b <- Brew.Batch.read" :group={:stage} />
+             <PyroManiac.Fixtures.Chart :pm-read="b <- Brew.Batch.read" :pm-group={:stage} />
              """)
 
-    assert msg =~ "add `:range` to the component"
+    assert msg =~ "add `:pm-visible-range` to the component"
   end
 
-  test "`run(...)` in an `:on-*` runs an action on the record of the detail, with or without a `:range`" do
-    for range <- [~S( :range={:brew_date}), ""] do
+  test "`pm_run(...)` in an `:on-*` runs an action on the record of the detail, with or without a `:pm-visible-range`" do
+    for range <- [~S( :pm-visible-range={:brew_date}), ""] do
       tsx =
         tsx("""
-        <PyroManiac.Fixtures.Chart :read="b <- Brew.Batch.read"#{range}
-          :on-move={run(update(detail(:id)), brew_date: detail(:start), notes: "moved")} />
+        <PyroManiac.Fixtures.Chart :pm-read="b <- Brew.Batch.read"#{range}
+          :on-move={pm_run(update(detail(:id)), brew_date: detail(:start), notes: "moved")} />
         """)
 
       assert tsx =~ ~r/import \{ [^}]*createAction[^}]* \} from "pyro-maniac-solid";/
@@ -112,11 +112,11 @@ defmodule PyroManiac.Template.BoardsTest do
     end
   end
 
-  test "a `:range` whose move runs an update shows the drags of other users on its edit topic" do
+  test "a `:pm-visible-range` whose move runs an update shows the drags of other users on its edit topic" do
     tsx =
       tsx(~S"""
-      <PyroManiac.Fixtures.Chart :read="b <- Brew.Batch.read" :range={:brew_date}
-        :on-move={run(update(detail(:id)), brew_date: detail(:start))} />
+      <PyroManiac.Fixtures.Chart :pm-read="b <- Brew.Batch.read" :pm-visible-range={:brew_date}
+        :on-move={pm_run(update(detail(:id)), brew_date: detail(:start))} />
       """)
 
     assert tsx =~ ~r/"presence":\{"action":"update","channel":"[^"]+"\}/
@@ -129,22 +129,22 @@ defmodule PyroManiac.Template.BoardsTest do
 
     # Without a move that runs an action, no presence.
     refute tsx(~S"""
-           <PyroManiac.Fixtures.Chart :read="b <- Brew.Batch.read" :range={:brew_date} />
+           <PyroManiac.Fixtures.Chart :pm-read="b <- Brew.Batch.read" :pm-visible-range={:brew_date} />
            """) =~ "movingItems"
   end
 
-  test "`run(...)` in an `:on-*` is optimistic: what it sets, its version, the read of a conflict" do
+  test "`pm_run(...)` in an `:on-*` is optimistic: what it sets, its version, the read of a conflict" do
     tsx =
       tsx(~S"""
-      <PyroManiac.Fixtures.Chart :read="b <- Brew.Batch.read" :range={{:brew_date, :package_date}}
-        :on-move={run(reschedule(detail(:id)), brew_date: detail(:start), finish: detail(:end))} />
+      <PyroManiac.Fixtures.Chart :pm-read="b <- Brew.Batch.read" :pm-visible-range={{:brew_date, :package_date}}
+        :on-move={pm_run(reschedule(detail(:id)), brew_date: detail(:start), finish: detail(:end))} />
       """)
 
     assert tsx =~ ~s|  version: "version",|
     assert tsx =~ ~s|  read: "listBatches",|
 
     # An argument named like an attribute, one that takes the detail's `end`
-    # (the `:range`'s end field), a fixed value.
+    # (the `:pm-visible-range`'s end field), a fixed value.
     assert tsx =~
              ~s|  prediction: { inputs: {"brewDate":"brewDate","finish":"packageDate"}, values: {"stage":"planned"}, labels: { "brewDate": pyroManiacT("Brew date"), "packageDate": pyroManiacT("Package date"), "stage": pyroManiacT("Stage") } },|
 
@@ -152,53 +152,53 @@ defmodule PyroManiac.Template.BoardsTest do
              ~r/onMove=\{runOnMoveL2C\d+\.fromDetail\("id", \{ brewDate: "start", finish: "end" \}, \{\s*\}\)\}/
   end
 
-  test "`run(...)` in an `:on-*` without a `:range` predicts only the action's own inputs" do
+  test "`pm_run(...)` in an `:on-*` without a `:pm-visible-range` predicts only the action's own inputs" do
     tsx =
       tsx(~S"""
-      <PyroManiac.Fixtures.Chart :read="b <- Brew.Batch.read"
-        :on-move={run(reschedule(detail(:id)), brew_date: detail(:start), finish: detail(:end))} />
+      <PyroManiac.Fixtures.Chart :pm-read="b <- Brew.Batch.read"
+        :on-move={pm_run(reschedule(detail(:id)), brew_date: detail(:start), finish: detail(:end))} />
       """)
 
     assert tsx =~ ~s|  prediction: { inputs: {"brewDate":"brewDate"}, values: {"stage":"planned"}|
   end
 
-  test "`run(...)` in an `:on-*` needs a `:read`, a detail with the id, and an input of the action" do
+  test "`pm_run(...)` in an `:on-*` needs a `:pm-read`, a detail with the id, and an input of the action" do
     assert [msg] =
              messages(~S"""
-             <PyroManiac.Fixtures.Chart :on-move={run(update(detail(:id)))} />
+             <PyroManiac.Fixtures.Chart :on-move={pm_run(update(detail(:id)))} />
              """)
 
-    assert msg =~ "`run(...)` in `:on-move` works on the records of a `:read`"
+    assert msg =~ "`pm_run(...)` in `:on-move` works on the records of a `:pm-read`"
 
     assert [msg] =
              messages(~S"""
-             <PyroManiac.Fixtures.Chart :read="b <- Brew.Batch.read" :on-move={run(update(detail(:nope)))} />
+             <PyroManiac.Fixtures.Chart :pm-read="b <- Brew.Batch.read" :on-move={pm_run(update(detail(:nope)))} />
              """)
 
     assert msg =~ "The event's detail has no `nope`"
 
     assert [msg] =
              messages(~S"""
-             <PyroManiac.Fixtures.Chart :read="b <- Brew.Batch.read"
-               :on-move={run(update(detail(:id)), volume_l: detail(:start))} />
+             <PyroManiac.Fixtures.Chart :pm-read="b <- Brew.Batch.read"
+               :on-move={pm_run(update(detail(:id)), volume_l: detail(:start))} />
              """)
 
     assert msg =~ "takes no input `volume_l`"
   end
 
-  test "`:workflow` fills the steps of a family with a `value` and a `status`" do
+  test "`:pm-workflow` fills the steps of a family with a `value` and a `status`" do
     assert [msg] =
              messages(~S"""
-             <PyroManiac.Fixtures.Chart :workflow={1} />
+             <PyroManiac.Fixtures.Chart :pm-workflow={1} />
              """)
 
-    assert msg =~ "`:workflow` fills the steps of a Steps; Chart has no member"
+    assert msg =~ "`:pm-workflow` fills the steps of a Steps; Chart has no member"
   end
 
-  test "`:lanes` reads each lane's first `per_lane` cards with its count, and Load more its next ones" do
+  test "`:pm-lanes` reads each lane's first `per_lane` cards with its count, and Load more its next ones" do
     tsx =
       tsx(~S"""
-      <PyroManiac.Fixtures.Lanes :read="t <- Brew.Task.read" :lanes={:stage} />
+      <PyroManiac.Fixtures.Lanes :pm-read="t <- Brew.Task.read" :pm-lanes={:stage} />
       """)
 
     assert tsx =~ ~s|"perLane":10|
@@ -210,7 +210,7 @@ defmodule PyroManiac.Template.BoardsTest do
   test "dynamic lanes (a `belongs_to`) read page by page too, with Load more" do
     tsx =
       tsx(~S"""
-      <PyroManiac.Fixtures.Lanes :read="c <- Brew.Chore.read" :lanes={:brewer} />
+      <PyroManiac.Fixtures.Lanes :pm-read="c <- Brew.Chore.read" :pm-lanes={:brewer} />
       """)
 
     assert tsx =~ ~s|"dynamic":true|
@@ -220,17 +220,17 @@ defmodule PyroManiac.Template.BoardsTest do
     assert tsx =~ ~r/onLoadMore=\{readL1C\d+\.onLoadMore\(\)\}/
   end
 
-  test "`:rows` splits the lanes of a board; `:reorder` moves the items of a tree" do
+  test "`:pm-swimlanes` splits the lanes of a board; `:pm-reorder` moves the items of a tree" do
     assert [msg] =
              messages(~S"""
-             <PyroManiac.Fixtures.Chart :read="b <- Brew.Batch.read" :rows={:brewer} />
+             <PyroManiac.Fixtures.Chart :pm-read="b <- Brew.Batch.read" :pm-swimlanes={:brewer} />
              """)
 
     assert msg =~ "Chart declares no `lanes`"
 
     assert [msg] =
              messages(~S"""
-             <PyroManiac.Fixtures.Chart :read="b <- Brew.Batch.read" :reorder />
+             <PyroManiac.Fixtures.Chart :pm-read="b <- Brew.Batch.read" :pm-reorder />
              """)
 
     assert msg =~ "Batch needs `PyroManiac.Ordering` with a `parent`"

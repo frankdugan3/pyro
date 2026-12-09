@@ -40,15 +40,15 @@ defmodule Pyro.Exemplars.RowActions do
       arg :key, :string
       set :renaming, false
       set :managed, if(managed == key, do: "", else: key)
-      focus(:rename, key, when: managed != "")
-      focus(:manage, key, when: managed == "")
+      focus :rename, key, when: managed != ""
+      focus :manage, key, when: managed == ""
     end
 
     action :start_rename do
       arg :key, :string
       arg :name, :string
       set :renaming, true
-      set_value(:rename_input, name, key: key)
+      set_value :rename_input, name, key: key
       select :rename_input, key
     end
 
@@ -82,8 +82,8 @@ defmodule Pyro.Exemplars.RowActions do
     end
 
     action :clear do
-      set_value(:search, "")
-      set_checked(:all, false)
+      set_value :search, ""
+      set_checked :all, false
       focus :search
     end
 
@@ -96,7 +96,7 @@ defmodule Pyro.Exemplars.RowActions do
     active_descendant :results do
       control :search
       filter :search
-      empty(:no_match)
+      empty :no_match
       choose :choose
     end
 

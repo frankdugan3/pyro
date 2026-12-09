@@ -50,6 +50,8 @@ defmodule PyroManiac.MixProject do
     "documentation/about.md",
     "documentation/suite.md",
     "documentation/tutorials/get-started.md",
+    "documentation/templates.md",
+    "documentation/directives.cheatmd",
     "documentation/tutorials/surface.md",
     "documentation/tutorials/navigation.md",
     "documentation/tutorials/decorations.md",

@@ -1,7 +1,7 @@
 defmodule PyroManiac.Template.ShellTest do
   # What the shell of an app needs from a template: the user of the session
   # (`actor`, `actor:` of `PyroManiac.App`) and links to the routes of
-  # the server (`:to="/sign-out"`).
+  # the server (`:pm-to="/sign-out"`).
   use ExUnit.Case, async: true
 
   defmodule UI do
@@ -44,12 +44,12 @@ defmodule PyroManiac.Template.ShellTest do
     test "the app's actor: typed by its resource, nil when no one is signed in" do
       tsx =
         compile(UI, ~S"""
-        <p :if={actor != nil}>{actor.name} {text(actor.active)}</p>
+        <p :if={actor != nil}>{actor.name} {pm_text(actor.active)}</p>
         """)
 
       assert tsx =~ "<Show when={pyroManiacActor()}>"
       assert tsx =~ "actor().name"
-      assert tsx =~ ~S|fn.text(actor().active, "boolean"|
+      assert tsx =~ ~S|fn.pmText(actor().active, "boolean"|
 
       # A field that the resource does not have.
       assert error(UI, ~S|<p :if={actor != nil}>{actor.email}</p>|).message =~
@@ -87,7 +87,7 @@ defmodule PyroManiac.Template.ShellTest do
 
   describe "a route of the server" do
     test "a link loads it in full, past the app's router" do
-      tsx = compile(UI, ~S|<a :to="/sign-out">Sign out</a>|)
+      tsx = compile(UI, ~S|<a :pm-to="/sign-out">Sign out</a>|)
       assert tsx =~ ~S|href={"/sign-out"}|
       assert tsx =~ ~S|pyroManiacServerRoute("/sign-out");|
       assert tsx =~ "import { pyroManiacServerRoute }"
@@ -97,17 +97,17 @@ defmodule PyroManiac.Template.ShellTest do
       tsx =
         compile(
           UI,
-          ~S|<PyroManiac.Fixtures.Button :to="/sign-out">Sign out</PyroManiac.Fixtures.Button>|
+          ~S|<PyroManiac.Fixtures.Button :pm-to="/sign-out">Sign out</PyroManiac.Fixtures.Button>|
         )
 
       assert tsx =~ ~S|pyroManiacGoServer("/sign-out")|
     end
 
-    test "a path with values or spaces, and `:open`, are errors" do
-      assert error(UI, ~S|<a :to="/a b">x</a>|).message =~
+    test "a path with values or spaces, and `:pm-open-in`, are errors" do
+      assert error(UI, ~S|<a :pm-to="/a b">x</a>|).message =~
                "A route of the server is a path without spaces or values"
 
-      assert error(UI, ~S|<a :to="/sign-out" :open="modal">x</a>|).message =~
+      assert error(UI, ~S|<a :pm-to="/sign-out" :pm-open-in="modal">x</a>|).message =~
                "is a route of the server"
     end
   end

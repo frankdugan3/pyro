@@ -1,6 +1,6 @@
 defmodule PyroManiac.Template.ActionsTest do
   # The action directives of `~PYRO` (`PyroManiac.Template.Ash.Actions`):
-  # `:run`, `:can`, `:confirm`, `:form`, `:field`, `form_fragment`, `:to`
+  # `:pm-run`, `:pm-if-can`, `:pm-confirm`, `:pm-form`, `:pm-field`, `form_fragment`, `:pm-to`
   # on an event, their checks, their Solid lowering, and the version check
   # of `conflicts`.
   use ExUnit.Case, async: true
@@ -65,7 +65,7 @@ defmodule PyroManiac.Template.ActionsTest do
       ]
 
   describe "lowering to Solid" do
-    test "`:run`: the action, its handler, busy, and whether the actor may run it" do
+    test "`:pm-run`: the action, its handler, busy, and whether the actor may run it" do
       {page, _} = files()
 
       assert page =~ ~S|const runL106C15 = createAction({|
@@ -123,7 +123,7 @@ defmodule PyroManiac.Template.ActionsTest do
       assert page =~ ~S|    version: "version",|
     end
 
-    test "`:form`: the form's values, its submit, its notice, and its fragments" do
+    test "`:pm-form`: the form's values, its submit, its notice, and its fragments" do
       {page, fields} = files()
 
       assert page =~ ~S|const form = lazyForm(formL110C13, () => batch);|
@@ -142,7 +142,7 @@ defmodule PyroManiac.Template.ActionsTest do
       assert fields =~ ~S|<Show when={props.form.stage !== "planned"}>|
     end
 
-    test "`:inputs`: the rows of a managed argument, add and remove, and the parent's values" do
+    test "`:pm-each-input`: the rows of a managed argument, add and remove, and the parent's values" do
       plan = plan_file()
 
       # The rows' spec: the destination's create, without the key the parent fills.
@@ -221,7 +221,7 @@ defmodule PyroManiac.Template.ActionsTest do
       assert plan =~ ~S|    read: "listBatches",|
     end
 
-    test "`:run` and `:confirm` on a menu item run on its `click`; `:to` fills its `href`" do
+    test "`:pm-run` and `:pm-confirm` on a menu item run on its `click`; `:pm-to` fills its `href`" do
       {page, _} = files()
 
       assert page =~
@@ -230,11 +230,11 @@ defmodule PyroManiac.Template.ActionsTest do
       assert page =~ ~r/<FixtureMenuItem\s+value="back"\s+href=\{pyroManiacHref\(/
     end
 
-    test "`:can` and `:to` on a button's navigation event" do
+    test "`:pm-if-can` and `:pm-to` on a button's navigation event" do
       {page, _} = files()
 
       assert page =~
-               ~S|const canL109C15 = createCan({ resource: "PyroManiac.Fixtures.Brew.Batch", action: "destroy", kind: "destroy" });|
+               ~S|const ifCanL109C15 = createCan({ resource: "PyroManiac.Fixtures.Brew.Batch", action: "destroy", kind: "destroy" });|
 
       assert page =~ ~S|onClick={pyroManiacGo(|
     end
@@ -243,37 +243,45 @@ defmodule PyroManiac.Template.ActionsTest do
   describe "checking" do
     test "the call: the action, its resource, its record and the surface" do
       cases = [
-        {~s|<#{@button} :run={advanc(batch)}>x</#{@button}>|,
+        {~s|<#{@button} :pm-run={advanc(batch)}>x</#{@button}>|,
          "Batch has no action :advanc; did you mean :advance?"},
-        {~s|<#{@button} :run={read(batch)}>x</#{@button}>|,
+        {~s|<#{@button} :pm-run={read(batch)}>x</#{@button}>|,
          "`read` of Batch is a read; an action runs a create, an update, a destroy or a generic action."},
-        {~s|<#{@button} :run={create(batch)}>x</#{@button}>|,
+        {~s|<#{@button} :pm-run={create(batch)}>x</#{@button}>|,
          "`create` creates a record: name its resource, `create(Batch)`."},
-        {~s|<#{@button} :run={update(Brew.Batch)}>x</#{@button}>|,
+        {~s|<#{@button} :pm-run={update(Brew.Batch)}>x</#{@button}>|,
          "`update` changes a record of Batch: give it the record, `update(record)`."},
-        {~s|<#{@button} :run={advance(1)}>x</#{@button}>|,
+        {~s|<#{@button} :pm-run={advance(1)}>x</#{@button}>|,
          "`1` is not a record of a resource. An action runs on a record (`advance(b)`) or on a resource (`create(Batch)`)."},
-        {~s|<#{@button} :run={create(Brew.Recipe)}>x</#{@button}>|,
+        {~s|<#{@button} :pm-run={create(Brew.Recipe)}>x</#{@button}>|,
          "`create` of Recipe is not exposed to the browser. Add `expose :create` to its `pyro_maniac` section."},
-        {~s|<#{@button} :run={create(Brew.Batch, nope: 1)}>x</#{@button}>|,
+        {~s|<#{@button} :pm-run={create(Brew.Batch, nope: 1)}>x</#{@button}>|,
          "`create` of Batch takes no input `nope`."},
-        {~s|<#{@button} :run={create(Brew.Batch, volume_l: "x")}>x</#{@button}>|,
+        {~s|<#{@button} :pm-run={create(Brew.Batch, volume_l: "x")}>x</#{@button}>|,
          ~s(`"x"` is string, but `volume_l` is a number.)},
-        {~s|<#{@button} :run="advance">x</#{@button}>|,
-         "`:run` takes an expression: `:run={...}`."},
-        {~s|<#{@button} :confirm="Sure?">x</#{@button}>|, "`:confirm` belongs beside `:run`."},
-        {~s|<#{@button} :run={advance(batch)} :confirm={1}>x</#{@button}>|,
-         "`:confirm` is the question to ask, a text or nil (no question); `1` is integer."},
-        {~s|<#{@button} :run={advance(batch)} :draft={:keep}>x</#{@button}>|,
-         "`:draft` is `{:recover}` (keeps a draft), `{:guard}` (asks before leaving) or `{:discard}`."},
-        {~s|<PyroManiac.Fixtures.Input :field={:notes} />|,
-         "`:field` fills an input of a form: put it inside `<form :form=\"update(record)\">`, or in a component with `form_fragment`."},
-        {~s|<form :form="update(batch)"><PyroManiac.Fixtures.Input :field={:nope} /></form>|,
+        {~s|<#{@button} :pm-run="advance">x</#{@button}>|,
+         "`:pm-run` takes an expression: `:pm-run={...}`."},
+        {~s|<#{@button} :pm-confirm="Sure?">x</#{@button}>|,
+         "`:pm-confirm` belongs beside `:pm-run`."},
+        {~s|<#{@button} :pm-run={advance(batch)} :pm-confirm={1}>x</#{@button}>|,
+         "`:pm-confirm` is the question to ask, a text or nil (no question); `1` is integer."},
+        {~s|<#{@button} :pm-run={advance(batch)} :pm-draft="keep">x</#{@button}>|,
+         "`:pm-draft` is `recover`, `guard` or `discard`, not `keep`."},
+        {~s|<PyroManiac.Fixtures.Card :pm-form={update(batch)} :pm-edit-idle="half an hour"></PyroManiac.Fixtures.Card>|,
+         "`:pm-edit-idle` is a duration: a whole number and `s`, `m` or `h` (`30m`), not `half an hour`."},
+        {~s|<form :pm-form={update(batch)} :pm-edit-idle="30m"></form>|,
+         "`:pm-edit-idle` goes on a nested component."},
+        {~s|<#{@button} :pm-edit-idle="30m">x</#{@button}>|,
+         "`:pm-edit-idle` belongs beside `:pm-form` on a Card."},
+        {~s|<#{@button} :pm-run={advance(batch)} :pm-edit-idle="30m">x</#{@button}>|,
+         "`:pm-edit-idle` belongs beside `:pm-form` on a Card."},
+        {~s|<PyroManiac.Fixtures.Input :pm-field={:notes} />|,
+         "`:pm-field` fills an input of a form: put it inside `<form :pm-form={update(record)}>`, or in a component with `form_fragment`."},
+        {~s|<form :pm-form={update(batch)}><PyroManiac.Fixtures.Input :pm-field={:nope} /></form>|,
          "`:update` of Batch takes no input `nope`; its inputs: batch_number, stage, brew_date, notes, recipe_id, brewer_id."},
-        {~s|<form :form="destroy(batch)"></form>|,
-         "`:form` is a form of a create, an update or a generic action; this is a destroy."},
-        {~s|<form :form={update(batch)}></form>|, "`:form` takes quoted text: `:form=\"...\"`."},
-        {~s|<form :form="update(batch)"><PyroManiac.Fixtures.Input :field={:volume_l} /></form>|,
+        {~s|<form :pm-form={destroy(batch)}></form>|,
+         "`:pm-form` is a form of a create, an update or a generic action; this is a destroy."},
+        {~s|<form :pm-form={update(batch)}><PyroManiac.Fixtures.Input :pm-field={:volume_l} /></form>|,
          "`:update` of Batch takes no input `volume_l`; its inputs: batch_number, stage, brew_date, notes, recipe_id, brewer_id."}
       ]
 
@@ -282,38 +290,41 @@ defmodule PyroManiac.Template.ActionsTest do
       end
     end
 
-    test "a fragment of several actions shows an input of some under a condition on `action_of(form)`" do
+    test "a fragment of several actions shows an input of some under a condition on `pm_action_of(form)`" do
       props = [form: AshExt.Actions.form_type(Brew.Batch, [:create, :update])]
-      input = ~s|<PyroManiac.Fixtures.Input :field={:brewer_id} />|
+      input = ~s|<PyroManiac.Fixtures.Input :pm-field={:brewer_id} />|
 
       assert [message] = messages("<div>#{input}</div>", props)
 
       assert message =~
-               "`brewer_id` is an input of :update, but not of :create of Batch. Show it only for that action: `<div :if={action_of(form) == :update}>`"
+               "`brewer_id` is an input of :update, but not of :create of Batch. Show it only for that action: `<div :if={pm_action_of(form) == :update}>`"
 
-      assert [] = messages(~s|<div :if={action_of(form) == :update}>#{input}</div>|, props)
+      assert [] = messages(~s|<div :if={pm_action_of(form) == :update}>#{input}</div>|, props)
 
       # `form.action` is gone: an input named `action` cannot clash with it.
       assert [_] = messages(~s|<div :if={form.action == :update}>x</div>|, props)
 
       assert [] =
                messages(
-                 ~s|<PyroManiac.Fixtures.Input :if={action_of(form) != :create and form.stage != :planned} :field={:brewer_id} />|,
+                 ~s|<PyroManiac.Fixtures.Input :if={pm_action_of(form) != :create and form.stage != :planned} :pm-field={:brewer_id} />|,
                  props
                )
     end
 
-    test "`form.<input>` of some actions is read under a condition on `action_of(form)`" do
+    test "`form.<input>` of some actions is read under a condition on `pm_action_of(form)`" do
       props = [form: AshExt.Actions.form_type(Brew.Batch, [:create, :update])]
 
       assert [message] = messages(~s|<p>{form.brewer_id}</p>|, props)
 
       assert message ==
-               "`form.brewer_id` is an input of :update, but not of :create of Batch. Read it only for that action: `:if={action_of(form) == :update}`."
+               "`form.brewer_id` is an input of :update, but not of :create of Batch. Read it only for that action: `:if={pm_action_of(form) == :update}`."
 
-      assert [] = messages(~s|<p :if={action_of(form) == :update}>{form.brewer_id}</p>|, props)
-      assert [] = messages(~s|<p :if={action_of(form) != :create}>{form.brewer_id}</p>|, props)
-      assert [_] = messages(~s|<p :if={action_of(form) == :create}>{form.brewer_id}</p>|, props)
+      assert [] = messages(~s|<p :if={pm_action_of(form) == :update}>{form.brewer_id}</p>|, props)
+      assert [] = messages(~s|<p :if={pm_action_of(form) != :create}>{form.brewer_id}</p>|, props)
+
+      assert [_] =
+               messages(~s|<p :if={pm_action_of(form) == :create}>{form.brewer_id}</p>|, props)
+
       # Not an input of any of them: Pyro's own error.
       assert [m] = messages(~s|<p>{form.nope}</p>|, props)
       assert m =~ "The map has no field `nope`"
@@ -322,45 +333,48 @@ defmodule PyroManiac.Template.ActionsTest do
     test "a checked template has no errors" do
       assert [] =
                messages(
-                 ~s|<form :form="update(batch)" :draft={:guard}><PyroManiac.Fixtures.Input :field={:notes} /></form>|
+                 ~s|<form :pm-form={update(batch)} :pm-draft="guard"><PyroManiac.Fixtures.Input :pm-field={:notes} /></form>|
                )
 
-      assert [] = messages(~s|<#{@button} :run={dump(batch)} :open="modal">x</#{@button}>|)
+      assert [] =
+               messages(~s|<#{@button} :pm-run={dump(batch)} :pm-open-in="modal">x</#{@button}>|)
+
+      assert [] =
+               messages(
+                 ~s|<PyroManiac.Fixtures.Card :pm-form={update(batch)} :pm-edit-idle="30m"><PyroManiac.Fixtures.Input :pm-field={:notes} /></PyroManiac.Fixtures.Card>|
+               )
     end
   end
 
-  describe "the syntax of `:form`" do
-    alias PyroManiac.Template.Ash.FormSyntax
+  describe "the value of `:pm-form`" do
+    defp form_value(source) do
+      {:ok, nodes} = Parser.parse(source, extensions: @ext, env: __ENV__)
 
-    defp form_value(text),
-      do:
-        FormSyntax.parse([{:text, text, %{line: 1, column: 1}}], %{
-          env: __ENV__,
-          text: text,
-          line: 1,
-          column: 1
-        })
+      {[%{ext: ext}], _errors} =
+        Types.check(
+          nodes,
+          Types.standalone_env(
+            props: [batch: AshExt.Schema.record_type(Brew.Batch)],
+            extensions: @ext,
+            component: &component/1
+          )
+        )
+
+      Enum.find_value(ext, &(&1.name == :form && &1.value))
+    end
 
     test "an action call, named `form`, or a name before `<-`" do
-      assert {:ok, %{name: :form, named?: false, call: %{quoted: {:update, _, _}}}} =
-               form_value("update(b)")
+      assert %{name: :form, call: %{fun: :update}} =
+               form_value(~S|<form :pm-form={update(batch)}></form>|)
 
-      assert {:ok, %{name: :f, named?: true, call: %{quoted: {:create, _, [Brew.Batch]}}}} =
-               form_value("f <- create(Brew.Batch)")
-
-      assert {:error, _, _} = form_value("f <- ")
+      assert %{name: :f, call: %{fun: :update}} =
+               form_value(~S|<form :pm-form={f <- update(batch)}></form>|)
     end
 
-    test "formats as written" do
-      {:ok, named} = form_value("f  <-  update( b )")
-      assert FormSyntax.format(named, []) == ["f <- update(b)"]
-      {:ok, plain} = form_value("update(b)")
-      assert FormSyntax.format(plain, []) == ["update(b)"]
-    end
-
-    test "highlights the name and the arrow" do
-      assert [{0, 1, "variable"}, {2, 4, "operator"}, {5, 14, :elixir}] =
-               FormSyntax.highlight("f <- update(b)")
+    test "anything else is an error" do
+      assert messages(~S|<form :pm-form={batch}></form>|) == [
+               "`:pm-form` is a call of an action, optionally named: `:pm-form={update(batch)}` or `:pm-form={f <- update(batch)}`."
+             ]
     end
   end
 
@@ -407,7 +421,7 @@ defmodule PyroManiac.Template.ActionsTest do
 end
 
 defmodule PyroManiac.Template.OptionsReadTest do
-  # `:read` on an input with `:field`: the options of a `belongs_to` key
+  # `:pm-read` on an input with `:pm-field`: the options of a `belongs_to` key
   # are the records of that read (`PyroManiac.Template.Ash.Actions`).
   use ExUnit.Case, async: true
 
@@ -423,7 +437,7 @@ defmodule PyroManiac.Template.OptionsReadTest do
         prop :batch, Batch, required?: true
 
         template ~PYRO"""
-        <form :form="update(batch)">
+        <form :pm-form={update(batch)}>
           #{input}
         </form>
         """
@@ -445,7 +459,7 @@ defmodule PyroManiac.Template.OptionsReadTest do
     tsx =
       tsx(
         compile(
-          ~S|<PyroManiac.Fixtures.Input :field={:recipe_id} :read="rs <- Recipe.read where name != 'Old' sort name" />|
+          ~S|<PyroManiac.Fixtures.Input :pm-field={:recipe_id} :pm-options="rs <- Recipe.read where name != 'Old' sort name" />|
         )
       )
 
@@ -459,22 +473,26 @@ defmodule PyroManiac.Template.OptionsReadTest do
   test "the read is of the key's destination, without pages" do
     e =
       assert_raise Spark.Error.DslError, fn ->
-        compile(~S|<PyroManiac.Fixtures.Input :field={:recipe_id} :read="bs <- Batch.read" />|)
+        compile(
+          ~S|<PyroManiac.Fixtures.Input :pm-field={:recipe_id} :pm-options="bs <- Batch.read" />|
+        )
       end
 
     assert e.message =~ "The options of this input are records of Recipe; this read is of Batch."
 
     e =
       assert_raise Spark.Error.DslError, fn ->
-        compile(~S|<PyroManiac.Fixtures.Input :field={:notes} :read="rs <- Recipe.read" />|)
+        compile(
+          ~S|<PyroManiac.Fixtures.Input :pm-field={:notes} :pm-options="rs <- Recipe.read" />|
+        )
       end
 
-    assert e.message =~ "`:read` on an input gives the options of a `belongs_to` key"
+    assert e.message =~ "`:pm-options` gives the options of a `belongs_to` key"
   end
 end
 
 defmodule PyroManiac.Template.RowFragmentTest do
-  # A form fragment in the rows of `:inputs`: it takes the row's values as
+  # A form fragment in the rows of `:pm-each-input`: it takes the row's values as
   # its form (`PyroManiac.Template.Ash.Actions`).
   use ExUnit.Case, async: true
 
@@ -491,8 +509,8 @@ defmodule PyroManiac.Template.RowFragmentTest do
         prop :recipe, Recipe, required?: true
 
         template ~PYRO"""
-        <form :form="f <- plan(recipe)">
-          <PyroManiac.Fixtures.Input :field={:name} />
+        <form :pm-form={f <- plan(recipe)}>
+          <PyroManiac.Fixtures.Input :pm-field={:name} />
           #{rows}
         </form>
         """
@@ -511,19 +529,19 @@ defmodule PyroManiac.Template.RowFragmentTest do
   end
 
   test "a fragment in a row takes the row's values" do
-    tsx = tsx(compile(~S|<div :inputs={b <- :batches}><AppBatchFields /></div>|))
+    tsx = tsx(compile(~S|<div :pm-each-input={b <- :batches}><AppBatchFields /></div>|))
     assert tsx =~ "<AppBatchFields form={b} />"
   end
 
-  test "a fragment with `:inputs` repeats for each row, with the row's values" do
-    tsx = tsx(compile(~S|<AppBatchFields :inputs={b <- :batches} />|))
+  test "a fragment with `:pm-each-input` repeats for each row, with the row's values" do
+    tsx = tsx(compile(~S|<AppBatchFields :pm-each-input={b <- :batches} />|))
     assert tsx =~ "<AppBatchFields form={b} />"
     assert tsx =~ ~S|pyroField(f, "rows", "batches")|
   end
 end
 
 defmodule PyroManiac.Template.FormAttachmentsTest do
-  # The files of a generated form (`:run` of a create or an update without
+  # The files of a generated form (`:pm-run` of a create or an update without
   # a fragment) of a resource with AshStorage attachments.
   use ExUnit.Case, async: true
 
@@ -553,14 +571,14 @@ defmodule PyroManiac.Template.FormAttachmentsTest do
   end
 
   test "a create's form gets a FileInput for each attachment" do
-    tsx = tsx(~S|<button :run={create(QualityTest)}>New test</button>|)
+    tsx = tsx(~S|<button :pm-run={create(QualityTest)}>New test</button>|)
 
     assert tsx =~
              ~S|attachments: [{ name: "reports", label: pyroManiacT("Reports"), multiple: true }]|
   end
 
   test "an update's form also reads the current files, when its read loads them" do
-    tsx = tsx(~S|<button :run={update(test)}>Edit</button>|)
+    tsx = tsx(~S|<button :pm-run={update(test)}>Edit</button>|)
 
     assert tsx =~
              ~S|attachments: [{ name: "reports", label: pyroManiacT("Reports"), multiple: true, files: {"field":"reports","url":"url","blob":"blob","id":"id","filename":"filename","size":"byteSize","type":"contentType"} }]|

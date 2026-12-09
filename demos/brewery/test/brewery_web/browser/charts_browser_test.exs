@@ -4,7 +4,7 @@ defmodule BreweryWeb.Browser.ChartsBrowserTest do
   (priv/repo/seeds.exs): the dashboard's metrics, calendar, batches by
   stage and latest tests; each chart of Reports with its data; a bar, a
   slice and a pivot cell that open the list filtered by their group; and
-  the counts of the quick searches of a FilterBar (`:facets`).
+  the counts of the quick searches of a FilterBar (`:pm-search-counts`).
 
       mise run browsers
       npm --prefix assets run build:test

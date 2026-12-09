@@ -22,10 +22,32 @@ defmodule Pyro.Template.Extension do
     * the highlighter: `Pyro.Template.Highlight.tokens(source, extensions:
       [...])`.
 
+  ## The prefix
+
+  Every extension names its additions with a prefix, `c:prefix/0`
+  (lower-case letters, such as `"pm"`), so that every name without one
+  is Pyro's and Pyro can grow without clashing with an extension:
+
+    * a directive `read` of `c:directives/0` is written `:pm-read`;
+    * a handler `run` of `c:handlers/0` is written `pm_run(...)` in an
+      `:on-*` (the check and the lowering see the call as `run(...)`);
+    * a function of `c:functions/0` is named with the prefix in its
+      module (`use Pyro.Expr.Function, name: :pm_text`), which Pyro
+      checks.
+
+  An extension without a prefix, with a prefix that is not lower-case
+  letters, or with the prefix of another extension of the same template
+  is an error. Pyro's own directives built on this API (`:keys`,
+  `:shortcut`, `builtins/0`) have no prefix. `c:renamed/0` may name the
+  old spellings of renamed directives, handlers and functions, so that
+  their error says what they became.
+
   ## Directives
 
   `c:directives/0` lists the directives, `[{name, opts}]`, with the name
-  an atom without the colon. Options:
+  an atom without the colon and the prefix (`read`, written `:pm-read`).
+  A directive's `name` (`Pyro.Template.Directive`) is that bare name;
+  `attr_name/1` spells it as the template writes it. Options:
 
     * `:syntax` - `:expr` (the default), written `:name={...}`; `:value`,
       an expression or quoted text (a string, `:name="..."`); `:flag`,
@@ -35,7 +57,9 @@ defmodule Pyro.Template.Extension do
       `:slot_entry` (default `[:element, :component]`);
     * `:doc` - one sentence for tools;
     * `:text` - for a `:value` directive, true when its quoted text is a
-      text of the interface (`:confirm="Delete it?"`; see "Texts").
+      text of the interface (`:confirm="Delete it?"`; see "Texts");
+    * `:see` - the module whose moduledoc documents the directive in full,
+      which tools link to (optional).
 
   The parser puts each occurrence in the node's `ext` list as a
   `Pyro.Template.Directive`; the built-in directives (`:if`, `:part`...)
@@ -44,8 +68,9 @@ defmodule Pyro.Template.Extension do
   ## Handlers
 
   `c:handlers/0` lists the calls that the extension claims in an `:on-*`
-  handler, `[{name, opts}]` with `:doc`: `[run: [doc: "..."]]` claims
-  `:on-move={run(...)}`. Before it checks a template,
+  handler, `[{name, opts}]` with `:doc`, by their bare names: `[run:
+  [doc: "..."]]` of the prefix `pm` claims `:on-move={pm_run(...)}`, and
+  the directive's value is the call as `run(...)`. Before it checks a template,
   `Pyro.Template.Types.check/2` moves each such handler of a node off its
   `on` into its `ext` (`claim/2`): a `Pyro.Template.Directive` named after
   the attribute (`:"on-move"`), with the event as its `handler` (`"move"`)
@@ -151,6 +176,7 @@ defmodule Pyro.Template.Extension do
 
   `c:functions/0` lists the Expr functions (`Pyro.Expr.Function`) that
   the extension brings: a template that uses the extension may call them.
+  Each one's name starts with the prefix and an underscore (`pm_text`).
 
   ## Example
 
@@ -158,9 +184,12 @@ defmodule Pyro.Template.Extension do
         use Pyro.Template.Extension
 
         @impl true
+        def prefix, do: "my"
+
+        @impl true
         def directives, do: [greet: [on: [:component], doc: "Fills `text` with a greeting."]]
 
-        # `<Badge :greet={name} />` is `<Badge text={"Hello, " <> name} />`.
+        # `<Badge :my-greet={name} />` is `<Badge text={"Hello, " <> name} />`.
         @impl true
         def check(%Directive{value: %Expr{} = e} = d, node, env) do
           case Types.type_expr(e, env) do
@@ -170,7 +199,7 @@ defmodule Pyro.Template.Extension do
                 attr = %Attr{name: "text", value: %{e | quoted: quoted}, line: d.line, column: d.column}
                 {:ok, %{node | attrs: node.attrs ++ [attr]}}
               else
-                {:error, [%{line: e.line, column: e.column, message: "`:greet` takes a string."}]}
+                {:error, [%{line: e.line, column: e.column, message: "`:my-greet` takes a string."}]}
               end
 
             {:error, error} ->
@@ -191,8 +220,23 @@ defmodule Pyro.Template.Extension do
   @typedoc "An error: its position in the file and a message."
   @type error :: %{line: pos_integer(), column: pos_integer(), message: String.t()}
 
+  @doc """
+  The prefix of the extension's directives, handlers and functions, in
+  lower-case letters (see "The prefix"): `"pm"` makes `:pm-read`.
+  Required of every extension but Pyro's own (`builtins/0`).
+  """
+  @callback prefix() :: String.t()
+
   @doc "The directives of the extension, `[{name, opts}]` (see \"Directives\")."
   @callback directives() :: [{atom(), keyword()}]
+
+  @doc """
+  The old spellings of renamed directives, handlers and functions, each
+  with the error that names what it became: `[{":read", "`:read` is now
+  `:pm-read`."}, {"text", "`text(...)` is now `pm_text(...)`."}]`. A
+  directive is written with its colon.
+  """
+  @callback renamed() :: [{String.t(), String.t()}]
 
   @doc """
   Called once per template with every occurrence of the extension's
@@ -274,6 +318,8 @@ defmodule Pyro.Template.Extension do
               String.t() | nil
 
   @optional_callbacks prepare: 2,
+                      prefix: 0,
+                      renamed: 0,
                       text: 3,
                       check: 3,
                       bound: 2,
@@ -305,34 +351,174 @@ defmodule Pyro.Template.Extension do
   def builtins, do: @builtins
 
   @doc """
-  The directive `name` (a string without the colon) of the first of
-  `extensions` that declares it, else of Pyro's own (`builtins/0`):
-  `{extension, spec}` with `spec` a map of `:name`, `:syntax`, `:on` and
-  `:doc`, or nil.
+  The directive written `name` (a string without the colon, with the
+  prefix: `"pm-read"`) of `extensions`, else of Pyro's own (`builtins/0`):
+  `{extension, spec}` with `spec` a map of `:name` (the bare name),
+  `:attr` (the name as written), `:syntax`, `:on` and `:doc`, or nil.
+  Raises when an extension has no valid prefix, or two have the same one.
   """
   def lookup(extensions, name) when is_binary(name) do
-    Enum.find_value(Enum.uniq(extensions ++ @builtins), fn ext ->
-      spec = Enum.find(specs(ext), &(Atom.to_string(&1.name) == name))
+    extensions = Enum.uniq(extensions ++ @builtins)
+    check_prefixes!(extensions)
+
+    Enum.find_value(extensions, fn ext ->
+      spec = Enum.find(specs(ext), &(&1.attr == name))
       spec && {ext, spec}
     end)
   end
 
-  @doc "The directives of an extension, each a map of `:name`, `:syntax`, `:on` and `:doc`."
+  @doc """
+  The directives of `extensions` and of Pyro's own (`builtins/0`), each
+  as a template writes it and by its bare name (`{":pm-read", "read"}`,
+  `{":keys", "keys"}`): the names that an unknown directive's "Did you
+  mean" chooses from.
+  """
+  def attr_names(extensions) do
+    extensions = Enum.uniq(extensions ++ @builtins)
+    check_prefixes!(extensions)
+    for ext <- extensions, spec <- specs(ext), do: {":" <> spec.attr, to_string(spec.name)}
+  end
+
+  @doc "The spec of the directive `name` (its bare name, an atom) of `ext`, or nil."
+  def spec(ext, name) when is_atom(ext) and is_atom(name),
+    do: Enum.find(specs(ext), &(&1.name == name))
+
+  @doc """
+  The directives of an extension, each a map of `:name` (the bare name),
+  `:attr` (the name as written, with the prefix), `:syntax`, `:on`,
+  `:doc`, `:text` and `:see`.
+  """
   def specs(ext) when is_atom(ext) do
     unless compiled?(ext) and function_exported?(ext, :directives, 0) do
       raise ArgumentError,
             "#{inspect(ext)} is not a template extension: it has no `directives/0` (see Pyro.Template.Extension)."
     end
 
+    prefix = prefix!(ext)
+
     for {name, opts} <- ext.directives() do
       %{
         name: name,
+        attr: spell(prefix, "-", name),
         syntax: Keyword.get(opts, :syntax, :expr),
         on: Keyword.get(opts, :on, [:element, :component]),
         doc: Keyword.get(opts, :doc),
-        text: Keyword.get(opts, :text, false)
+        text: Keyword.get(opts, :text, false),
+        see: Keyword.get(opts, :see)
       }
     end
+  end
+
+  @doc """
+  The prefix of `ext` (`c:prefix/0`), or nil for Pyro's own
+  (`builtins/0`). Raises when an extension has none, or one that is not
+  lower-case letters.
+  """
+  def prefix!(ext) when ext in @builtins, do: nil
+
+  def prefix!(ext) when is_atom(ext) do
+    prefix = if compiled?(ext) and function_exported?(ext, :prefix, 0), do: ext.prefix()
+
+    cond do
+      not (compiled?(ext) and function_exported?(ext, :directives, 0)) ->
+        raise ArgumentError,
+              "#{inspect(ext)} is not a template extension: it has no `directives/0` (see Pyro.Template.Extension)."
+
+      is_nil(prefix) ->
+        raise ArgumentError,
+              "#{inspect(ext)} has no `prefix/0`: a template extension names its directives with a prefix (`def prefix, do: \"my\"` writes `:my-greet`), so that names without one stay Pyro's."
+
+      not (is_binary(prefix) and Regex.match?(~r/^[a-z]+$/, prefix)) ->
+        raise ArgumentError,
+              "the prefix of #{inspect(ext)} is #{inspect(prefix)}; a prefix is lower-case letters, such as \"pm\"."
+
+      true ->
+        prefix
+    end
+  end
+
+  @doc "Raises when two of `extensions` have the same prefix, or one has none (`prefix!/1`)."
+  def check_prefixes!(extensions) do
+    extensions
+    |> Enum.uniq()
+    |> Enum.filter(&(&1 not in @builtins))
+    |> Enum.group_by(&prefix!/1)
+    |> Enum.each(fn
+      {_prefix, [_]} ->
+        :ok
+
+      {prefix, exts} ->
+        raise ArgumentError,
+              "#{Enum.map_join(exts, " and ", &inspect/1)} have the same prefix, #{inspect(prefix)}; give each template extension its own."
+    end)
+  end
+
+  defp spell(nil, _sep, name), do: Atom.to_string(name)
+  defp spell(prefix, sep, name), do: prefix <> sep <> Atom.to_string(name)
+
+  @doc """
+  A directive as the template writes it, with the colon: `":pm-read"`;
+  `":on-move"` for a claimed handler.
+  """
+  def attr_name(%Directive{handler: event}) when is_binary(event), do: ":on-" <> event
+
+  def attr_name(%Directive{extension: ext, name: name}) when is_atom(ext) and ext != nil,
+    do: ":" <> spell(prefix!(ext), "-", name)
+
+  def attr_name(%Directive{name: name}), do: ":#{name}"
+
+  @doc """
+  The name of a handler or a function of `ext` as the template writes it:
+  `"pm_run"` for `run`.
+  """
+  def call_name(ext, name) when is_atom(ext) and is_atom(name),
+    do: spell(prefix!(ext), "_", name)
+
+  @doc """
+  Checks that the functions of `ext` (`c:functions/0`, expanded as
+  `Pyro.Expr.Functions.modules/1` does) are named with its prefix:
+  `:ok` or `{:error, why}`.
+  """
+  def check_functions(ext, modules) do
+    prefix = prefix!(ext)
+
+    case Enum.reject(modules, &prefixed_function?(&1, prefix)) do
+      [] ->
+        :ok
+
+      bad ->
+        names = Enum.map_join(bad, ", ", &"`#{function_name(&1)}` (#{inspect(&1)})")
+
+        {:error,
+         "the functions of the template extension #{inspect(ext)} are named with its prefix, `#{prefix}_`: #{names} is not."}
+    end
+  end
+
+  defp prefixed_function?(_module, nil), do: true
+
+  defp prefixed_function?(module, prefix),
+    do: String.starts_with?(Atom.to_string(function_name(module)), prefix <> "_")
+
+  defp function_name(module) do
+    if Pyro.Expr.Function.function?(module),
+      do: Pyro.Expr.Function.spec(module).name,
+      else: module
+  end
+
+  @doc """
+  The error of an old spelling `old` (`":read"`, or `"text"` for a
+  handler or a function) that one of `extensions` renamed
+  (`c:renamed/0`), or nil.
+  """
+  def renamed(extensions, old) when is_binary(old) do
+    Enum.find_value(extensions, fn ext ->
+      if compiled?(ext) and function_exported?(ext, :renamed, 0) do
+        Enum.find_value(ext.renamed(), fn
+          {^old, message} -> message
+          _ -> nil
+        end)
+      end
+    end)
   end
 
   # Texts -------------------------------------------------------------------------
@@ -462,7 +648,7 @@ defmodule Pyro.Template.Extension do
       end
 
     if text && ext && compiled?(ext) && function_exported?(ext, :directives, 0) &&
-         Enum.any?(specs(ext), &(&1.name == name and &1.text)),
+         match?(%{text: true}, spec(ext, name)),
        do: text
   end
 
@@ -549,7 +735,7 @@ defmodule Pyro.Template.Extension do
           {name, _opts} <- ext.handlers(),
           name not in @own_calls,
           reduce: %{} do
-        acc -> Map.put_new(acc, name, ext)
+        acc -> Map.put_new(acc, String.to_atom(call_name(ext, name)), {ext, name})
       end
 
     if claims == %{}, do: nodes, else: Template.map(nodes, &claim_node(&1, claims))
@@ -566,11 +752,13 @@ defmodule Pyro.Template.Extension do
       end)
 
     directives =
-      for {event, %Template.Expr{quoted: {call, _, _}} = e} <- claimed do
+      for {event, %Template.Expr{quoted: {call, meta, args}} = e} <- claimed do
+        {ext, bare} = Map.fetch!(claims, call)
+
         %Directive{
           name: String.to_atom("on-" <> event),
-          extension: Map.fetch!(claims, call),
-          value: e,
+          extension: ext,
+          value: %{e | quoted: {bare, meta, args}},
           raw: e.source,
           line: e.line,
           column: e.column,
@@ -727,7 +915,7 @@ defmodule Pyro.Template.Extension do
 
       extra ->
         raise ArgumentError,
-              "#{inspect(d.extension)}.lower(#{inspect(target)}, ...) for `:#{d.name}` returned #{inspect(extra)}; a #{target_name(target)} lowering gives #{names}."
+              "#{inspect(d.extension)}.lower(#{inspect(target)}, ...) for `#{attr_name(d)}` returned #{inspect(extra)}; a #{target_name(target)} lowering gives #{names}."
     end
   end
 
@@ -738,7 +926,7 @@ defmodule Pyro.Template.Extension do
       path: [:component, :template],
       location: Pyro.Dsl.Error.source_location(ctx[:file], d.line, d.column),
       why:
-        "the directive `:#{d.name}` of #{inspect(d.extension)} cannot be lowered to #{target_name(target)}: the extension has no #{target_name(target)} lowering.",
+        "the directive `#{attr_name(d)}` of #{inspect(d.extension)} cannot be lowered to #{target_name(target)}: the extension has no #{target_name(target)} lowering.",
       fix:
         "emit this template for the targets that #{inspect(d.extension)} lowers, or give it a `lower(#{inspect(target)}, directive, node, ctx)` clause."
     )

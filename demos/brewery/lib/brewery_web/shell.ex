@@ -3,7 +3,7 @@ defmodule BreweryWeb.Shell do
   The shell around the pages: the menu of `BreweryWeb.Navigation` (the
   pages that the user may open, by each page's `authorize_with`), its
   command palette (`mod+k`, or the header's Command palette button,
-  `:palette`), the brand (G D goes to the dashboard), the
+  `:pm-palette-toggle`), the brand (G D goes to the dashboard), the
   page's keyboard shortcuts (KeyboardHelp: `?` lists them, and the
   account menu's Keyboard shortcuts opens them to change), the user's
   notifications (a notification about a batch or a shipment opens it;
@@ -14,7 +14,7 @@ defmodule BreweryWeb.Shell do
   `Brewery.Accounts.UserPreferences`), and Sign out, a route of the
   server. Without a user, the preferences have their own button. On a
   phone, the menu button opens the menu
-  in a drawer, which a link of the menu closes (`:navigation` keeps
+  in a drawer, which a link of the menu closes (`:pm-navigation` keeps
   `menu_open`).
   """
   use BreweryWeb.UI, :component
@@ -24,7 +24,7 @@ defmodule BreweryWeb.Shell do
 
     template ~PYRO"""
     <div>
-      <AppShell :navigation={BreweryWeb.Navigation}>
+      <AppShell :pm-navigation={BreweryWeb.Navigation}>
         <:brand>
           <a :part="logo" href="/" aria-label="Brewery, the dashboard" :shortcut="go_dashboard: G D  # Dashboard">
             <span :part="logo_mark" aria-hidden="true"></span>
@@ -32,13 +32,13 @@ defmodule BreweryWeb.Shell do
           </a>
         </:brand>
         <:header_end>
-          <Notifications :if={actor != nil} :notifications={{[batch: BreweryWeb.BatchPage, shipment: BreweryWeb.ShipmentPage], Brewery.Production.Notification}} />
-          <IconButton icon="command" label="Command palette" size={:sm} tip :palette={BreweryWeb.Navigation} />
+          <Notifications :if={actor != nil} :pm-notifications={{[batch: BreweryWeb.BatchPage, shipment: BreweryWeb.ShipmentPage], Brewery.Production.Notification}} />
+          <IconButton icon="command" label="Command palette" size={:sm} tip :pm-palette-toggle={BreweryWeb.Navigation} />
           <AccountMenu :if={actor != nil} name={if(actor.name != nil, do: actor.name, else: actor.email)}>
-            <:detail>Role: {text(actor.role)}</:detail>
+            <:detail>Role: {pm_text(actor.role)}</:detail>
             <Preferences inline shortcuts />
             <:actions>
-              <LinkButton icon="log-out" variant={:ghost} size={:sm} :to="/sign-out">Sign out</LinkButton>
+              <LinkButton icon="log-out" variant={:ghost} size={:sm} :pm-to="/sign-out">Sign out</LinkButton>
             </:actions>
           </AccountMenu>
           <Preferences :else shortcuts />

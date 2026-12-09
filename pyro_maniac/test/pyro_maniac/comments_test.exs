@@ -440,13 +440,18 @@ defmodule PyroManiac.CommentsTest do
       posted = uploaded(ana, "posted.csv")
       pending = uploaded(ana, "pending.csv")
 
+      # A blob that the app made itself, without the uploader's mark.
       own =
-        Ash.create!(Blob, %{
+        Blob
+        |> Ash.Changeset.for_create(:create_blob, %{})
+        |> Ash.Changeset.force_change_attributes(%{
           key: "own",
           filename: "own.csv",
           service_name: AshStorage.Service.Disk,
-          metadata: %{}
+          metadata: %{},
+          state: :stored
         })
+        |> Ash.create!()
 
       Ash.create!(FileComment, %{body: "Log.", post_id: post.id, files_blob_ids: [posted.id]},
         actor: ana
@@ -462,14 +467,24 @@ defmodule PyroManiac.CommentsTest do
       assert {:ok, _} = Ash.get(Blob, own.id)
     end
 
-    test "purge_unattached needs the blob's inserted_at" do
-      assert_raise ArgumentError, ~r/create_timestamp :inserted_at/, fn ->
-        PyroManiac.Storage.purge_unattached(PyroManiac.Fixtures.Brew.Blob)
-      end
-    end
-
     test "an app's own create must attach the files" do
       assert_dsl_error ~r/its `create` does not attach them.*argument :files_blob_ids/s do
+        defmodule OwnAttachment do
+          use Ash.Resource,
+            domain: nil,
+            data_layer: Ash.DataLayer.Ets,
+            extensions: [AshStorage.AttachmentResource]
+
+          attachment do
+            blob_resource(PyroManiac.CommentsTest.Blob)
+            belongs_to_resource(:own_create, PyroManiac.CommentsTest.OwnCreate)
+          end
+
+          attributes do
+            uuid_primary_key :id
+          end
+        end
+
         defmodule OwnCreate do
           use Ash.Resource,
             domain: nil,
@@ -484,7 +499,7 @@ defmodule PyroManiac.CommentsTest do
           storage do
             service({AshStorage.Service.Disk, root: "/tmp/pyro_maniac_test_comment_files"})
             blob_resource(PyroManiac.CommentsTest.Blob)
-            attachment_resource(PyroManiac.CommentsTest.Attachment)
+            attachment_resource(PyroManiac.CommentsTest.OwnAttachment)
             has_many_attached(:files)
           end
 

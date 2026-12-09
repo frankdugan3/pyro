@@ -25,6 +25,7 @@ export function ShipmentLineFields(props: ShipmentLineFieldsProps): JSX.Element 
         value={pyroField(props.form, "text", "description")}
         errors={pyroField(props.form, "errors", "description")}
         onInput={pyroField(props.form, "set", "description")}
+        view={pyroField(props.form, "view", "")}
       />
       {" "}
       <Combobox
@@ -36,6 +37,7 @@ export function ShipmentLineFields(props: ShipmentLineFieldsProps): JSX.Element 
         loading={pyroField(props.form, "loading", "batchId")}
         onSearch={pyroField(props.form, "search", "batchId")}
         onChange={pyroField(props.form, "set", "batchId")}
+        view={pyroField(props.form, "view", "")}
       />
       {" "}
       <Row>
@@ -46,6 +48,7 @@ export function ShipmentLineFields(props: ShipmentLineFieldsProps): JSX.Element 
           value={pyroField(props.form, "text", "kegs")}
           errors={pyroField(props.form, "errors", "kegs")}
           onInput={pyroField(props.form, "set", "kegs")}
+          view={pyroField(props.form, "view", "")}
         />
         {" "}
         <TextInput
@@ -55,6 +58,7 @@ export function ShipmentLineFields(props: ShipmentLineFieldsProps): JSX.Element 
           value={pyroField(props.form, "text", "cases")}
           errors={pyroField(props.form, "errors", "cases")}
           onInput={pyroField(props.form, "set", "cases")}
+          view={pyroField(props.form, "view", "")}
         />
       </Row>
     </div>

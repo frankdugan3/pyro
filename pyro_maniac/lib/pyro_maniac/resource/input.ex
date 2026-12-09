@@ -1,7 +1,7 @@
 defmodule PyroManiac.Resource.Input do
   @moduledoc """
   The input of a field in every form that pyro_maniac generates for the
-  resource (the form of `:run` without a fragment), in place of the one
+  resource (the form of `:pm-run` without a fragment), in place of the one
   that its type gives.
 
   ```elixir
@@ -12,8 +12,8 @@ defmodule PyroManiac.Resource.Input do
   end
   ```
 
-  A template still picks its own: `<Select :field={:kind}>` in a form
-  fragment or a `:form`. A verifier checks that the field is a public
+  A template still picks its own: `<Select :pm-field={:kind}>` in a form
+  fragment or a `:pm-form`. A verifier checks that the field is a public
   attribute or an argument of an action of the resource.
   """
   @moduledoc group: "PyroManiac"

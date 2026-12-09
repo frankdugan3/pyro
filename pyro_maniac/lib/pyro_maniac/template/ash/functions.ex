@@ -4,17 +4,20 @@ defmodule PyroManiac.Template.Ash.Functions do
   which `PyroManiac.Template.Ash.functions/0` brings into every template
   that uses the extension:
 
-    * `text(value)`: a value as text, as a `:field` column shows it: an
-      enum value by its label (`text(batch.stage)` is "Fermenting"), a
-      boolean as "Yes" or "No", a date or a date-time formatted, a number
-      in the locale, a record by its label;
-    * `label(:field)`: a field's label, humanized as a `:field` column's
-      header is (`label(:brew_date)` is "Brew date");
-    * `action_of(form)`: the action of a form's values, in a fragment of
-      several actions (`:if={action_of(form) == :update}`): a function, so
-      it cannot clash with an input.
+    * `pm_text(value)`: a value as text, as a `:pm-column` column shows
+      it: an enum value by its label (`pm_text(batch.stage)` is
+      "Fermenting"), a boolean as "Yes" or "No", a date or a date-time
+      formatted, a number in the locale, a record by its label;
+    * `pm_label(:field)`: a field's label, humanized as a `:pm-column`
+      column's header is (`pm_label(:brew_date)` is "Brew date");
+    * `pm_action_of(form)`: the action of a form's values, in a fragment
+      of several actions (`:if={pm_action_of(form) == :update}`): a
+      function, so it cannot clash with an input.
 
-  Both are typed at compile time: `text` learns the kind of its value from
+  Their names carry the prefix of the extension (`pm_`), as its directives
+  do (`Pyro.Template.Extension`, "The prefix").
+
+  Both are typed at compile time: `pm_text` learns the kind of its value from
   the resource's field when the value is one (`batch.brew_date` is a
   `date`, `batch.stage` an enum with its labels), else from its template
   type. In Solid, `PyroManiacProvider` formats the value with the page's
@@ -139,12 +142,12 @@ end
 defmodule PyroManiac.Template.Ash.Functions.Text do
   @moduledoc false
   use Pyro.Expr.Function,
-    name: :text,
+    name: :pm_text,
     args: [value: {:var, :t}],
     typed_args: [kind: :string, labels: {:list, :string}],
     returns: :string,
     doc:
-      "A value as text, as a `:field` column shows it: an enum value by its label, a boolean as Yes or No, a date formatted, a record by its label. `text(batch.stage)`."
+      "A value as text, as a `:pm-column` column shows it: an enum value by its label, a boolean as Yes or No, a date formatted, a record by its label. `pm_text(batch.stage)`."
 
   examples [
     {[:fermenting, "enum", ["fermenting", "In the tank"]], "In the tank"},
@@ -206,12 +209,12 @@ end
 defmodule PyroManiac.Template.Ash.Functions.Label do
   @moduledoc false
   use Pyro.Expr.Function,
-    name: :label,
+    name: :pm_label,
     args: [field: {:var, :t}],
     typed_args: [text: {:optional, :string}],
     returns: :string,
     doc:
-      "A field's label, humanized as a `:field` column's header is: `label(:brew_date)` is \"Brew date\"."
+      "A field's label, humanized as a `:pm-column` column's header is: `pm_label(:brew_date)` is \"Brew date\"."
 
   examples [{[:brew_date, "Brew date"], "Brew date"}, {["late?", nil], "Late"}]
 
@@ -241,11 +244,11 @@ end
 defmodule PyroManiac.Template.Ash.Functions.ActionOf do
   @moduledoc false
   use Pyro.Expr.Function,
-    name: :action_of,
+    name: :pm_action_of,
     args: [form: {:map, [__form__: {:var, :a}]}],
     returns: {:var, :a},
     doc:
-      "The action of a form's values, in a fragment of several actions: `:if={action_of(form) == :update}` shows the inputs that only `update` takes."
+      "The action of a form's values, in a fragment of several actions: `:if={pm_action_of(form) == :update}` shows the inputs that only `update` takes."
 
   examples [{[%{"$action": "update"}], "update"}, {[%{}], nil}]
 

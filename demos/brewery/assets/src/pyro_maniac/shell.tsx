@@ -19,7 +19,7 @@ export function Shell(props: ShellProps): JSX.Element {
   const pyroManiacMenuL27C17 = createShellMenu();
   const notificationsL35C45 = createNotifications({
     resource: "Brewery.Production.Notification",
-    rpc: {"unread":"notificationUnread","mark_read":"notificationMarkRead","mark_all_read":"notificationMarkAllRead"},
+    rpc: {"mark_all_read":"notificationMarkAllRead","mark_read":"notificationMarkRead","unread":"notificationUnread"},
     subjects: [{"field":"batchId","route":"/batches/:id"},{"field":"shipmentId","route":"/shipments/:id"}],
     channel: "BreweryWeb.Shell",
   });
@@ -72,7 +72,7 @@ export function Shell(props: ShellProps): JSX.Element {
         {(actor) => (
           <AccountMenu
             name={actor().name !== undefined ? actor().name : actor().email}
-            detail={<>{pyroManiacT("Role:")} {fn.text(actor().role, "enum", ["admin", "Admin", "manager", "Manager", "brewer", "Brewer", "quality", "Quality", "sales", "Sales", "viewer", "Viewer"])}</>}
+            detail={<>{pyroManiacT("Role:")} {fn.pmText(actor().role, "enum", ["admin", "Admin", "manager", "Manager", "brewer", "Brewer", "quality", "Quality", "sales", "Sales", "viewer", "Viewer"])}</>}
             actions={<><LinkButton
             icon="log-out"
             variant="ghost"

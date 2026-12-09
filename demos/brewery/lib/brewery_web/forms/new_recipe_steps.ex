@@ -14,24 +14,24 @@ defmodule BreweryWeb.NewRecipeSteps do
     <div>
     <Steps label="New recipe">
       <Step value="basics" label="The beer" description="The name and the style of the beer.">
-        <TextInput :field={:name} autofocus />
-        <Select :field={:style} />
-        <Textarea :field={:description} />
+        <TextInput :pm-field={:name} autofocus />
+        <Select :pm-field={:style} />
+        <Textarea :pm-field={:description} />
       </Step>
       <Step value="targets" label="The targets" description="What the brewer aims for.">
         <Row>
-          <TextInput :field={:target_og} type={:number} label="OG" />
-          <TextInput :field={:target_fg} type={:number} label="FG" />
+          <TextInput :pm-field={:target_og} type={:number} label="OG" />
+          <TextInput :pm-field={:target_fg} type={:number} label="FG" />
         </Row>
         <Row>
-          <TextInput :field={:target_abv} type={:number} label="ABV" />
-          <TextInput :field={:ibu} type={:number} label="IBU" />
-          <TextInput :field={:srm} type={:number} label="SRM" />
+          <TextInput :pm-field={:target_abv} type={:number} label="ABV" />
+          <TextInput :pm-field={:ibu} type={:number} label="IBU" />
+          <TextInput :pm-field={:srm} type={:number} label="SRM" />
         </Row>
-        <TextInput :field={:batch_size_l} type={:number} label="Batch size (L)" />
+        <TextInput :pm-field={:batch_size_l} type={:number} label="Batch size (L)" />
       </Step>
       <Step value="tasting" label="Tasting" optional>
-        <Textarea :field={:tasting_notes} label="Tasting notes" />
+        <Textarea :pm-field={:tasting_notes} label="Tasting notes" />
       </Step>
       <Step value="review" label="Review">
         <dl>

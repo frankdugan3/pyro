@@ -2,8 +2,8 @@ defmodule BreweryWeb.Browser.BoardsBrowserTest do
   @moduledoc """
   The board and the time views of the batches and the cellar in headless
   Chromium, over the demo data: a card moved to the next lane stays there
-  after a reload (`:lanes`); the calendar shows the batches of the shown
-  month and reads the next one when the user goes on (`:range`); a bar of
+  after a reload (`:pm-lanes`); the calendar shows the batches of the shown
+  month and reads the next one when the user goes on (`:pm-visible-range`); a bar of
   the schedule moved by a day reschedules its batch (Gantt's `move`
   running `schedule`), its end moved by a day packages it later (Gantt's
   `resize`), and its rows are grouped by stage; a batch of the calendar

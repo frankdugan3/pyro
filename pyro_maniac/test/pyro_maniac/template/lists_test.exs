@@ -1,6 +1,6 @@
 defmodule PyroManiac.Template.ListsTest do
   # The list values of the Ash directives (`PyroManiac.Template.Ash.Lists`):
-  # `:as`, searches, `:field` and `:show` columns, `:select`, and their
+  # `:pm-bind`, searches, `:pm-field` and `:pm-visibility` columns, `:pm-selectable`, and their
   # Solid lowering.
   use ExUnit.Case, async: true
 
@@ -38,24 +38,24 @@ defmodule PyroManiac.Template.ListsTest do
   end
 
   @page ~S"""
-  <PyroManiac.Fixtures.Filter :as="f" :presets="client">
-    <:search name="by_number" label="Number" placeholder="B-12" :where="contains(batch_number, {input})" />
-    <:search name="late" label="Late" :where="late? == true" />
-    <:search name="big" label="Big" :where="volume_l >= {input}" />
+  <PyroManiac.Fixtures.Filter :pm-bind="f" :pm-saved-filters="client">
+    <:search name="by_number" label="Number" placeholder="B-12" :pm-where="contains(batch_number, {input})" />
+    <:search name="late" label="Late" :pm-where="late? == true" />
+    <:search name="big" label="Big" :pm-where="volume_l >= {input}" />
   </PyroManiac.Fixtures.Filter>
-  <PyroManiac.Fixtures.Grid :as="table" :select :read="
+  <PyroManiac.Fixtures.Grid :pm-bind="table" :pm-selectable :pm-read="
     batches <- Brew.Batch.read
       where {f}
       sort {table.sort}, -batch_number
       page {pager}
   ">
-    <:col :field={:batch_number} label="Batch" :show="always" />
-    <:col :field={:stage} />
-    <:col :field={:brewer} />
-    <:col :field={:brew_date} :let={b}>{b.brew_date}</:col>
-    <:col :field={:notes} :show="optional" />
+    <:col :pm-column={:batch_number} label="Batch" :pm-visibility="always" />
+    <:col :pm-column={:stage} />
+    <:col :pm-column={:brewer} />
+    <:col :pm-column={:brew_date} :let={b}>{b.brew_date}</:col>
+    <:col :pm-column={:notes} :pm-visibility="optional" />
   </PyroManiac.Fixtures.Grid>
-  <PyroManiac.Fixtures.Pager :as="pager" page_size={50} />
+  <PyroManiac.Fixtures.Pager :pm-bind="pager" page_size={50} />
   <p :if={table.selection.count > 0}>{table.selection.count}</p>
   """
 
@@ -63,7 +63,7 @@ defmodule PyroManiac.Template.ListsTest do
     setup do: %{tsx: tsx(@page)}
 
     test "creates every list value once, before the reads", %{tsx: tsx} do
-      [values, reads] = String.split(tsx, "const readL6C47 =", parts: 2)
+      [values, reads] = String.split(tsx, "const readL6C59 =", parts: 2)
 
       assert values =~ ~S|const f = createFilterValue({|
       assert values =~ ~S|const table = createTableValue({|
@@ -100,10 +100,10 @@ defmodule PyroManiac.Template.ListsTest do
       assert tsx =~ ~S|page: () => pageOf(pager.value(), true)|
 
       assert tsx =~
-               ~S|followRead(readL6C47, { page: pager, resets: [f, table.sort], selection: table });|
+               ~S|followRead(readL6C59, { page: pager, resets: [f, table.sort], selection: table });|
     end
 
-    test "a Pagination with :as turns the pages", %{tsx: tsx} do
+    test "a Pagination with :pm-bind turns the pages", %{tsx: tsx} do
       assert tsx =~ ~S|size: 50,|
       assert tsx =~ ~S|page={pager.value().page}|
       assert tsx =~ ~S|pageCount={pager.pageCount()}|
@@ -111,7 +111,7 @@ defmodule PyroManiac.Template.ListsTest do
       assert tsx =~ ~S|pageHref={pager.href()}|
     end
 
-    test ":field columns: label, sort, value by type, loaded field", %{tsx: tsx} do
+    test ":pm-column columns: label, sort, value by type, loaded field", %{tsx: tsx} do
       assert tsx =~
                ~S|fields: ["id", "brewDate", "batchNumber", "stage", { brewer: ["id", "name"] }, "notes", "version"]|
 
@@ -138,9 +138,9 @@ defmodule PyroManiac.Template.ListsTest do
       assert tsx =~ ~S|onColumnMove={table.on().order}|
     end
 
-    test ":select exposes the selection", %{tsx: tsx} do
+    test ":pm-selectable exposes the selection", %{tsx: tsx} do
       assert tsx =~ ~S|select: true|
-      assert tsx =~ ~S|rows={table.rows(readL6C47.rows)}|
+      assert tsx =~ ~S|rows={table.rows(readL6C59.rows)}|
       assert tsx =~ ~S|onSelectionToggle={table.on().toggle}|
       assert tsx =~ ~S|<Show when={table.value().selection.count > 0}>|
       assert tsx =~ ~S|hiddenColumns={table.hidden()}|
@@ -150,20 +150,22 @@ defmodule PyroManiac.Template.ListsTest do
   test "the template checks without errors, and types the values" do
     assert {_nodes, []} = check(@page)
 
-    assert messages(~S|<PyroManiac.Fixtures.Pager :as="pager" /><p>{pager.page + pager.nope}</p>|) ==
+    assert messages(
+             ~S|<PyroManiac.Fixtures.Pager :pm-bind="pager" /><p>{pager.page + pager.nope}</p>|
+           ) ==
              ["The map has no field `nope`. Its fields are: `page`, `size`, `total`."]
   end
 
   defp batches(cols),
     do:
-      ~s|<PyroManiac.Fixtures.Grid :read="batches <- Brew.Batch.read">#{cols}</PyroManiac.Fixtures.Grid>|
+      ~s|<PyroManiac.Fixtures.Grid :pm-read="batches <- Brew.Batch.read">#{cols}</PyroManiac.Fixtures.Grid>|
 
   describe "errors" do
     test "a FilterBar takes the reads of one resource" do
       assert messages(~S"""
-             <PyroManiac.Fixtures.Filter :as="f" />
-             <PyroManiac.Fixtures.Grid :read="batches <- Brew.Batch.read where {f}"><:col :field={:stage} /></PyroManiac.Fixtures.Grid>
-             <PyroManiac.Fixtures.Grid :read="recipes <- Brew.Recipe.read where {f}"><:col :field={:name} /></PyroManiac.Fixtures.Grid>
+             <PyroManiac.Fixtures.Filter :pm-bind="f" />
+             <PyroManiac.Fixtures.Grid :pm-read="batches <- Brew.Batch.read where {f}"><:col :pm-column={:stage} /></PyroManiac.Fixtures.Grid>
+             <PyroManiac.Fixtures.Grid :pm-read="recipes <- Brew.Recipe.read where {f}"><:col :pm-column={:name} /></PyroManiac.Fixtures.Grid>
              """) == [
                "`{f}` filters Batch, but this read is of Recipe. A FilterBar filters the reads of one resource; give this read a FilterBar of its own."
              ]
@@ -172,93 +174,100 @@ defmodule PyroManiac.Template.ListsTest do
     test "a search needs a FilterBar with :as, a typed :where, and its own name" do
       assert [msg] =
                messages(
-                 ~S|<PyroManiac.Fixtures.Filter><:search name="x" label="X" :where="late? == true" /></PyroManiac.Fixtures.Filter>|
+                 ~S|<PyroManiac.Fixtures.Filter><:search name="x" label="X" :pm-where="late? == true" /></PyroManiac.Fixtures.Filter>|
                )
 
-      assert msg =~ "belongs to an entry of a FilterBar with `:as`"
+      assert msg =~ "belongs to an entry of a FilterBar with `:pm-bind`"
 
       bar = fn searches ->
         messages(~s"""
-        <PyroManiac.Fixtures.Filter :as="f">#{searches}</PyroManiac.Fixtures.Filter>
-        <PyroManiac.Fixtures.Grid :read="batches <- Brew.Batch.read where {f}"><:col :field={:stage} /></PyroManiac.Fixtures.Grid>
+        <PyroManiac.Fixtures.Filter :pm-bind="f">#{searches}</PyroManiac.Fixtures.Filter>
+        <PyroManiac.Fixtures.Grid :pm-read="batches <- Brew.Batch.read where {f}"><:col :pm-column={:stage} /></PyroManiac.Fixtures.Grid>
         """)
       end
 
-      assert bar.(~S|<:search name="x" label="X" :where="contains(nope, {input})" />|) ==
+      assert bar.(~S|<:search name="x" label="X" :pm-where="contains(nope, {input})" />|) ==
                ["Batch has no public field `nope`."]
 
       assert bar.(
-               ~S|<:search name="x" label="X" :where="brew_date >= {input.from} and contains(batch_number, {input})" />|
+               ~S|<:search name="x" label="X" :pm-where="brew_date >= {input.from} and contains(batch_number, {input})" />|
              ) ==
                [
                  "A search takes one text (`{input}`) or named inputs (`{input.from}`, `{input.to}`), not both."
                ]
 
       assert bar.(
-               ~S|<:search name="x" label="X" input :where="contains(batch_number, {input})" />|
+               ~S|<:search name="x" label="X" input :pm-where="contains(batch_number, {input})" />|
              ) ==
-               ["`:where` with `{input}` sets `input`; remove `input=...`."]
+               ["`:pm-where` with `{input}` sets `input`; remove `input=...`."]
 
       assert bar.(
-               ~S|<:search name="x" label="X" :where="late? == true" /><:search name="x" label="Y" :where="late? == true" />|
+               ~S|<:search name="x" label="X" :pm-where="late? == true" /><:search name="x" label="Y" :pm-where="late? == true" />|
              ) == ["Two searches are named `x`; give each its own `name`."]
     end
 
-    test ":field, :select and :show" do
-      assert messages(batches(~S|<:col :field={:nope} />|)) == [
+    test ":pm-column, :pm-selectable and :pm-visibility" do
+      assert messages(batches(~S|<:col :pm-column={:nope} />|)) == [
                "Batch has no public field `nope`."
              ]
 
       assert [msg | _] =
                messages(
-                 ~S|<PyroManiac.Fixtures.Grid rows={[]}><:col :field={:stage} /></PyroManiac.Fixtures.Grid>|
+                 ~S|<PyroManiac.Fixtures.Grid rows={[]}><:col :pm-column={:stage} /></PyroManiac.Fixtures.Grid>|
                )
 
-      assert msg =~ "takes its field from the `:read` of its component"
+      assert msg =~ "takes its field from the `:pm-read` of its component"
 
       assert messages(
-               ~S|<PyroManiac.Fixtures.Grid :select :read="batches <- Brew.Batch.read"><:col :field={:stage} /></PyroManiac.Fixtures.Grid>|
+               ~S|<PyroManiac.Fixtures.Grid :pm-selectable :pm-read="batches <- Brew.Batch.read"><:col :pm-column={:stage} /></PyroManiac.Fixtures.Grid>|
              ) == [
-               "`:select` binds the selection to the component's `:as` name; add `:as=\"table\"`."
+               "`:pm-selectable` binds the selection to the component's `:pm-bind` name; add `:pm-bind=\"table\"`."
              ]
 
-      assert messages(batches(~S|<:col :field={:stage} :show="optional" />|)) ==
+      assert messages(batches(~S|<:col :pm-column={:stage} :pm-visibility="optional" />|)) ==
                [
-                 "`:show` belongs to a column of a DataTable with `:as`, which keeps the hidden columns."
+                 "`:pm-visibility` belongs to a column of a DataTable with `:pm-bind`, which keeps the hidden columns."
                ]
     end
 
-    test "the values that :as keeps, and server presets" do
-      assert messages(~S|<PyroManiac.Fixtures.Pager :as="pager" page={2} />|) ==
-               ["`:as` keeps the page in `page`; remove `page=...`."]
-
-      assert {:error, [%{message: msg}]} =
-               parse(~S|<PyroManiac.Fixtures.Filter :as="f" :presets="server" />|)
-
-      assert msg =~ "`:presets` is `client`, or `server` and the preset resource"
+    test "the values that :pm-bind keeps, and server presets" do
+      assert messages(~S|<PyroManiac.Fixtures.Pager :pm-bind="pager" page={2} />|) ==
+               ["`:pm-bind` keeps the page in `page`; remove `page=...`."]
 
       assert [msg] =
-               messages(~S|<PyroManiac.Fixtures.Filter :as="f" :presets="server Brew.Batch" />|)
+               messages(
+                 ~S|<PyroManiac.Fixtures.Filter :pm-bind="f" :pm-saved-filters="server" />|
+               )
+
+      assert msg =~
+               "`:pm-saved-filters` is `\"client\"`, or `{:server, Resource}` with the preset resource"
+
+      assert [msg] =
+               messages(
+                 ~S|<PyroManiac.Fixtures.Filter :pm-bind="f" :pm-saved-filters={{:server, Brew.Batch}} />|
+               )
 
       assert msg =~ "is not a resource with `PyroManiac.FilterPresets`"
 
       assert [msg] =
-               messages(~S|<PyroManiac.Fixtures.Filter :as="f" :presets="server Brew.Unsaved" />|)
+               messages(
+                 ~S|<PyroManiac.Fixtures.Filter :pm-bind="f" :pm-saved-filters={{:server, Brew.Unsaved}} />|
+               )
 
       assert msg =~ "Unsaved has no RPC action for `for_page`, `create`, `update`, `destroy`"
 
-      assert messages(~S|<PyroManiac.Fixtures.Sorter :as="s" value={[]} />|) ==
-               ["`:as` keeps the sort and its fields in `value`; remove `value=...`."]
+      assert messages(~S|<PyroManiac.Fixtures.Sorter :pm-bind="s" value={[]} />|) ==
+               ["`:pm-bind` keeps the sort and its fields in `value`; remove `value=...`."]
     end
   end
 
   describe "named inputs ({input.from})" do
     @named ~S"""
-    <PyroManiac.Fixtures.Filter :as="f">
-      <:search name="brewed" label="Brewed between" :where="brew_date >= {input.from} and brew_date <= {input.to}" />
-      <:search name="bigger" label="Bigger" :where="volume_l >= {input.min}" />
+    <PyroManiac.Fixtures.Filter :pm-bind="f">
+      <:search name="brewed" label="Brewed between" :pm-where="brew_date >= {input.from} and brew_date <= {input.to}" />
+      <:search name="bigger" label="Bigger" :pm-where="volume_l >= {input.min}" />
     </PyroManiac.Fixtures.Filter>
-    <PyroManiac.Fixtures.Grid :read="batches <- Brew.Batch.read where {f}"><:col :field={:stage} /></PyroManiac.Fixtures.Grid>
+    <PyroManiac.Fixtures.Grid :pm-read="batches <- Brew.Batch.read where {f}"><:col :pm-column={:stage} /></PyroManiac.Fixtures.Grid>
     """
 
     test "each is a box of the search, typed by its field; the search takes them by name" do
@@ -281,8 +290,8 @@ defmodule PyroManiac.Template.ListsTest do
 
   describe "conditions (the chips and the condition editor)" do
     @chips ~S"""
-    <PyroManiac.Fixtures.ChipFilter :as="f" />
-    <PyroManiac.Fixtures.Grid :read="batches <- Brew.Batch.read where {f}"><:col :field={:stage} /></PyroManiac.Fixtures.Grid>
+    <PyroManiac.Fixtures.ChipFilter :pm-bind="f" />
+    <PyroManiac.Fixtures.Grid :pm-read="batches <- Brew.Batch.read where {f}"><:col :pm-column={:stage} /></PyroManiac.Fixtures.Grid>
     """
 
     test "the fields of the editor come from the read's expose, labelled and typed" do
@@ -320,11 +329,11 @@ defmodule PyroManiac.Template.ListsTest do
       assert tsx =~ ~r/import \{[^}]*PyroManiacFilterEditor[^}]*\} from "pyro-maniac-solid";/
     end
 
-    test "with `:facets`, the editor counts the values of an enum or a belongs_to field" do
+    test "with `:pm-search-counts`, the editor counts the values of an enum or a belongs_to field" do
       tsx =
         tsx(~S"""
-        <PyroManiac.Fixtures.ChipFilter :as="f" :facets />
-        <PyroManiac.Fixtures.Grid :read="batches <- Brew.Batch.read where {f}"><:col :field={:stage} /></PyroManiac.Fixtures.Grid>
+        <PyroManiac.Fixtures.ChipFilter :pm-bind="f" :pm-search-counts />
+        <PyroManiac.Fixtures.Grid :pm-read="batches <- Brew.Batch.read where {f}"><:col :pm-column={:stage} /></PyroManiac.Fixtures.Grid>
         """)
 
       assert tsx =~ ~r/facets: \{ action: "\w+", resource: "PyroManiac.Fixtures.Brew.Batch" \}/
@@ -334,11 +343,11 @@ defmodule PyroManiac.Template.ListsTest do
       refute tsx(@chips) =~ "facets:"
     end
 
-    test "with `:facets`, the editor counts the values of a boolean attribute" do
+    test "with `:pm-search-counts`, the editor counts the values of a boolean attribute" do
       tsx =
         tsx(~S"""
-        <PyroManiac.Fixtures.ChipFilter :as="f" :facets />
-        <PyroManiac.Fixtures.Grid :read="tests <- Brew.QualityTest.read where {f}"><:col :field={:kind} /></PyroManiac.Fixtures.Grid>
+        <PyroManiac.Fixtures.ChipFilter :pm-bind="f" :pm-search-counts />
+        <PyroManiac.Fixtures.Grid :pm-read="tests <- Brew.QualityTest.read where {f}"><:col :pm-column={:kind} /></PyroManiac.Fixtures.Grid>
         """)
 
       assert tsx =~
@@ -348,8 +357,8 @@ defmodule PyroManiac.Template.ListsTest do
     test "a FilterBar without chips or an editor gets neither" do
       tsx =
         tsx(~S"""
-        <PyroManiac.Fixtures.Filter :as="f" />
-        <PyroManiac.Fixtures.Grid :read="batches <- Brew.Batch.read where {f}"><:col :field={:stage} /></PyroManiac.Fixtures.Grid>
+        <PyroManiac.Fixtures.Filter :pm-bind="f" />
+        <PyroManiac.Fixtures.Grid :pm-read="batches <- Brew.Batch.read where {f}"><:col :pm-column={:stage} /></PyroManiac.Fixtures.Grid>
         """)
 
       refute tsx =~ "editor: true"
@@ -360,13 +369,13 @@ defmodule PyroManiac.Template.ListsTest do
 
   describe "a sort menu with :as" do
     @sorted ~S"""
-    <PyroManiac.Fixtures.Sorter :as="s" />
-    <PyroManiac.Fixtures.Grid :read="batches <- Brew.Batch.read sort {s}, -batch_number page 25"><:col :field={:stage} /></PyroManiac.Fixtures.Grid>
+    <PyroManiac.Fixtures.Sorter :pm-bind="s" />
+    <PyroManiac.Fixtures.Grid :pm-read="batches <- Brew.Batch.read sort {s}, -batch_number page 25"><:col :pm-column={:stage} /></PyroManiac.Fixtures.Grid>
     """
 
     test "binds the sort text, gives the menu the read's sort fields, and sorts the read" do
       assert {_nodes, []} = check(@sorted)
-      assert messages(~S|<PyroManiac.Fixtures.Sorter :as="s" /><p>{s.nope}</p>|) != []
+      assert messages(~S|<PyroManiac.Fixtures.Sorter :pm-bind="s" /><p>{s.nope}</p>|) != []
 
       tsx = tsx(@sorted)
       assert tsx =~ ~S|const s = createSortValue({|
@@ -385,12 +394,12 @@ defmodule PyroManiac.Template.ListsTest do
   end
 
   describe "a preset menu in the bar" do
-    test ":presets wires a component with `list_value :presets` in a slot of the bar" do
+    test ":pm-saved-filters wires a component with `list_value :presets` in a slot of the bar" do
       template = ~S"""
-      <PyroManiac.Fixtures.ChipFilter :as="f" :presets="client">
+      <PyroManiac.Fixtures.ChipFilter :pm-bind="f" :pm-saved-filters="client">
         <:presets><PyroManiac.Fixtures.PresetPicker /></:presets>
       </PyroManiac.Fixtures.ChipFilter>
-      <PyroManiac.Fixtures.Grid :read="batches <- Brew.Batch.read where {f}"><:col :field={:stage} /></PyroManiac.Fixtures.Grid>
+      <PyroManiac.Fixtures.Grid :pm-read="batches <- Brew.Batch.read where {f}"><:col :pm-column={:stage} /></PyroManiac.Fixtures.Grid>
       """
 
       assert {_nodes, []} = check(template)
@@ -409,10 +418,10 @@ defmodule PyroManiac.Template.ListsTest do
     test "without :presets, the menu is left alone" do
       tsx =
         tsx(~S"""
-        <PyroManiac.Fixtures.ChipFilter :as="f">
+        <PyroManiac.Fixtures.ChipFilter :pm-bind="f">
           <:presets><PyroManiac.Fixtures.PresetPicker /></:presets>
         </PyroManiac.Fixtures.ChipFilter>
-        <PyroManiac.Fixtures.Grid :read="batches <- Brew.Batch.read where {f}"><:col :field={:stage} /></PyroManiac.Fixtures.Grid>
+        <PyroManiac.Fixtures.Grid :pm-read="batches <- Brew.Batch.read where {f}"><:col :pm-column={:stage} /></PyroManiac.Fixtures.Grid>
         """)
 
       refute tsx =~ "f.presets"
@@ -423,8 +432,8 @@ defmodule PyroManiac.Template.ListsTest do
     test "name the preset resource; the filter gets the RPC functions of its actions" do
       tsx =
         tsx(~S"""
-        <PyroManiac.Fixtures.Filter :as="f" :presets="server Brew.FilterPreset" />
-        <PyroManiac.Fixtures.Grid :read="batches <- Brew.Batch.read where {f}"><:col :field={:stage} /></PyroManiac.Fixtures.Grid>
+        <PyroManiac.Fixtures.Filter :pm-bind="f" :pm-saved-filters={{:server, Brew.FilterPreset}} />
+        <PyroManiac.Fixtures.Grid :pm-read="batches <- Brew.Batch.read where {f}"><:col :pm-column={:stage} /></PyroManiac.Fixtures.Grid>
         """)
 
       assert tsx =~ ~S|presets: "server",|
@@ -434,18 +443,16 @@ defmodule PyroManiac.Template.ListsTest do
       assert tsx =~ ~S|destroy: "destroyFilterPreset"|
     end
 
-    test "the syntax: client, or server and a resource" do
-      alias PyroManiac.Template.Ash.PresetsSyntax
-      assert PresetsSyntax.format(:client, []) == ["client"]
+    test "the value: \"client\", or {:server, Resource}" do
+      assert messages(~S|<PyroManiac.Fixtures.Filter :pm-bind="f" :pm-saved-filters="client" />|) ==
+               []
 
-      assert PresetsSyntax.format({:server, Brew.FilterPreset}, []) == [
-               "server PyroManiac.Fixtures.Brew.FilterPreset"
-             ]
+      assert [msg] =
+               messages(
+                 ~S|<PyroManiac.Fixtures.Filter :pm-bind="f" :pm-saved-filters={:server} />|
+               )
 
-      assert PresetsSyntax.highlight("server Brew.FilterPreset") == [
-               {0, 6, "keyword"},
-               {7, 24, "type"}
-             ]
+      assert msg =~ "`{:server, Resource}`"
     end
   end
 end

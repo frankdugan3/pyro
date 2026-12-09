@@ -1,7 +1,7 @@
 defmodule BreweryWeb.Browser.ListsBrowserTest do
   @moduledoc """
   The lists in headless Chromium, over the demo data (priv/repo/seeds.exs):
-  the recipes' SortMenu with `:as` (the sort in the URL, `?s=-name`, and
+  the recipes' SortMenu with `:pm-bind` (the sort in the URL, `?s=-name`, and
   where the empty values go, `?s=++ibu`), the batches' search with named
   inputs, Brewed between (`{input.from}`, `{input.to}`), the batches'
   pages as links that the app's router follows (`page_href`), and the
@@ -165,7 +165,7 @@ end
 defmodule BreweryWeb.Browser.PhoneMenuBrowserTest do
   @moduledoc """
   BreweryWeb.Shell on a phone: the menu button opens the menu in a drawer
-  (`:navigation` keeps AppShell's `menu_open`), and a link of the menu
+  (`:pm-navigation` keeps AppShell's `menu_open`), and a link of the menu
   opens its page and closes the drawer.
 
       BREWERY_BROWSER_TESTS=1 mix test --only playwright

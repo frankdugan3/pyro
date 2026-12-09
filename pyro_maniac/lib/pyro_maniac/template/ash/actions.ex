@@ -1,8 +1,8 @@
 defmodule PyroManiac.Template.Ash.Actions do
   @moduledoc """
-  Checks the action directives of `PyroManiac.Template.Ash`: `:run`,
-  `:can`, `:confirm`, `:draft`, `:form-fragment`, `:form`, `:field` on an
-  input and `:edit` on a column.
+  Checks the action directives of `PyroManiac.Template.Ash`: `:pm-run`,
+  `:pm-if-can`, `:pm-confirm`, `:pm-draft`, `:pm-run-form`, `:pm-form`, `:pm-field` on an
+  input and `:pm-inline-edit` on a column.
 
   Each resolves an action call against the resource and its surface
   (`expose`):
@@ -25,7 +25,7 @@ defmodule PyroManiac.Template.Ash.Actions do
   @marker :__resource__
   @form :__form__
   @reads :__reads__
-  # A row of a managed argument (`:inputs`): the attribute that the parent
+  # A row of a managed argument (`:pm-each-input`): the attribute that the parent
   # fills (`shipment_id`), left out of the row's inputs.
   @rows :__rows__
 
@@ -37,7 +37,7 @@ defmodule PyroManiac.Template.Ash.Actions do
     the inputs of its form (`PyroManiac.Template.Ash.Actions.fields/3`);
     `read` the RPC function that loads an update's record; `version` the
     client name of the version (`conflicts`); `selection` and `table` the
-    `:as` name of a bulk call's DataTable and its read action; `clone` is
+    `:pm-bind` name of a bulk call's DataTable and its read action; `clone` is
     true for `clone(b)`, a create whose form starts with the record's
     values.
     """
@@ -65,7 +65,7 @@ defmodule PyroManiac.Template.Ash.Actions do
 
   @doc """
   Checks an action call. Returns `{:ok, %Call{}}` or `{:error, errors}`.
-  `what` names the directive in messages (`:run`).
+  `what` names the directive in messages (`:pm-run`).
   """
   def call(%Expr{quoted: {:bulk, _, [action, selection]}} = e, env, _what),
     do: bulk(e, action, selection, env)
@@ -366,7 +366,7 @@ defmodule PyroManiac.Template.Ash.Actions do
   end
 
   # `bulk(advance, table.selection)`: the selection of a DataTable with
-  # `:as` and `:select`, whose type names the resource of its read.
+  # `:pm-bind` and `:pm-selectable`, whose type names the resource of its read.
   defp bulk(e, action, selection, env) do
     with {:ok, fun} <- bulk_action(action, e),
          {:ok, table, resource, read_action} <- bulk_table(selection, e, env),
@@ -411,7 +411,7 @@ defmodule PyroManiac.Template.Ash.Actions do
          [
            err(
              e,
-             "`bulk` runs on the selection of a DataTable with `:as`, `:select` and a `:read`: `bulk(advance, #{table}.selection)`."
+             "`bulk` runs on the selection of a DataTable with `:pm-bind`, `:pm-selectable` and a `:pm-read`: `bulk(advance, #{table}.selection)`."
            )
          ]}
     end
@@ -423,7 +423,7 @@ defmodule PyroManiac.Template.Ash.Actions do
        [
          err(
            e,
-           "`bulk` runs on the selection of a DataTable with `:as` and `:select`: `bulk(advance, table.selection)`."
+           "`bulk` runs on the selection of a DataTable with `:pm-bind` and `:pm-selectable`: `bulk(advance, table.selection)`."
          )
        ]}
 
@@ -670,7 +670,7 @@ defmodule PyroManiac.Template.Ash.Actions do
 
   defp row_action(%{destination: dest}), do: Ash.Resource.Info.primary_action(dest, :create)
 
-  @doc "The type of a row of a managed argument (`:inputs`): the values of the related create."
+  @doc "The type of a row of a managed argument (`:pm-each-input`): the values of the related create."
   def row_type(rel) do
     case row_action(rel) do
       nil ->
@@ -840,7 +840,7 @@ defmodule PyroManiac.Template.Ash.Actions do
   # Form values -------------------------------------------------------------------
 
   @doc """
-  The type of a form's values (`:form`, `form_fragment`): the inputs that
+  The type of a form's values (`:pm-form`, `form_fragment`): the inputs that
   every one of `actions` takes (the public attributes that it accepts and
   its public arguments, a managed argument as a list of rows), each
   optional, with the markers of the resource and of the form's actions.
@@ -863,14 +863,14 @@ defmodule PyroManiac.Template.Ash.Actions do
           Enum.filter(first, fn {n, _} -> Enum.all?(rest, &Keyword.has_key?(&1, n)) end)
       end
 
-    # `@form`: the form's actions, which `action_of(form)` returns: a
+    # `@form`: the form's actions, which `pm_action_of(form)` returns: a
     # fragment of several actions shows the inputs of some under
-    # `:if={action_of(form) == :update}`.
+    # `:if={pm_action_of(form) == :update}`.
     {:map, shared ++ [{@marker, {:enum, [resource]}}, {@form, {:enum, Enum.sort(actions)}}]}
   end
 
   # The actions of a form that the conditions around a node leave: inside
-  # `:if={action_of(form) == :update}`, `[:update]`.
+  # `:if={pm_action_of(form) == :update}`, `[:update]`.
   defp narrowed(actions, form_name, env) do
     facts = Map.get(env, :facts, [])
 
@@ -880,7 +880,7 @@ defmodule PyroManiac.Template.Ash.Actions do
           do: (acc ->
                  Types.enum_left(
                    facts,
-                   {:fun, nil, {:action_of, nil}, [{kind, nil, form_name}]},
+                   {:fun, nil, {:pm_action_of, nil}, [{kind, nil, form_name}]},
                    acc
                  ))
 
@@ -912,7 +912,7 @@ defmodule PyroManiac.Template.Ash.Actions do
   defp optional({:optional, _} = t), do: t
   defp optional(t), do: {:optional, t}
 
-  @doc "The attribute that a row's parent fills, of a row's values type (`:inputs`), or nil."
+  @doc "The attribute that a row's parent fills, of a row's values type (`:pm-each-input`), or nil."
   def rows_of(type) do
     with {:map, fields} <- Types.base(type),
          {:enum, [attribute]} <- Keyword.get(fields, @rows) do
@@ -937,13 +937,15 @@ defmodule PyroManiac.Template.Ash.Actions do
   The type of `form.<input>` for an input that only some of the form's
   actions take (`Pyro.Template.Extension.field_type/4`): the input's type
   where the conditions around the read leave only actions that take it
-  (`:if={action_of(form) == :update}`), else an error that says where to
+  (`:if={pm_action_of(form) == :update}`), else an error that says where to
   read it; nil when `subject` is no form's values or no action takes it.
   """
   def field_type({kind, type, name} = _subject, key, facts)
       when kind in [:var, :param, :arg] and is_atom(name) do
     with {resource, actions} <- form_of(type) do
-      left = Types.enum_left(facts, {:fun, nil, {:action_of, nil}, [{kind, nil, name}]}, actions)
+      left =
+        Types.enum_left(facts, {:fun, nil, {:pm_action_of, nil}, [{kind, nil, name}]}, actions)
+
       left = if left == [], do: actions, else: left
       record = PyroManiac.Types.record_fields(resource)
 
@@ -967,27 +969,27 @@ defmodule PyroManiac.Template.Ash.Actions do
 
   defp input_of_some(name, key, resource, [one], missing),
     do:
-      "`#{name}.#{key}` is an input of #{inspect(one)}, but not of #{Enum.map_join(missing, ", ", &inspect/1)} of #{Schema.short(resource)}. Read it only for that action: `:if={action_of(#{name}) == #{inspect(one)}}`."
+      "`#{name}.#{key}` is an input of #{inspect(one)}, but not of #{Enum.map_join(missing, ", ", &inspect/1)} of #{Schema.short(resource)}. Read it only for that action: `:if={pm_action_of(#{name}) == #{inspect(one)}}`."
 
   defp input_of_some(name, key, resource, found, missing),
     do:
-      "`#{name}.#{key}` is an input of #{Enum.map_join(found, ", ", &inspect/1)}, but not of #{Enum.map_join(missing, ", ", &inspect/1)} of #{Schema.short(resource)}. Read it only for those actions: `:if={action_of(#{name}) in #{inspect(found)}}`."
+      "`#{name}.#{key}` is an input of #{Enum.map_join(found, ", ", &inspect/1)}, but not of #{Enum.map_join(missing, ", ", &inspect/1)} of #{Schema.short(resource)}. Read it only for those actions: `:if={pm_action_of(#{name}) in #{inspect(found)}}`."
 
   # Directives --------------------------------------------------------------------
 
-  @doc "Checks `:run`: the call and the event of its node."
+  @doc "Checks `:pm-run`: the call and the event of its node."
   def check_run(%Directive{value: %Call{}}, node, _env), do: {:ok, node}
   def check_run(%Directive{value: %{rows: _}}, node, _env), do: {:ok, node}
 
   def check_run(%Directive{value: %Expr{} = e} = d, node, env) do
-    with {:ok, call} <- rows_call(e, d, env) || call(e, env, ":run"),
+    with {:ok, call} <- rows_call(e, d, env) || call(e, env, ":pm-run"),
          {:ok, _event} <- event(node, env, d) do
       {:ok, Extension.put(node, %{d | value: call})}
     end
   end
 
   # `add(:lines)`: a new row of the form's managed argument; `remove(line)`:
-  # the row of `:inputs`. Nil when the call is neither.
+  # the row of `:pm-each-input`. Nil when the call is neither.
   defp rows_call(%Expr{quoted: {:add, _, [field]}}, d, env) when is_atom(field) do
     with {:ok, name, {resource, actions, fixed}} <- find_form(env, d),
          {:ok, spec} <- input_spec(resource, actions, field, d, fixed),
@@ -1039,21 +1041,21 @@ defmodule PyroManiac.Template.Ash.Actions do
     end
   end
 
-  @doc "Checks `:can`: the call, without running it."
+  @doc "Checks `:pm-if-can`: the call, without running it."
   def check_can(%Directive{value: %Call{}}, node, _env), do: {:ok, node}
 
   def check_can(%Directive{value: %Expr{} = e} = d, node, env) do
-    with {:ok, call} <- call(e, env, ":can") do
+    with {:ok, call} <- call(e, env, ":pm-if-can") do
       {:ok, Extension.put(node, %{d | value: call})}
     end
   end
 
-  @doc "Checks `:confirm`: a text, or an expression of an optional text."
+  @doc "Checks `:pm-confirm`: a text, or an expression of an optional text."
   def check_confirm(%Directive{value: %Expr{typed: t}}, node, _env) when t != nil,
     do: {:ok, node}
 
   def check_confirm(%Directive{value: %Expr{} = e} = d, node, env) do
-    with :ok <- with_run(d, node, ":confirm"),
+    with :ok <- with_run(d, node, ":pm-confirm"),
          {:ok, %Expr{typed: typed} = e} <- wrap(Types.type_expr(e, env)) do
       if Types.type_of(typed) in [:string, {:optional, :string}],
         do: {:ok, Extension.put(node, %{d | value: e})},
@@ -1062,18 +1064,18 @@ defmodule PyroManiac.Template.Ash.Actions do
            [
              err(
                e,
-               "`:confirm` is the question to ask, a text or nil (no question); `#{e.source}` is #{Types.show(Types.type_of(typed))}."
+               "`:pm-confirm` is the question to ask, a text or nil (no question); `#{e.source}` is #{Types.show(Types.type_of(typed))}."
              )
            ]}
     end
   end
 
-  @doc "Checks `:draft`: `{:recover}`, `{:guard}` or `{:discard}`, beside `:run` or `:form`."
-  def check_draft(%Directive{value: %Expr{quoted: mode}} = d, node, _env)
+  @doc "Checks `:pm-draft`: `recover`, `guard` or `discard`, beside `:pm-run` or `:pm-form`."
+  def check_draft(%Directive{value: mode} = d, node, _env)
       when mode in [:recover, :guard, :discard] do
     if Enum.any?(node.ext, &(&1.name in [:run, :form])),
       do: {:ok, node},
-      else: {:error, [err(d, "`:draft` belongs beside `:run` or `:form`.")]}
+      else: {:error, [err(d, "`:pm-draft` belongs beside `:pm-run` or `:pm-form`.")]}
   end
 
   def check_draft(d, _node, _env),
@@ -1082,14 +1084,14 @@ defmodule PyroManiac.Template.Ash.Actions do
        [
          err(
            d,
-           "`:draft` is `{:recover}` (keeps a draft), `{:guard}` (asks before leaving) or `{:discard}`."
+           "`:pm-draft` is `recover` (keeps a draft), `guard` (asks before leaving) or `discard`."
          )
        ]}
 
-  @doc "Checks `:form-fragment`: a component with `form_fragment`, beside `:run`."
+  @doc "Checks `:pm-run-form`: a component with `form_fragment`, beside `:pm-run`."
   def check_fragment(%Directive{value: %Expr{quoted: module}} = d, node, _env)
       when is_atom(module) do
-    with :ok <- with_run(d, node, ":form-fragment") do
+    with :ok <- with_run(d, node, ":pm-run-form") do
       case fragment(module) do
         nil ->
           {:error,
@@ -1109,7 +1111,7 @@ defmodule PyroManiac.Template.Ash.Actions do
   def check_fragment(d, _node, _env),
     do:
       {:error,
-       [err(d, "`:form-fragment` names a component: `:form-fragment={MyAppWeb.BatchFields}`.")]}
+       [err(d, "`:pm-run-form` names a component: `:pm-run-form={MyAppWeb.BatchFields}`.")]}
 
   @doc "The `form_fragment` of a component (`PyroManiac.FormFragment`), or nil."
   def fragment(module) do
@@ -1128,14 +1130,14 @@ defmodule PyroManiac.Template.Ash.Actions do
   defp with_run(d, node, what) do
     if Enum.any?(node.ext, &(&1.name == :run)),
       do: :ok,
-      else: {:error, [err(d, "`#{what}` belongs beside `:run`.")]}
+      else: {:error, [err(d, "`#{what}` belongs beside `:pm-run`.")]}
   end
 
   defp wrap({:ok, e}), do: {:ok, e}
   defp wrap({:error, e}), do: {:error, [e]}
 
   @doc """
-  The event that `:run` attaches to: a component's `navigation event:`, its
+  The event that `:pm-run` attaches to: a component's `navigation event:`, its
   `click`, `select` or `run`; an element's `click`.
   """
   def event(%Component{module: module}, env, d) do
@@ -1144,7 +1146,7 @@ defmodule PyroManiac.Template.Ash.Actions do
 
     cond do
       ir == nil ->
-        {:error, [err(d, "`:run` needs a component that Pyro knows.")]}
+        {:error, [err(d, "`:pm-run` needs a component that Pyro knows.")]}
 
       match?(%{event: e} when e != nil, ir.navigation) ->
         {:ok, ir.navigation.event}
@@ -1157,7 +1159,7 @@ defmodule PyroManiac.Template.Ash.Actions do
          [
            err(
              d,
-             "#{name} has no event that `:run` runs on (`click`, `select`, `run`, or its `navigation event:`)."
+             "#{name} has no event that `:pm-run` runs on (`click`, `select`, `run`, or its `navigation event:`)."
            )
          ]}
     end
@@ -1166,20 +1168,20 @@ defmodule PyroManiac.Template.Ash.Actions do
   def event(%Element{}, _env, _d), do: {:ok, :click}
 
   def event(_node, _env, d),
-    do: {:error, [err(d, "`:run` belongs on a component or an element.")]}
+    do: {:error, [err(d, "`:pm-run` belongs on a component or an element.")]}
 
-  # `:form` ---------------------------------------------------------------------
+  # `:pm-form` ---------------------------------------------------------------------
 
   @doc """
-  Checks `:form` on an element or a component: `:form="update(b)"`, or
-  with a name, `:form="f <- update(b)"` (default `form`). The name is the
+  Checks `:pm-form` on an element or a component: `:pm-form={update(b)}`, or
+  with a name, `:pm-form={f <- update(b)}` (default `form`). The name is the
   form's values in the subtree; each form fragment inside gets them as its
   `form`, and each Steps inside is the form's steps (`check_steps/3`).
   """
   def check_form(%Directive{value: %{call: %Call{}}}, node, _env), do: {:ok, node}
 
   def check_form(%Directive{value: %{call: %Expr{} = call_e, name: name}} = d, node, env) do
-    with {:ok, call} <- call(call_e, env, ":form"),
+    with {:ok, call} <- call(call_e, env, ":pm-form"),
          :ok <- form_kind(call, d) do
       type = form_type(call.resource, [call.fun])
 
@@ -1199,7 +1201,7 @@ defmodule PyroManiac.Template.Ash.Actions do
        [
          err(
            d,
-           "`:form` is an action call: `:form=\"update(b)\"`, `:form=\"f <- create(Batch)\"`."
+           "`:pm-form` is an action call: `:pm-form={update(b)}`, `:pm-form={f <- create(Batch)}`."
          )
        ]}
 
@@ -1211,12 +1213,12 @@ defmodule PyroManiac.Template.Ash.Actions do
        [
          err(
            d,
-           "`:form` is a form of a create, an update or a generic action; this is a #{kind}."
+           "`:pm-form` is a form of a create, an update or a generic action; this is a #{kind}."
          )
        ]}
 
   # A form fragment in the subtree takes the form's values as its prop; in
-  # the rows of `:inputs={line <- :lines}`, the row's values (a fragment of
+  # the rows of `:pm-each-input={line <- :lines}`, the row's values (a fragment of
   # the related resource's create).
   defp fill_fragments(%{children: children} = node, name, env) do
     name = row_name(node) || name
@@ -1225,11 +1227,11 @@ defmodule PyroManiac.Template.Ash.Actions do
 
   defp row_name(%{ext: ext}) when is_list(ext) do
     Enum.find_value(ext, fn
-      %Directive{name: :inputs, value: %Expr{quoted: {:<-, _, [{row, _, ctx}, _]}}}
+      %Directive{name: :"each-input", value: %Expr{quoted: {:<-, _, [{row, _, ctx}, _]}}}
       when is_atom(row) and is_atom(ctx) ->
         row
 
-      %Directive{name: :inputs, value: %{name: row}} ->
+      %Directive{name: :"each-input", value: %{name: row}} ->
         row
 
       _ ->
@@ -1272,12 +1274,12 @@ defmodule PyroManiac.Template.Ash.Actions do
   defp fill_fragment(%{then: _} = n, name, env), do: %{n | then: fill_fragment(n.then, name, env)}
   defp fill_fragment(n, _name, _env), do: n
 
-  # `:inputs` --------------------------------------------------------------------
+  # `:pm-each-input` --------------------------------------------------------------------
 
   @doc """
-  Checks `:inputs={line <- :lines}`: the node repeats for each row of a
+  Checks `:pm-each-input={line <- :lines}`: the node repeats for each row of a
   managed argument of the form (`fields/3`, kind `rows`); `line` is a row's
-  values, whose fields `:field={line[:kegs]}` fills.
+  values, whose fields `:pm-field={line[:kegs]}` fills.
   """
   def check_inputs(%Directive{value: %{field: _}}, node, _env), do: {:ok, node}
 
@@ -1308,7 +1310,7 @@ defmodule PyroManiac.Template.Ash.Actions do
        [
          err(
            d,
-           "`:inputs` names a row and the managed argument: `:inputs={line <- :lines}`."
+           "`:pm-each-input` names a row and the managed argument: `:pm-each-input={line <- :lines}`."
          )
        ]}
 
@@ -1316,8 +1318,8 @@ defmodule PyroManiac.Template.Ash.Actions do
 
   @doc """
   Marks each Steps inside `node` (a Steps root of a form: a component with
-  `value`, a `panel` slot and members with a `status`) with `:steps`, so
-  its check makes it the steps of the form. `:form` calls it on its
+  `value`, a `panel` slot and members with a `status`) with `:pm-steps`, so
+  its check makes it the steps of the form. `:pm-form` calls it on its
   subtree, `form_fragment` on its template.
   """
   def mark_steps(nodes) when is_list(nodes), do: Enum.map(nodes, &mark_node/1)
@@ -1365,7 +1367,7 @@ defmodule PyroManiac.Template.Ash.Actions do
   end
 
   @doc """
-  Checks `:steps` on a Steps of a form: each Step (`<Step value="basics"
+  Checks `:pm-steps` on a Steps of a form: each Step (`<Step value="basics"
   label="The beer" optional>inputs</Step>`) gets its label as its
   content; its inputs go to the panel, shown while the step is current.
   The form's state of the steps is a hidden binding: `current`, `label` and
@@ -1419,7 +1421,7 @@ defmodule PyroManiac.Template.Ash.Actions do
   end
 
   def check_steps(d, _node, _env),
-    do: {:error, [err(d, "`:steps` belongs on a Steps inside a form.")]}
+    do: {:error, [err(d, "`:pm-steps` belongs on a Steps inside a form.")]}
 
   # `hidden.key`, an expression of the steps' hidden binding.
   defp hidden_ref(hidden, d) do
@@ -1464,7 +1466,7 @@ defmodule PyroManiac.Template.Ash.Actions do
          [
            err(
              d,
-             "Steps whose steps hold inputs belong in a form: inside `<form :form=\"create(Recipe)\">`, or in a component with `form_fragment`."
+             "Steps whose steps hold inputs belong in a form: inside `<form :pm-form={create(Recipe)}>`, or in a component with `form_fragment`."
            )
          ]}
     end
@@ -1537,7 +1539,7 @@ defmodule PyroManiac.Template.Ash.Actions do
   defp text({:string, text}), do: text
   defp text(_value), do: nil
 
-  # The server names of the inputs (`:field={:name}`) in each step's content.
+  # The server names of the inputs (`:pm-field={:name}`) in each step's content.
   defp step_fields(steps) do
     Map.new(steps, fn step ->
       names = Pyro.Template.reduce(step.content, [], &(&2 ++ field_names(&1)))
@@ -1555,11 +1557,11 @@ defmodule PyroManiac.Template.Ash.Actions do
 
   defp field_names(_node), do: []
 
-  # `:field` on an input --------------------------------------------------------
+  # `:pm-field` on an input --------------------------------------------------------
 
   @doc """
-  Checks `:field={:notes}` on an input component (one that declares
-  `form_field`) inside a form (`:form`, or a form fragment's values): adds
+  Checks `:pm-field={:notes}` on an input component (one that declares
+  `form_field`) inside a form (`:pm-form`, or a form fragment's values): adds
   its `label` and `required`.
   """
   def check_input(%Directive{value: %{spec: _}}, node, _env), do: {:ok, node}
@@ -1571,7 +1573,7 @@ defmodule PyroManiac.Template.Ash.Actions do
     end
   end
 
-  # `line[:kegs]`: a field of a row of `:inputs`, or of another form's values.
+  # `line[:kegs]`: a field of a row of `:pm-each-input`, or of another form's values.
   def check_input(
         %Directive{value: %Expr{quoted: {{:., _, [Access, :get]}, _, [{name, _, ctx}, field]}}} =
           d,
@@ -1586,7 +1588,7 @@ defmodule PyroManiac.Template.Ash.Actions do
            [
              err(
                d,
-               "`#{name}` is not the values of a form; `#{name}[:#{field}]` names a field of a row of `:inputs`."
+               "`#{name}` is not the values of a form; `#{name}[:#{field}]` names a field of a row of `:pm-each-input`."
              )
            ]}
 
@@ -1602,7 +1604,7 @@ defmodule PyroManiac.Template.Ash.Actions do
        [
          err(
            d,
-           "`:field` names a field of the form: `:field={:notes}`, or `:field={line[:kegs]}`."
+           "`:pm-field` names a field of the form: `:pm-field={:notes}`, or `:pm-field={line[:kegs]}`."
          )
        ]}
 
@@ -1633,11 +1635,11 @@ defmodule PyroManiac.Template.Ash.Actions do
     end
   end
 
-  # `<Combobox :field={:brewer_id} :read="brewers <- Staff.read where active
+  # `<Combobox :pm-field={:brewer_id} :pm-options="brewers <- Staff.read where active
   # == true sort name">`: the options of a `belongs_to` key are the records
   # of that read (of the key's destination) rather than of its primary read.
   defp options_read(node, spec, resource, field, env) do
-    case Enum.find(node.ext, &(&1.name == :read)) do
+    case Enum.find(node.ext, &(&1.name == :options)) do
       nil ->
         {:ok, nil}
 
@@ -1671,7 +1673,7 @@ defmodule PyroManiac.Template.Ash.Actions do
        [
          err(
            read,
-           "`:read` on an input gives the options of a `belongs_to` key, read from the related resource; `#{field}` is not one with an exposed read."
+           "`:pm-options` gives the options of a `belongs_to` key, read from the related resource; `#{field}` is not one with an exposed read."
          )
        ]}
 
@@ -1682,7 +1684,7 @@ defmodule PyroManiac.Template.Ash.Actions do
          [
            err(
              read,
-             "The options of an input are read by an action of #{Schema.short(destination)}: `:read=\"o <- #{Schema.short(destination)}.read where ...\"`."
+             "The options of an input are read by an action of #{Schema.short(destination)}: `:pm-options=\"o <- #{Schema.short(destination)}.read where ...\"`."
            )
          ]}
 
@@ -1716,8 +1718,8 @@ defmodule PyroManiac.Template.Ash.Actions do
     end
   end
 
-  # The form of the subtree: the values of an enclosing `:form` or a form
-  # fragment's prop, rather than a row of `:inputs` (which `line[:x]` names).
+  # The form of the subtree: the values of an enclosing `:pm-form` or a form
+  # fragment's prop, rather than a row of `:pm-each-input` (which `line[:x]` names).
   defp find_form(env, d) do
     candidates =
       Enum.map(Map.get(env, :params, %{}), & &1) ++ Enum.map(Map.get(env, :props, %{}), & &1)
@@ -1736,7 +1738,7 @@ defmodule PyroManiac.Template.Ash.Actions do
          [
            err(
              d,
-             "`:field` fills an input of a form: put it inside `<form :form=\"update(record)\">`, or in a component with `form_fragment`."
+             "`:pm-field` fills an input of a form: put it inside `<form :pm-form={update(record)}>`, or in a component with `form_fragment`."
            )
          ]}
     end
@@ -1775,7 +1777,7 @@ defmodule PyroManiac.Template.Ash.Actions do
          [
            err(
              d,
-             "`#{field}` is an input of #{Enum.map_join(Keyword.keys(found), ", ", &inspect/1)}, but not of #{Enum.map_join(missing, ", ", &inspect/1)} of #{Schema.short(resource)}. Show it only for #{if(length(found) == 1, do: "that action", else: "those actions")}: `<div :if={action_of(form) #{if(length(found) == 1, do: "== #{inspect(elem(hd(found), 0))}", else: "in #{inspect(Keyword.keys(found))}")}}>`, or write a fragment of its own."
+             "`#{field}` is an input of #{Enum.map_join(Keyword.keys(found), ", ", &inspect/1)}, but not of #{Enum.map_join(missing, ", ", &inspect/1)} of #{Schema.short(resource)}. Show it only for #{if(length(found) == 1, do: "that action", else: "those actions")}: `<div :if={pm_action_of(form) #{if(length(found) == 1, do: "== #{inspect(elem(hd(found), 0))}", else: "in #{inspect(Keyword.keys(found))}")}}>`, or write a fragment of its own."
            )
          ]}
     end
@@ -1789,7 +1791,7 @@ defmodule PyroManiac.Template.Ash.Actions do
        [
          err(
            d,
-           "#{name} declares no `form_field`, which `:field` fills. Use an input that declares it (TextInput, Select, Checkbox, DateInput, Textarea)."
+           "#{name} declares no `form_field`, which `:pm-field` fills. Use an input that declares it (TextInput, Select, Checkbox, DateInput, Textarea)."
          )
        ]}
 
@@ -1814,11 +1816,11 @@ defmodule PyroManiac.Template.Ash.Actions do
     end
   end
 
-  # `:edit` on a column -------------------------------------------------------------
+  # `:pm-inline-edit` on a column -------------------------------------------------------------
 
   @doc """
-  Checks `:edit={update(b)}` on a `:field` column of a DataTable with
-  `:read`: the field is an input of the update.
+  Checks `:pm-inline-edit={update(b)}` on a `:pm-column` column of a DataTable with
+  `:pm-read`: the field is an input of the update.
   """
   def check_edit(%Directive{value: %{spec: _}}, node, _env), do: {:ok, node}
 
@@ -1842,10 +1844,12 @@ defmodule PyroManiac.Template.Ash.Actions do
   end
 
   def check_edit(d, _node, _env),
-    do: {:error, [err(d, "`:edit` names the update of the row: `:edit={update(b)}`.")]}
+    do:
+      {:error,
+       [err(d, "`:pm-inline-edit` names the update of the row: `:pm-inline-edit={update(b)}`.")]}
 
   defp column_field(%SlotEntry{ext: ext}, d) do
-    case Enum.find(ext, &(&1.name == :field)) do
+    case Enum.find(ext, &(&1.name == :column)) do
       %Directive{value: %Expr{quoted: field}} when is_atom(field) ->
         {:ok, field}
 
@@ -1857,7 +1861,7 @@ defmodule PyroManiac.Template.Ash.Actions do
          [
            err(
              d,
-             "`:edit` belongs on a `:field` column: `<:col :field={:stage} :edit={update(b)} />`."
+             "`:pm-inline-edit` belongs on a `:pm-column` column: `<:col :pm-column={:stage} :pm-inline-edit={update(b)} />`."
            )
          ]}
     end
@@ -1875,7 +1879,7 @@ defmodule PyroManiac.Template.Ash.Actions do
          [
            err(
              d,
-             "`:edit` belongs on a column of a DataTable with a `:read` of a resource's action."
+             "`:pm-inline-edit` belongs on a column of a DataTable with a `:pm-read` of a resource's action."
            )
          ]}
     end
@@ -1891,7 +1895,7 @@ defmodule PyroManiac.Template.Ash.Actions do
          [
            err(
              d,
-             "`:edit` runs an update of #{Schema.short(resource)}; it has no update #{inspect(fun)}."
+             "`:pm-inline-edit` runs an update of #{Schema.short(resource)}; it has no update #{inspect(fun)}."
            )
          ]}
     end

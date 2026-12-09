@@ -1,6 +1,6 @@
 ---
 name: pyro-maniac
-description: Use this skill when defining or modifying PyroManiac extensions on Ash resources (Resource, KanBan, Ordering, FilterPresets) or a PyroManiac.Navigation module.
+description: Use this skill when defining or modifying PyroManiac extensions on Ash resources (Resource, KanBan, Ordering, FilterPresets), a PyroManiac.Navigation module, or a page: a ~PYRO template with the :pm- directives (:pm-read, :pm-run, :pm-form).
 ---
 
 # PyroManiac
@@ -11,7 +11,35 @@ bulk actions over RPC, and the navigation. Rendering lives in separate
 libraries; the core package is render-agnostic by design.
 
 The view DSL (`use PyroManiac`, `view`, `page`, `search`) is gone: pages
-become `~PYRO` app components (in progress).
+are `~PYRO` app components with a route, whose templates use the
+directives of `PyroManiac.Template.Ash`.
+
+## Pages
+
+- Directives start with `:pm-` (`:pm-read`, `:pm-get`, `:pm-bind`,
+  `:pm-run`, `:pm-form`, `:pm-field`, `:pm-to`); the handler and the
+  functions with `pm_` (`:on-move={pm_run(...)}`, `pm_text(value)`,
+  `pm_label(:field)`, `pm_action_of(form)`). Old names without the prefix
+  are compile errors that name the new one.
+- `documentation/directives.cheatmd` lists every directive with an
+  example; `documentation/templates.md` walks through a page. Each
+  directive's module (`PyroManiac.Directives.Run`) has its value and its
+  errors.
+- Start a resource's pages with `mix pyro_maniac.gen.page MyApp.Resource`.
+- Values: a query or a small language is quoted (`:pm-read="b <-
+  Batch.read where {f}"`), a name or a choice is quoted (`:pm-bind="f"`,
+  `:pm-open-in="modal"`), an Elixir value is in braces
+  (`:pm-run={advance(b)}`, `:pm-form={update(b)}`), a flag is bare
+  (`:pm-selectable`).
+
+```heex
+<div :pm-get="batch <- Batch.read where id == {param(:id)}">
+  <Button :pm-run={advance(batch)} :pm-confirm="Move it on?">Next stage</Button>
+  <Card title="The batch" :pm-form={update(batch)} :pm-draft="recover">
+    <TextInput :pm-field={:batch_number} />
+  </Card>
+</div>
+```
 
 ## Non-negotiable rules
 
@@ -66,10 +94,10 @@ end
 ```
 
 The transformer auto-generates the priority attribute, `move_action`,
-and `read_action` if not already present. Pair with a `view :kanban_read do
-type :kanban end` to render the board: the view takes `group_by`,
-`kanban_action`, `priority`, and `default_sort` from the `kan_ban`
-section. An existing action with the name of `move_action` or
+and `read_action` if not already present. A page renders the board with `:pm-lanes` on a
+KanbanBoard beside its `:pm-read` (`<KanbanBoard :pm-read="b <- Batch.read"
+:pm-lanes={:stage}>`), which takes the lanes and the move action from the
+`kan_ban` section. An existing action with the name of `move_action` or
 `read_action` is a compile error. The order uses the shared ordering setup
 of `PyroManiac.Ordering`.
 

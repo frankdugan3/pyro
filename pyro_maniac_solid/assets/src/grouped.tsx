@@ -133,7 +133,7 @@ export interface Aggregate {
   rowTotals(measure: string): Pivot['rowTotals'];
   columnTotals(measure: string): Pivot['columnTotals'];
   /**
-   * The groups of a DataTable whose rows are grouped (`:group`): those of
+   * The groups of a DataTable whose rows are grouped (`:pm-group`): those of
    * the read's rows, in the order of the groups, with the whole group's
    * count (the measure `group_count`) and the summaries of the columns (the
    * measures `group_<column>`).
@@ -374,7 +374,7 @@ export interface ExportOptions {
   /** The RPC function of the read's export action (`exportReadBatches`). */
   action: string;
   format: 'csv' | 'xlsx';
-  /** The `:field` columns of the components of the read (server names) and their labels. */
+  /** The `:pm-column` columns of the components of the read (server names) and their labels. */
   columns: { field: string; label: string }[];
   /** The read (its filter, sort and arguments). */
   read: () => Read<unknown> | undefined;
@@ -396,7 +396,7 @@ export function saveFile(filename: string, type: string, base64: string): void {
 }
 
 /**
- * `:run={export(batches, :csv)}`: the records of the read, with its filter
+ * `:pm-run={export(batches, :csv)}`: the records of the read, with its filter
  * and sort, as a file. The rows picked in its table download at once; a
  * full export is a job when the app has an export file resource
  * (`PyroManiac.Exports`): a toast says so, and a notification when it is ready.
@@ -553,7 +553,7 @@ interface ImportRequest {
 
 const [importRequest, setImportRequest] = createSignal<ImportRequest | null>(null);
 
-/** `:run={import(create, ingredients)}`: opens the import's dialog. */
+/** `:pm-run={import(create, ingredients)}`: opens the import's dialog. */
 export function createImport(options: ImportOptions): { handler(): () => void } {
   const calls = runCalls(options.calls);
   return { handler: () => () => setImportRequest({ options, calls }) };

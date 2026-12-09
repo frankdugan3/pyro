@@ -77,7 +77,21 @@ defmodule Pyro.Components.Listbox do
     end
 
     announce :count
-    field on: :list, frame: Pyro.Components.Field
+
+    field :list do
+      frame Pyro.Components.Field
+      view Pyro.Components.Value
+
+      display do
+        join(
+          Enum.map(
+            Enum.filter(options, fn o -> Enum.any?(value, &(&1 == o.value)) end),
+            & &1.label
+          ),
+          ", "
+        )
+      end
+    end
 
     template ~PYRO"""
     <div>

@@ -36,6 +36,18 @@ defmodule Pyro.Dsl.DeclarationsTest do
       event :span, doc: "Asks for a range."
       event :add_row, doc: "Adds a row."
       event :row_search, doc: "Searches a row to add."
+      prop :editing, :boolean, default: false, doc: "Whether it edits."
+      prop :busy, :boolean, default: false, doc: "Whether it saves."
+      prop :form_errors, {:list, :string}, default: [], doc: "The form's errors."
+      prop :notice, :string, doc: "A notice."
+      prop :edit_presence, :boolean, default: false, doc: "Presence."
+      prop :card_editors, {:list, {:map, [id: :string, name: :string, initials: :string]}}, default: [], doc: "The editors."
+      event :edit, doc: "Edit."
+      event :save, doc: "Save."
+      event :cancel, doc: "Cancel."
+      event :reload, doc: "Reload."
+      event :start_edit, doc: "Starts."
+      event :stop_edit, doc: "Stops."
   """
 
   defp compile(declarations) do
@@ -87,6 +99,22 @@ defmodule Pyro.Dsl.DeclarationsTest do
           lanes :lanes, event: :move, rows: :swimlanes, add_row: :add_row, row_search: :row_search, row_options: :row_options
           range :range, event: :span, period: :zoom, date: :day
           measure :value, by: :unit
+
+          editable :editing do
+            edit :edit
+            save :save
+            cancel :cancel
+            busy :busy
+            errors :form_errors
+            notice :notice
+            reload :reload
+
+            presence :edit_presence do
+              editors :card_editors
+              start :start_edit
+              stop :stop_edit
+            end
+          end
       """)
 
     assert %Pyro.IR.ListValue{slot: :col, fields: [:sort], event: :sort} =
@@ -115,6 +143,23 @@ defmodule Pyro.Dsl.DeclarationsTest do
 
     assert Info.measures(module) == [%Pyro.IR.Measure{name: :value, by: :unit}]
 
+    assert Info.editable(module) == %Pyro.IR.Editable{
+             name: :editing,
+             edit: :edit,
+             save: :save,
+             cancel: :cancel,
+             busy: :busy,
+             errors: :form_errors,
+             notice: :notice,
+             reload: :reload,
+             presence: %{
+               prop: :edit_presence,
+               editors: :card_editors,
+               start: :start_edit,
+               stop: :stop_edit
+             }
+           }
+
     ir = Info.ir(module)
     design = Pyro.Design.load!(@design)
 
@@ -133,6 +178,36 @@ defmodule Pyro.Dsl.DeclarationsTest do
     assert c.lanes == ir.lanes
     assert c.ranges == ir.ranges
     assert c.measures == ir.measures
+    assert c.editable == ir.editable
+  end
+
+  @tag dsl_error: :invalid_declaration
+  test "editable reads a boolean mode, sends events without detail, and names its editors" do
+    e = error("    editable :page, edit: :edit, save: :save, cancel: :cancel")
+    assert e.message =~ "reads :page as `name`, which is not a boolean prop"
+
+    e = error("    editable :editing, edit: :nope, save: :save, cancel: :cancel")
+    assert e.message =~ "sends :nope as `edit`, which the component does not declare"
+
+    e = error("    editable :editing, edit: :edit, save: :save, cancel: :cancel, errors: :notice")
+    assert e.message =~ "is not a `{:list, :string}` prop"
+
+    e =
+      error("""
+          editable :editing do
+            edit :edit
+            save :save
+            cancel :cancel
+
+            presence :edit_presence do
+              editors :rows
+              start :start_edit
+              stop :stop_edit
+            end
+          end
+      """)
+
+    assert e.message =~ "reads :rows as `editors`"
   end
 
   @tag dsl_error: :invalid_declaration

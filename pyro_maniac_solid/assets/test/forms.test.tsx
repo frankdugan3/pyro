@@ -331,7 +331,7 @@ describe('pyroSteps', () => {
   });
 });
 
-describe('a key whose input has a `:read`', () => {
+describe('a key whose input has `:pm-options`', () => {
   it('searches its options through the read: its action, filter and sort, and the text', async () => {
     const { api, calls } = fakeCalls();
     const specs: Record<string, FieldSpec> = {

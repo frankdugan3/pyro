@@ -173,7 +173,7 @@ defmodule PyroManiac.Gettext do
   Whether a literal text of an app component's `~PYRO` template is a
   message: a text of the template (`Pyro.Template.Extension.texts/1`: text
   content, the string of a prop with `text?: true`, of an element's
-  `title` or `aria-label`, or of `:confirm`) with a letter in it. The
+  `title` or `aria-label`, or of `:pm-confirm`) with a letter in it. The
   Solid emitter translates these (`pyroManiacT("Volume")`), and
   `msgids/1` lists them.
 
@@ -319,7 +319,7 @@ defmodule PyroManiac.Gettext do
   end
 
   # The labels of the actions of a resource with versions (AshPaperTrail),
-  # which `:activity` shows ("Ana ran Advance").
+  # which `:pm-activity` shows ("Ana ran Advance").
   defp version_texts(resource) do
     if AshPaperTrail.Resource in Spark.extensions(resource),
       do: Map.values(PyroManiac.Template.Ash.Collab.version_actions(resource)),

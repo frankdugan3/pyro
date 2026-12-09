@@ -1,6 +1,6 @@
 defmodule PyroManiac.Template.Ash.Realtime do
   @moduledoc """
-  The value of `:realtime`: `reload` (any change of the read's resource
+  The value of `:pm-realtime`: `reload` (any change of the read's resource
   reads it again), or what each kind of change does to the read's rows,
   `[create: :prepend | :append | :reload, update: :replace | :reload,
   destroy: :remove | :reload]` (a kind that is not listed changes nothing).
@@ -10,7 +10,7 @@ end
 
 defmodule PyroManiac.Template.Ash.RealtimeSyntax do
   @moduledoc """
-  The syntax of `:realtime`: `reload`, or the kinds of change with what
+  The syntax of `:pm-realtime`: `reload`, or the kinds of change with what
   each does, separated by commas: `create prepend, update replace, destroy
   remove` (`create append`; `reload` for any kind:
   `create reload, destroy remove`).
@@ -73,7 +73,7 @@ defmodule PyroManiac.Template.Ash.RealtimeSyntax do
 
   defp message,
     do:
-      "`:realtime` is `reload`, or kinds of change with what each does: `create prepend, update replace, destroy remove`."
+      "`:pm-realtime` is `reload`, or kinds of change with what each does: `create prepend, update replace, destroy remove`."
 
   @impl true
   def format(%Realtime{reload: true}, _opts), do: ["reload"]
@@ -95,24 +95,24 @@ end
 
 defmodule PyroManiac.Template.Ash.Live do
   @moduledoc """
-  The checks of `:realtime`, `:presence` and `:navigation`
+  The checks of `:pm-realtime`, `:pm-presence` and `:pm-navigation`
   (`PyroManiac.Template.Ash`).
 
-    * `:realtime` sits beside a `:read`: the read follows the changes of
+    * `:pm-realtime` sits beside a `:pm-read`: the read follows the changes of
       its resource (`PyroManiac.Template.Ash.Realtime`); or beside a
-      `:get`: the record follows its own changes (`update replace, destroy
+      `:pm-get`: the record follows its own changes (`update replace, destroy
       remove`, or `reload`; a create is not the record's).
-    * `:presence={record}` fills a component's `collection` with the other
+    * `:pm-presence={record}` fills a component's `collection` with the other
       users who are on the record (`id`, `name`, `initials`), and its
       `label` when the template gives none ("Viewing: Ana, Ben"); the
       component renders only while someone else is there. On the record of
-      a `:get`, the user is on the record too; on a row (a `:let`), the
+      a `:pm-get`, the user is on the record too; on a row (a `:let`), the
       template only shows who is.
-    * `:presence={:page}` fills it the same way with the other users on
+    * `:pm-presence={:page}` fills it the same way with the other users on
       the page: whoever has the component open (a page, any of its tabs,
       with a layer over it or not). The user is on the page while it is
       open.
-    * `:navigation={MyAppWeb.Navigation}` fills the `nav` slot of a shell
+    * `:pm-navigation={MyAppWeb.Navigation}` fills the `nav` slot of a shell
       (AppShell) with the items of a `PyroManiac.Navigation` that the actor
       may open, and its command palette.
   """
@@ -126,7 +126,7 @@ defmodule PyroManiac.Template.Ash.Live do
   @doc "The type of the presence of a record: the other users, and a label that names them."
   def presence_state, do: {:map, [users: {:list, @user}, label: :string]}
 
-  @doc "Checks `:realtime`: it belongs to a node with a `:read`, or a `:get` (no `create`)."
+  @doc "Checks `:pm-realtime`: it belongs to a node with a `:pm-read`, or a `:pm-get` (no `create`)."
   def check_realtime(%Directive{value: %Realtime{} = r} = d, node, _env) do
     cond do
       Enum.any?(node.ext, &(&1.name == :read)) ->
@@ -137,7 +137,7 @@ defmodule PyroManiac.Template.Ash.Live do
          [
            err(
              d,
-             "A `:get` follows its own record, which a create is not: `:realtime=\"update replace, destroy remove\"` (or `reload`)."
+             "A `:pm-get` follows its own record, which a create is not: `:pm-realtime=\"update replace, destroy remove\"` (or `reload`)."
            )
          ]}
 
@@ -149,7 +149,7 @@ defmodule PyroManiac.Template.Ash.Live do
          [
            err(
              d,
-             "`:realtime` says how a read follows the changes of its resource; put it beside a `:read` (`<DataTable :read=\"batches <- Batch.read\" :realtime=\"update replace\">`) or a `:get` (`:realtime=\"update replace, destroy remove\"`)."
+             "`:pm-realtime` says how a read follows the changes of its resource; put it beside a `:pm-read` (`<DataTable :pm-read=\"batches <- Batch.read\" :pm-realtime=\"update replace\">`) or a `:pm-get` (`:pm-realtime=\"update replace, destroy remove\"`)."
            )
          ]}
     end
@@ -157,7 +157,7 @@ defmodule PyroManiac.Template.Ash.Live do
 
   def check_realtime(_d, node, _env), do: {:ok, node}
 
-  @doc "Checks `:presence`: a record of a resource, or `:page`, on a component with a `collection`."
+  @doc "Checks `:pm-presence`: a record of a resource, or `:page`, on a component with a `collection`."
   def check_presence(%Directive{value: %Expr{quoted: :page} = e} = d, %Component{} = node, env) do
     with {:ok, prop, label?} <- presence_props(d, node, env) do
       hidden = Ash.hidden(d)
@@ -194,11 +194,11 @@ defmodule PyroManiac.Template.Ash.Live do
        [
          err(
            d,
-           "`:presence` takes a record, or `:page`, on a component: `<AvatarStack :presence={batch} />`, `<AvatarStack :presence={:page} />`."
+           "`:pm-presence` takes a record, or `:page`, on a component: `<AvatarStack :pm-presence={batch} />`, `<AvatarStack :pm-presence={:page} />`."
          )
        ]}
 
-  @doc "Checks `:navigation`: a `PyroManiac.Navigation` module, on a component with a `nav` slot."
+  @doc "Checks `:pm-navigation`: a `PyroManiac.Navigation` module, on a component with a `nav` slot."
   def check_navigation(%Directive{value: %Expr{quoted: module}} = d, %Component{} = node, env)
       when is_atom(module) and module not in [nil, true, false] do
     name = short(node.module)
@@ -219,12 +219,12 @@ defmodule PyroManiac.Template.Ash.Live do
          [
            err(
              d,
-             "`:navigation` fills the `nav` slot of a shell (an AppShell); #{name} has no `nav` slot."
+             "`:pm-navigation` fills the `nav` slot of a shell (an AppShell); #{name} has no `nav` slot."
            )
          ]}
 
       Enum.any?(node.slots, &(&1.name == :nav)) ->
-        {:error, [err(d, "`:navigation` fills `<:nav>`; remove the `<:nav>` entry.")]}
+        {:error, [err(d, "`:pm-navigation` fills `<:nav>`; remove the `<:nav>` entry.")]}
 
       true ->
         {:ok, node}
@@ -237,11 +237,11 @@ defmodule PyroManiac.Template.Ash.Live do
        [
          err(
            d,
-           "`:navigation` names a navigation module, on a shell: `<AppShell :navigation={MyAppWeb.Navigation}>`."
+           "`:pm-navigation` names a navigation module, on a shell: `<AppShell :pm-navigation={MyAppWeb.Navigation}>`."
          )
        ]}
 
-  @doc "Checks `:palette`: a navigation with a command palette, on a component with a `click` event."
+  @doc "Checks `:pm-palette-toggle`: a navigation with a command palette, on a component with a `click` event."
   def check_palette(%Directive{value: %Expr{quoted: module}} = d, %Component{} = node, env)
       when is_atom(module) and module not in [nil, true, false] do
     name = short(node.module)
@@ -262,7 +262,7 @@ defmodule PyroManiac.Template.Ash.Live do
          [
            err(
              d,
-             "`#{inspect(module)}` has no command palette (`command_palette enabled?: false`), so `:palette` has nothing to open."
+             "`#{inspect(module)}` has no command palette (`command_palette enabled?: false`), so `:pm-palette-toggle` has nothing to open."
            )
          ]}
 
@@ -271,7 +271,7 @@ defmodule PyroManiac.Template.Ash.Live do
          [
            err(
              d,
-             "`:palette` opens the palette on a click; #{name} has no `click` event. Use an IconButton or a Button."
+             "`:pm-palette-toggle` opens the palette on a click; #{name} has no `click` event. Use an IconButton or a Button."
            )
          ]}
 
@@ -286,7 +286,7 @@ defmodule PyroManiac.Template.Ash.Live do
        [
          err(
            d,
-           "`:palette` names a navigation module, on a button: `<IconButton icon=\"command\" label=\"Command palette\" tip :palette={MyAppWeb.Navigation} />`."
+           "`:pm-palette-toggle` names a navigation module, on a button: `<IconButton icon=\"command\" label=\"Command palette\" tip :pm-palette-toggle={MyAppWeb.Navigation} />`."
          )
        ]}
 
@@ -325,7 +325,7 @@ defmodule PyroManiac.Template.Ash.Live do
          [
            err(
              d,
-             "`:presence` takes a record of a resource: the record of a `:get` (`:presence={batch}`) or a row of a `:read` (`:let={b}`, `:presence={b}`); or `:page` for the users on the page (`:presence={:page}`)."
+             "`:pm-presence` takes a record of a resource: the record of a `:pm-get` (`:pm-presence={batch}`) or a row of a `:pm-read` (`:let={b}`, `:pm-presence={b}`); or `:page` for the users on the page (`:pm-presence={:page}`)."
            )
          ]}
 
@@ -341,14 +341,14 @@ defmodule PyroManiac.Template.Ash.Live do
 
     cond do
       ir == nil ->
-        {:error, [err(d, "#{name} is not a component that `:presence` knows.")]}
+        {:error, [err(d, "#{name} is not a component that `:pm-presence` knows.")]}
 
       reorder_presence?(ir) ->
         {:error,
          [
            err(
              d,
-             "#{name} shows the moves of other users (`presence` in its `reorder`), which `:presence` fills with a board's read; that comes with the boards."
+             "#{name} shows the moves of other users (`presence` in its `reorder`), which `:pm-presence` fills with a board's read; that comes with the boards."
            )
          ]}
 
@@ -357,7 +357,7 @@ defmodule PyroManiac.Template.Ash.Live do
          [
            err(
              d,
-             "#{name} declares no `collection`, which `:presence` fills with the users on the record. Use a component that declares one (an AvatarStack)."
+             "#{name} declares no `collection`, which `:pm-presence` fills with the users on the record. Use a component that declares one (an AvatarStack)."
            )
          ]}
 
@@ -365,7 +365,7 @@ defmodule PyroManiac.Template.Ash.Live do
         prop = Atom.to_string(hd(ir.collections).name)
 
         if Enum.any?(node.attrs, &(&1.name == prop)) do
-          {:error, [err(d, "`:presence` fills `#{prop}` of #{name}; remove `#{prop}=...`.")]}
+          {:error, [err(d, "`:pm-presence` fills `#{prop}` of #{name}; remove `#{prop}=...`.")]}
         else
           label? =
             Enum.any?(ir.props, &(&1.name == :label and &1.type == :string)) and

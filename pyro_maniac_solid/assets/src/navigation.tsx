@@ -1,4 +1,4 @@
-// The navigation of the shell (`:navigation` on an AppShell): the items of a
+// The navigation of the shell (`:pm-navigation` on an AppShell): the items of a
 // `PyroManiac.Navigation` that the actor may open (the companion's `nav`,
 // which checks each page's `authorize_with`), as a nav menu whose current
 // item follows the URL, and its command palette, which lists the pages and
@@ -142,17 +142,17 @@ const loads = new Map<string, Promise<NavData>>();
 const palettes = new Map<string, symbol>();
 
 // The palette of each navigation that shows, by its module: how to open or
-// close it, and its hotkey. A button with `:palette` reads it.
+// close it, and its hotkey. A button with `:pm-palette-toggle` reads it.
 const [shownPalettes, setShownPalettes] = createSignal<ReadonlyMap<string, { toggle: () => void; hotkey: string }>>(
   new Map(),
 );
 
-/** Whether the command palette of a navigation is on the page (`:palette`). */
+/** Whether the command palette of a navigation is on the page (`:pm-palette-toggle`). */
 export function pyroManiacPaletteReady(navigation: string): boolean {
   return shownPalettes().has(navigation);
 }
 
-/** The click handler of a `:palette` button: opens the palette, or closes it, as its hotkey does. */
+/** The click handler of a `:pm-palette-toggle` button: opens the palette, or closes it, as its hotkey does. */
 export function pyroManiacPaletteToggle(navigation: string): () => void {
   return () => shownPalettes().get(navigation)?.toggle();
 }
@@ -168,14 +168,14 @@ export function paletteKeys(hotkey: string, mac: boolean): string {
     .join(' ');
 }
 
-/** The hotkey of a navigation's palette, for the tip of a `:palette` button. */
+/** The hotkey of a navigation's palette, for the tip of a `:pm-palette-toggle` button. */
 export function pyroManiacPaletteKeys(navigation: string): string {
   const hotkey = shownPalettes().get(navigation)?.hotkey ?? 'mod+k';
   const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
   return paletteKeys(hotkey, mac);
 }
 
-/** The menu of a navigation and its command palette (`:navigation` on an AppShell). */
+/** The menu of a navigation and its command palette (`:pm-navigation` on an AppShell). */
 export function PyroManiacNavigation(props: PyroManiacNavigationProps): JSX.Element {
   const pyro = usePyro();
   const ui = pyro.ui;
@@ -372,7 +372,7 @@ function NavigationPalette(props: { navigation: string; data: NavData }): JSX.El
   );
 }
 
-/** The phone menu of a shell (`menu_open` of an AppShell with `:navigation`): open on `open_menu`, closed on `close_menu`. */
+/** The phone menu of a shell (`menu_open` of an AppShell with `:pm-navigation`): open on `open_menu`, closed on `close_menu`. */
 export interface ShellMenu {
   open(): boolean;
   on(): { open: () => void; close: () => void };

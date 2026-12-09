@@ -5,7 +5,8 @@ defmodule Brewery.Production.CellarStage do
     domain: Brewery.Production,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [PyroManiac.Resource, PyroManiac.KanBan.Lanes, AshTypescript.Resource]
+    extensions: [PyroManiac.Resource, PyroManiac.KanBan.Lanes, AshTypescript.Resource],
+    notifiers: [Ash.Notifier.PubSub]
 
   postgres do
     table "cellar_stages"

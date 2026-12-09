@@ -450,6 +450,7 @@ defmodule PyroManiac.SurfaceTest do
       use Ash.Resource,
         domain: nil,
         data_layer: Ash.DataLayer.Ets,
+        notifiers: [Ash.Notifier.PubSub],
         extensions: [PyroManiac.Resource]
 
       pyro_maniac do
@@ -477,7 +478,58 @@ defmodule PyroManiac.SurfaceTest do
       end
     end
 
-    test "adds the notifier, the options, and the publications" do
+    test "without the notifier, a realtime section does not compile" do
+      error =
+        assert_raise Spark.Error.DslError, fn ->
+          defmodule AutoWithoutNotifier do
+            use Ash.Resource,
+              domain: nil,
+              data_layer: Ash.DataLayer.Ets,
+              extensions: [PyroManiac.Resource]
+
+            pyro_maniac do
+              default_label(:name)
+
+              realtime do
+                mode(:auto)
+              end
+            end
+
+            attributes do
+              uuid_primary_key :id
+              attribute :name, :string, public?: true
+            end
+          end
+        end
+
+      assert Exception.message(error) =~ "add `notifiers: [Ash.Notifier.PubSub]`"
+    end
+
+    test "a resource without realtime gets no pub_sub section and no warning" do
+      output =
+        ExUnit.CaptureIO.capture_io(:stderr, fn ->
+          defmodule NoRealtime do
+            use Ash.Resource,
+              domain: nil,
+              data_layer: Ash.DataLayer.Ets,
+              extensions: [PyroManiac.Resource]
+
+            pyro_maniac do
+              default_label(:name)
+            end
+
+            attributes do
+              uuid_primary_key :id
+              attribute :name, :string, public?: true
+            end
+          end
+        end)
+
+      refute output =~ "Ash.Notifier.PubSub"
+      refute Ash.Notifier.PubSub in Spark.extensions(PyroManiac.SurfaceTest.NoRealtime)
+    end
+
+    test "fills the options and adds the publications" do
       assert Ash.Notifier.PubSub in Ash.Resource.Info.notifiers(AutoRealtime)
       assert Ash.Notifier.PubSub.Info.module(AutoRealtime) == PyroManiac.SurfaceTest
       assert Ash.Notifier.PubSub.Info.prefix(AutoRealtime) == "surface_test_auto_realtime"

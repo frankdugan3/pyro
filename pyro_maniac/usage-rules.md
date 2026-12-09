@@ -6,7 +6,8 @@ filters, bulk actions over RPC, and the navigation. Rendering belongs to a
 separate renderer library; this package is render-agnostic by design.
 
 The view DSL (`use PyroManiac`, `view`, `page`, `search`) is gone: pages
-become `~PYRO` app components (in progress).
+are `~PYRO` app components whose templates use the `:pm-` directives of
+`PyroManiac.Template.Ash` (refer to [templates](usage-rules/templates.md)).
 
 Read the relevant sub-rule under `usage-rules/` _before_ writing PyroManiac
 code.
@@ -39,6 +40,7 @@ code.
 | [kan_ban](usage-rules/kan_ban.md)       | Adding `PyroManiac.KanBan` to a resource for kanban support: static or dynamic lanes, and `PyroManiac.KanBan.Lanes` for a lane resource |
 | [ordering](usage-rules/ordering.md)     | Adding `PyroManiac.Ordering` to a resource for a user-defined order          |
 | [filter_presets](usage-rules/filter_presets.md) | Adding `PyroManiac.FilterPresets` to the resource that stores saved filters |
+| [templates](usage-rules/templates.md)   | Writing a page: the `:pm-` directives in a `~PYRO` template                  |
 
 ## Generating code
 

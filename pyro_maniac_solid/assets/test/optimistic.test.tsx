@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, flush } from 'solid-js';
 import type { Socket } from 'phoenix';
 import { createRead, type ReadCalls } from '../src/read';
-import { setLive } from '../src/live';
+import { noteChange, setLive } from '../src/live';
 import { changeRecord, createStamps, isConflict, predict, withChanges } from '../src/optimistic';
 import { runOnRecord, type RecordRunner } from '../src/change';
 import { englishMessages } from '../src/messages';
@@ -240,6 +240,24 @@ describe('an edit conflict', () => {
     await settle();
     expect(run.mock.calls[1][1].input).toEqual({ name: 'Mine', expectedVersion: 4 });
     expect(table.rows[0]).toEqual({ id: '1', name: 'Mine', version: 5 });
+  });
+
+  it('names who changed the record, when the page saw their change', async () => {
+    const db: Row[] = [{ id: '1', name: 'Theirs', version: 4 }];
+    const { api } = fakeCalls(() => db);
+    read(api);
+    await settle();
+    noteChange({ resource: rename.resource, type: 'update', id: '1', actor: { id: 'u2', name: 'Ada Lovelace', initials: 'AL' } });
+
+    const conflict: RpcResult<Row> = {
+      success: false,
+      errors: [{ type: 'invalid_argument', message: 'was changed', fields: ['expectedVersion'], path: [] }],
+    };
+    const { value } = runner(api.read, async () => conflict);
+    await runOnRecord(value, { ...rename, input: { name: 'Mine' }, prediction });
+    await settle();
+
+    expect(vi.mocked(toast).mock.calls.at(-1)![0].title).toBe('Ada Lovelace changed this record in the meantime');
   });
 
   it("Ash's optimistic lock (`stale_record`) and the version check are conflicts; other errors are not", () => {

@@ -18,27 +18,27 @@ defmodule BreweryWeb.ShipmentsPage do
     template ~PYRO"""
     <div>
       <PageHeader title="Shipments">
-        <:meta><AvatarStack :presence={:page} /></:meta>
+        <:meta><AvatarStack :pm-presence={:page} /></:meta>
         <:actions>
-          <Button :to="NewShipmentPage" variant={:solid} :shortcut="new_shipment: N">New shipment</Button>
+          <Button :pm-to="NewShipmentPage" variant={:solid} :shortcut="new_shipment: N">New shipment</Button>
         </:actions>
       </PageHeader>
-      <FilterBar :as="f" :facets>
-        <:search name="to_approve" label="To approve" :where="status == :awaiting_approval" />
-        <:search name="in_transit" label="In transit" :where="status == :shipped" />
+      <FilterBar :pm-bind="f" :pm-search-counts>
+        <:search name="to_approve" label="To approve" :pm-where="status == :awaiting_approval" />
+        <:search name="in_transit" label="In transit" :pm-where="status == :shipped" />
       </FilterBar>
-      <DataTable label="Shipments" :as="table" :read="shipments <- Shipment.read where {f} sort -number page 25">
-        <:col :field={:number} :let={s} label="Shipment">
-          <Link :to="ShipmentPage(id: {s.id})">{s.number}</Link>
-          <AvatarStack :presence={s} />
+      <DataTable label="Shipments" :pm-bind="table" :pm-read="shipments <- Shipment.read where {f} sort -number page 25">
+        <:col :pm-column={:number} :let={s} label="Shipment">
+          <Link :pm-to="ShipmentPage(id: {s.id})">{s.number}</Link>
+          <AvatarStack :pm-presence={s} />
         </:col>
-        <:col :field={:customer} />
-        <:col :field={:ship_date} />
-        <:col :field={:carrier} />
-        <:col :field={:status} />
+        <:col :pm-column={:customer} />
+        <:col :pm-column={:ship_date} />
+        <:col :pm-column={:carrier} />
+        <:col :pm-column={:status} />
         <:expansion :let={s}>
-          <ul data-part="shipment-lines" :read="lines <- {s}.lines">
-            <li :for={l <- lines} data-line={l.id}>{l.description}: {text(l.kegs)} kegs</li>
+          <ul data-part="shipment-lines" :pm-read="lines <- {s}.lines">
+            <li :for={l <- lines} data-line={l.id}>{l.description}: {pm_text(l.kegs)} kegs</li>
           </ul>
         </:expansion>
       </DataTable>

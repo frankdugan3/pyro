@@ -33,7 +33,7 @@ export function ShipmentsPage(props: ShipmentsPageProps): JSX.Element {
     expand: true,
   });
   followPage("BreweryWeb.ShipmentsPage");
-  const facetsL26C26 = createAggregate({
+  const searchCountsL26C31 = createAggregate({
     action: "aggregateReadShipments",
     resource: "Brewery.Production.Shipment",
     measures: () => [{ name: "to_approve", kind: "count", filter: f.searchFilter("to_approve") ?? null }, { name: "in_transit", kind: "count", filter: f.searchFilter("in_transit") ?? null }],
@@ -41,7 +41,7 @@ export function ShipmentsPage(props: ShipmentsPageProps): JSX.Element {
     realtime: true,
     channel: "BreweryWeb.ShipmentsPage",
   });
-  const readL30C48 = createRead<{ id: string; number: string; shipDate?: string; carrier: "truck" | "courier" | "pickup"; status: "shipped" | "delivered" | "approved" | "awaiting_approval" | "rejected" | "draft"; customer: { id: string; label: string }; label: string }>({
+  const readL30C53 = createRead<{ id: string; number: string; shipDate?: string; carrier: "truck" | "courier" | "pickup"; status: "shipped" | "delivered" | "approved" | "awaiting_approval" | "rejected" | "draft"; customer: { id: string; label: string }; label: string }>({
     action: "listShipments",
     resource: "Brewery.Production.Shipment",
     fields: ["id", "number", { customer: ["id", "name"] }, "shipDate", "carrier", "status"],
@@ -52,8 +52,8 @@ export function ShipmentsPage(props: ShipmentsPageProps): JSX.Element {
     count: true,
     expand: { eager: false, open: () => table.open.value() },
   });
-  const readL30C48State = () => readL30C48;
-  followRead(readL30C48, { resets: [f] });
+  const readL30C53State = () => readL30C53;
+  followRead(readL30C53, { resets: [f] });
   followPresence("BreweryWeb.ShipmentsPage", "Brewery.Production.Shipment");
   const readL40C42 = createFamily((s: any) => createRead<{ id: string; description?: string; kegs: number }>({
     action: "listShipmentLines",
@@ -92,7 +92,7 @@ export function ShipmentsPage(props: ShipmentsPageProps): JSX.Element {
         onAdd={f.on().add}
         onChipEdit={f.on().chipEdit}
         editor={<><PyroManiacFilterEditor editor={f.editor()} /></>}
-        search={[{ name: "to_approve", label: pyroManiacT("To approve"), count: facetsL26C26.value("to_approve") }, { name: "in_transit", label: pyroManiacT("In transit"), count: facetsL26C26.value("in_transit") }]}
+        search={[{ name: "to_approve", label: pyroManiacT("To approve"), count: searchCountsL26C31.value("to_approve") }, { name: "in_transit", label: pyroManiacT("In transit"), count: searchCountsL26C31.value("in_transit") }]}
       >
         {" "}
         {" "}
@@ -111,7 +111,7 @@ export function ShipmentsPage(props: ShipmentsPageProps): JSX.Element {
       {" "}
       <DataTable
         label={pyroManiacT("Shipments")}
-        rows={readL30C48.rows}
+        rows={readL30C53.rows}
         hiddenColumns={table.hidden()}
         onColumnsChange={table.on().columns}
         columnOrder={table.order()}
@@ -120,7 +120,9 @@ export function ShipmentsPage(props: ShipmentsPageProps): JSX.Element {
         expansion={(s) => <><ul data-part="shipment-lines">
         <For each={rowsOf(readL40C42.at(s))}>
           {(l) => (
-            <li data-line={l.id}>{l.description}: {fn.text(l.kegs, "integer", [])} {pyroManiacT("kegs")}</li>
+            <li data-line={l.id}>
+              {l.description}: {fn.pmText(l.kegs, "integer", [])} {pyroManiacT("kegs")}
+            </li>
           )}
         </For>
       </ul></>}

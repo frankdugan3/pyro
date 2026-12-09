@@ -1,6 +1,6 @@
 defmodule BreweryWeb.Browser.LayersBrowserTest do
   @moduledoc """
-  The record views and the layers (`:to ... :open`, `:url`, related reads)
+  The record views and the layers (`:pm-to ... :pm-open-in`, `:pm-bind`, related reads)
   in headless Chromium, over the demo data: a batch opened as a modal from
   the batches, a recipe stacked on it, closed back, and kept by a reload;
   Previous and Next in the list; the comments in a drawer; a tab in the

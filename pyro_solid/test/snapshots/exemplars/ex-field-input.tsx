@@ -2,6 +2,7 @@
 import { Show, createUniqueId, merge } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { ExFieldFrame } from "./ex-field-frame";
+import { ExFieldValue } from "./ex-field-value";
 import { describedBy } from "./ex-field-frame.helpers";
 
 interface Own {
@@ -19,6 +20,8 @@ interface Own {
   required?: boolean;
   /** Whether the label is hidden. */
   hideLabel?: boolean;
+  /** When true, the input shows its value as text, with its label, instead of the control: a form in view mode. */
+  view?: boolean;
   /** The help text. */
   description?: JSX.Element;
   class?: JSX.ClassValue;
@@ -28,7 +31,7 @@ interface Own {
 
 export type ExFieldInputProps = Own;
 
-const defaults: Required<Pick<Own, "errors" | "required" | "hideLabel">> = { errors: [], required: false, hideLabel: false };
+const defaults: Required<Pick<Own, "errors" | "required" | "hideLabel" | "view">> = { errors: [], required: false, hideLabel: false, view: false };
 
 /**
  * An input in its field.
@@ -41,27 +44,38 @@ export function ExFieldInput(props: ExFieldInputProps): JSX.Element {
 
   return (
     <div id={id} class={["pyro-ex-field-input", p.class]} data-part={p["data-part"]}>
-      <ExFieldFrame
-        for={`${id}-control`}
-        label={p.label}
-        required={p.required}
-        hideLabel={p.hideLabel}
-        errors={p.errors}
-        description={p.description !== undefined ? <>{p.description}</> : undefined}
+      <Show
+        when={!p.view}
+        fallback={
+          <ExFieldValue
+            label={p.label}
+            value={p.value !== undefined && p.unit !== undefined ? `${p.value} ${p.unit}` : p.value}
+            hideLabel={p.hideLabel}
+          />
+        }
       >
-        <input
-          data-part="control"
-          value={p.value}
+        <ExFieldFrame
+          for={`${id}-control`}
+          label={p.label}
           required={p.required}
-          id={`${id}-control`}
-          aria-invalid={p.errors.length > 0 ? "true" : undefined}
-          aria-describedby={describedBy(`${id}-control`, p.description !== undefined, p.errors, p.unit !== undefined ? [`${id}-unit`] : [])}
-        />
-        {" "}
-        <Show when={p.unit !== undefined}>
-          <span data-part="unit" id={`${id}-unit`}>{p.unit}</span>
-        </Show>
-      </ExFieldFrame>
+          hideLabel={p.hideLabel}
+          errors={p.errors}
+          description={p.description !== undefined ? <>{p.description}</> : undefined}
+        >
+          <input
+            data-part="control"
+            value={p.value}
+            required={p.required}
+            id={`${id}-control`}
+            aria-invalid={p.errors.length > 0 ? "true" : undefined}
+            aria-describedby={describedBy(`${id}-control`, p.description !== undefined, p.errors, p.unit !== undefined ? [`${id}-unit`] : [])}
+          />
+          {" "}
+          <Show when={p.unit !== undefined}>
+            <span data-part="unit" id={`${id}-unit`}>{p.unit}</span>
+          </Show>
+        </ExFieldFrame>
+      </Show>
     </div>
   );
 }

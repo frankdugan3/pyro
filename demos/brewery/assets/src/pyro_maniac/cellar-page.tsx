@@ -34,7 +34,7 @@ export function CellarPage(props: CellarPageProps): JSX.Element {
   });
   const readL42C15State = () => readL42C15;
   followPresence("BreweryWeb.CellarPage", "Brewery.Production.CellarTask");
-  const readL56C34 = createRead<{ id: string; title: string; dueOn?: string; stageId?: string; assigneeId?: string; rank?: string; isOverdue?: boolean; assignee?: { id: string; label: string }; label: string }>({
+  const readL56C37 = createRead<{ id: string; title: string; dueOn?: string; stageId?: string; assigneeId?: string; rank?: string; isOverdue?: boolean; assignee?: { id: string; label: string }; label: string }>({
     action: "listCellarTasks",
     resource: "Brewery.Production.CellarTask",
     fields: ["id", "title", "dueOn", "isOverdue", "stageId", "rank", "assigneeId", { assignee: ["id", "name"] }],
@@ -46,7 +46,7 @@ export function CellarPage(props: CellarPageProps): JSX.Element {
     channel: "BreweryWeb.CellarPage",
     lanes: {"dynamic":true,"field":"stageId","manage":{"channel":"BreweryWeb.CellarPage","confirm":"Delete the lane? Its tasks go to No lane.","create":"createCellarStage","destroy":"destroyCellarStage","move":"cellarStageMove","name":"name","presence":{"action":"move"},"resource":"Brewery.Production.CellarStage","update":"updateCellarStage"},"move":{"placement":"placement","rpc":"cellarTaskMoveCard","target":"targetId"},"presence":{"action":"move_card","channel":"BreweryWeb.CellarPage"},"rank":"rank","resource":"Brewery.Production.CellarTask","rows":{"attribute":"assignee_id","dynamic":true,"field":"assigneeId","relationship":"assignee","values":[]},"values":[]},
   });
-  const readL56C34State = () => readL56C34;
+  const readL56C37State = () => readL56C37;
   followPresence("BreweryWeb.CellarPage", "Brewery.Production.CellarTask");
   const readL69C15 = createRead<{ id: string; title: string; dueOn?: string; label: string }>({
     action: "listCellarTasks",
@@ -196,30 +196,30 @@ export function CellarPage(props: CellarPageProps): JSX.Element {
           <KanbanBoard
             label={pyroManiacT("Cellar tasks by assignee")}
             movingLabel={pyroManiacT("Moving")}
-            lanes={readL56C34.lanes}
-            onMoveCard={readL56C34.onMoveCard()}
+            lanes={readL56C37.lanes}
+            onMoveCard={readL56C37.onMoveCard()}
             presence={true}
-            moving={readL56C34.moving()}
-            remoteDrops={readL56C34.remoteDrops()}
-            onPickUp={readL56C34.onPickUp()}
-            onPutDown={readL56C34.onPutDown()}
-            onDropTarget={readL56C34.onDropTarget()}
-            onAddLane={readL56C34.onAddLane()}
-            onRenameLane={readL56C34.onRenameLane()}
-            onCancelRename={readL56C34.onCancelRename()}
-            onMoveLane={readL56C34.onMoveLane()}
-            onLaneMenu={readL56C34.onLaneMenu()}
-            movingLanes={readL56C34.movingLanes()}
-            onPickUpLane={readL56C34.onPickUpLane()}
-            onPutDownLane={readL56C34.onPutDownLane()}
-            remoteLaneDrops={readL56C34.remoteLaneDrops()}
-            onDropTargetLane={readL56C34.onLaneDropTarget()}
-            rows={readL56C34.boardRows()}
-            rowOptions={readL56C34.rowOptions()}
-            onRowSearch={readL56C34.onRowSearch()}
-            onAddRow={readL56C34.onAddRow()}
+            moving={readL56C37.moving()}
+            remoteDrops={readL56C37.remoteDrops()}
+            onPickUp={readL56C37.onPickUp()}
+            onPutDown={readL56C37.onPutDown()}
+            onDropTarget={readL56C37.onDropTarget()}
+            onAddLane={readL56C37.onAddLane()}
+            onRenameLane={readL56C37.onRenameLane()}
+            onCancelRename={readL56C37.onCancelRename()}
+            onMoveLane={readL56C37.onMoveLane()}
+            onLaneMenu={readL56C37.onLaneMenu()}
+            movingLanes={readL56C37.movingLanes()}
+            onPickUpLane={readL56C37.onPickUpLane()}
+            onPutDownLane={readL56C37.onPutDownLane()}
+            remoteLaneDrops={readL56C37.remoteLaneDrops()}
+            onDropTargetLane={readL56C37.onLaneDropTarget()}
+            rows={readL56C37.boardRows()}
+            rowOptions={readL56C37.rowOptions()}
+            onRowSearch={readL56C37.onRowSearch()}
+            onAddRow={readL56C37.onAddRow()}
             content={(t) => <><Link
-            href={pyroManiacHref("{\"from\":{\"$\":1},\"open\":\"modal\",\"params\":{\"id\":{\"$\":0}},\"route\":\"/cellar/:id\",\"with\":[]}", t.id, readL56C34)}
+            href={pyroManiacHref("{\"from\":{\"$\":1},\"open\":\"modal\",\"params\":{\"id\":{\"$\":0}},\"route\":\"/cellar/:id\",\"with\":[]}", t.id, readL56C37)}
           >
             {t.title}
           </Link>

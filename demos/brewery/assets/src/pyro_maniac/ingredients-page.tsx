@@ -55,7 +55,7 @@ export function IngredientsPage(props: IngredientsPageProps): JSX.Element {
     fields: { "name": {"kind":"string","label":"Name","name":"name","required":true}, "kind": {"default":"malt","kind":"enum","label":"Kind","name":"kind","options":[{"label":"Malt","value":"malt"},{"label":"Hop","value":"hop"},{"label":"Yeast","value":"yeast"},{"label":"Adjunct","value":"adjunct"},{"label":"Water agent","value":"water_agent"}],"required":false}, "categoryId": {"kind":"id","label":"Category","name":"category_id","relation":{"label":"name","large":true,"rpc":"listIngredientCategories","search":true},"required":false}, "supplierId": {"kind":"id","label":"Supplier","name":"supplier_id","relation":{"label":"name","large":true,"rpc":"listSuppliers","search":true},"required":false}, "stockKg": {"kind":"decimal","label":"Stock kg","name":"stock_kg","required":false}, "reorderLevelKg": {"kind":"decimal","label":"Reorder level kg","name":"reorder_level_kg","required":false}, "costPerKg": {"kind":"decimal","label":"Cost per kg","name":"cost_per_kg","required":false}, "alphaAcid": {"kind":"decimal","label":"Alpha acid","name":"alpha_acid","required":false}, "lotNumber": {"kind":"string","label":"Lot number","name":"lot_number","required":false}, "origin": {"kind":"string","label":"Origin","name":"origin","required":false}, "notes": {"kind":"text","label":"Notes","name":"notes","required":false} },
     open: "modal",
   });
-  const facetsL34C26 = createAggregate({
+  const searchCountsL34C31 = createAggregate({
     action: "aggregateReadIngredients",
     resource: "Brewery.Production.Ingredient",
     measures: () => [{ name: "low", kind: "count", filter: f.searchFilter("low") ?? null }],
@@ -190,7 +190,7 @@ export function IngredientsPage(props: IngredientsPageProps): JSX.Element {
         onAdd={f.on().add}
         onChipEdit={f.on().chipEdit}
         editor={<><PyroManiacFilterEditor editor={f.editor()} /></>}
-        search={[{ name: "low", label: pyroManiacT("Low stock"), count: facetsL34C26.value("low") }]}
+        search={[{ name: "low", label: pyroManiacT("Low stock"), count: searchCountsL34C31.value("low") }]}
       >
         {" "}
         <For each={f.chips()} keyed={(pyroChip) => pyroChip.id}>
@@ -224,6 +224,7 @@ export function IngredientsPage(props: IngredientsPageProps): JSX.Element {
             value={pyroField(form, "text", "name")}
             errors={pyroField(form, "errors", "name")}
             onInput={pyroField(form, "set", "name")}
+            view={pyroField(form, "view", "")}
           />
           {" "}
           <Select
@@ -233,6 +234,7 @@ export function IngredientsPage(props: IngredientsPageProps): JSX.Element {
             errors={pyroField(form, "errors", "kind")}
             options={pyroField(form, "options", "kind")}
             onChange={pyroField(form, "set", "kind")}
+            view={pyroField(form, "view", "")}
           />
           {" "}
           <TextInput
@@ -242,6 +244,7 @@ export function IngredientsPage(props: IngredientsPageProps): JSX.Element {
             value={pyroField(form, "text", "stockKg")}
             errors={pyroField(form, "errors", "stockKg")}
             onInput={pyroField(form, "set", "stockKg")}
+            view={pyroField(form, "view", "")}
           />
           {" "}
           <Button type="submit" variant="solid">{pyroManiacT("Add ingredient")}</Button>

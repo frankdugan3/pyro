@@ -27,6 +27,7 @@ defmodule PyroManiac.RealtimeBulkTest do
     use Ash.Resource,
       domain: PyroManiac.RealtimeBulkTest.Domain,
       data_layer: Ash.DataLayer.Ets,
+      notifiers: [Ash.Notifier.PubSub],
       extensions: [PyroManiac.Resource]
 
     pyro_maniac do
@@ -205,6 +206,7 @@ defmodule PyroManiac.RealtimeBulkTest do
             use Ash.Resource,
               domain: nil,
               data_layer: Ash.DataLayer.Ets,
+              notifiers: [Ash.Notifier.PubSub],
               extensions: [PyroManiac.Resource]
 
             pyro_maniac do

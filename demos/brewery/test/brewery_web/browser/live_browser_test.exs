@@ -2,10 +2,10 @@ defmodule BreweryWeb.Browser.LiveBrowserTest do
   @moduledoc """
   Realtime, presence and the shell in headless Chromium, over the demo
   data: a batch made, changed and deleted on the server shows in the
-  batches without a reload (`:realtime`); another user on a batch shows on
-  its row and on the batch (`:presence`, the other user joins the channel
+  batches without a reload (`:pm-realtime`); another user on a batch shows on
+  its row and on the batch (`:pm-presence`, the other user joins the channel
   from the test); the menu of `BreweryWeb.Navigation` and its command
-  palette (`:navigation` on BreweryWeb.Shell).
+  palette (`:pm-navigation` on BreweryWeb.Shell).
 
       mise run browsers
       npm --prefix assets run build:test

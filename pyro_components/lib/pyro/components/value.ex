@@ -10,7 +10,8 @@ defmodule Pyro.Components.Value do
     Use a value to show a field of a record that the user does not edit. Put
     the value in the default slot and its help text in the `description`
     slot. The label sits where the label of an input sits, so a form in view
-    mode and in edit mode line up. With `hide_label`, the label is for
+    mode and in edit mode line up; an input in view mode (`view`) renders
+    a value with its text in `value`. With `hide_label`, the label is for
     assistive technology only, as in a part of a compound value. When
     there is no value, leave the default slot out: the value shows a dash,
     and assistive technology reads "None". Set `masked` for a sensitive value: it shows
@@ -21,6 +22,10 @@ defmodule Pyro.Components.Value do
     """
 
     prop :label, :string, text?: true, required?: true, doc: "The label of the value."
+
+    prop :value, :string,
+      doc:
+        "The value as text, when the default slot is empty, as an input in view mode gives it. Nil or empty shows as empty."
 
     prop :width, {:enum, [:code, :term, :name, :phrase, :prose]},
       reflect?: true,
@@ -51,10 +56,13 @@ defmodule Pyro.Components.Value do
     end
 
     template ~PYRO"""
-    <dl data-empty={not masked and not slotted?(:inner_block) and ""}>
+    <dl data-empty={not masked and not slotted?(:inner_block) and (value == nil or value == "") and ""}>
       <dt :part="label" :sr-only={hide_label}>{label}</dt>
       <dd :part="content">
-        <span :if={not masked and not slotted?(:inner_block)} :part="empty">
+        <span
+          :if={not masked and not slotted?(:inner_block) and (value == nil or value == "")}
+          :part="empty"
+        >
           <span aria-hidden="true">—</span>
           <span :sr-only>{msg(:empty)}</span>
         </span>
@@ -71,6 +79,10 @@ defmodule Pyro.Components.Value do
           :on-click={emit(:reveal)}
         />
         <span :if={slotted?(:inner_block) and not masked} :part="value"><:slot /></span>
+        <span
+          :if={not slotted?(:inner_block) and not masked and value != nil and value != ""}
+          :part="text"
+        >{value}</span>
       </dd>
       <dd :if={slotted?(:description)} :part="description"><:slot name="description" /></dd>
     </dl>
@@ -149,6 +161,12 @@ defmodule Pyro.Components.Value do
         root attrs: [data_empty: true]
         part :empty
         no_part :value
+      end
+
+      story :text do
+        props label: "Batch", value: "B-2026-043"
+        text :text, "B-2026-043"
+        no_part :empty
       end
 
       story :masked do

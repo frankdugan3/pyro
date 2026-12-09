@@ -11,6 +11,8 @@ export interface Change {
   resource: string;
   type: 'create' | 'update' | 'destroy' | string | null;
   id: string | null;
+  /** Who made the change, when the action had an actor. */
+  actor?: { id: string; name: string; initials: string } | null;
   /** A board (`PyroManiac.KanBan`): the name of the action of the change. */
   actionName?: string;
   /** A board: the lane value of the record after the change. */
@@ -47,6 +49,8 @@ export interface PresenceUser extends UserSummary {
   ids: string[];
   /** The move of a card, a lane or an item: its drop target now, when it is over one. */
   drop?: RemoteDrop | null;
+  /** The edit of a Card: when it started (milliseconds since the epoch). */
+  since?: number | null;
 }
 
 export interface PageChannel {

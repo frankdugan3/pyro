@@ -1,6 +1,6 @@
 // The built-in commands of PyroManiac: keyboard shortcuts on the controls
 // that the runtime and the lowering render (record Previous and Next, a
-// form's Save, the next and the previous view of a `:url` switcher; the
+// form's Save, the next and the previous view of a `:pm-bind` switcher; the
 // filter is FilterBar's own, `Pyro.Components.FilterBar:filter`). They
 // are Pyro commands, as `:shortcut` lowers them:
 // `data-shortcut` (the stable id that the user's keys are kept by),
@@ -72,12 +72,12 @@ export function commandRef(command: ShortcutCommand): (element: HTMLElement) => 
 const SUBMIT = 'button[type="submit"], input[type="submit"]';
 
 /**
- * A `<form>`'s ref (`:form` lowers it): while the focus is in the form, its
+ * A `<form>`'s ref, or a Card's (`:pm-form` lowers it): while the focus is in the form, its
  * submit buttons are the Save command (`COMMANDS.save`, Mod+S), so the
  * focused form saves and no other. KeyboardHelp runs it, in the open modal
  * dialog when there is one.
  */
-export function formSaveCommand(form: HTMLFormElement): void {
+export function formSaveCommand(form: HTMLElement): void {
   const mark = commandRef(COMMANDS.save);
   const buttons = () => [...form.querySelectorAll<HTMLElement>(SUBMIT)];
   const unmark = () => {

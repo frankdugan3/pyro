@@ -139,14 +139,14 @@ defmodule Pyro.Components.PresetMenu do
       set :mode, :actions
       set :rename_problem, false
       set :managed, if(managed == key, do: "", else: key)
-      focus([:update, :rename, :share_toggle, :delete], key, when: managed != "")
+      focus [:update, :rename, :share_toggle, :delete], key, when: managed != ""
     end
 
     # Back one step: from Rename or the question to the actions.
     action :step_back do
       set :rename_problem, false
-      focus(:rename, managed, when: mode == :rename)
-      focus(:delete, managed, when: mode == :confirm)
+      focus :rename, managed, when: mode == :rename
+      focus :delete, managed, when: mode == :confirm
       set :mode, :actions
     end
 
@@ -169,7 +169,7 @@ defmodule Pyro.Components.PresetMenu do
       arg :name, :string
       set :mode, :rename
       set :rename_problem, false
-      set_value(:rename_input, name, key: key)
+      set_value :rename_input, name, key: key
       select :rename_input, key
     end
 
@@ -215,9 +215,9 @@ defmodule Pyro.Components.PresetMenu do
       set :mode, :actions
       set :saving, true
       set :save_problem, :none
-      set_value(:name_input, "")
-      set_checked(:interactive_input, true)
-      set_checked(:share_input, false)
+      set_value :name_input, ""
+      set_checked :interactive_input, true
+      set_checked :share_input, false
       focus :name_input
     end
 

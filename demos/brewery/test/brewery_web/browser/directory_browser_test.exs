@@ -112,6 +112,25 @@ defmodule BreweryWeb.Browser.DirectoryBrowserTest do
 
       eventually(fn -> by_name(Supplier, "Bavarian Hops") != nil end)
     end
+
+    test "a supplier's Card shows its fields, and Edit changes them in place", %{conn: conn} do
+      malt = by_name(Supplier, "Malt Masters")
+
+      conn
+      |> visit("/suppliers/#{malt.id}")
+      |> assert_has("h1", text: "Malt Masters")
+      # View mode: the values with their labels, and Edit.
+      |> assert_has("dt", text: "Phone")
+      |> refute_has("label", text: "Phone")
+      |> click_button("Edit")
+      |> fill_in("Phone", with: "+49 89 1234", exact: false)
+      |> click_button("form button[type=submit]", "Save")
+      # Saved, the Card is in view mode again, with the new value.
+      |> assert_has("button", text: "Edit")
+      |> assert_has("dd", text: "+49 89 1234")
+
+      eventually(fn -> by_name(Supplier, "Malt Masters").phone == "+49 89 1234" end)
+    end
   end
 
   test "the ingredients: a row's Receive a delivery adds to the stock", %{conn: conn} do

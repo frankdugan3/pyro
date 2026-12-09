@@ -4,7 +4,7 @@ defmodule BreweryWeb.Browser.FiltersBrowserTest do
   demo data (priv/repo/seeds.exs): Filter opens the condition editor in a
   popover, Apply adds a condition (a chip, and `?f[stage]=…` in the URL),
   the chip opens the editor on its condition, and the chip's Remove drops
-  it. With `:facets`, a field's values show their counts under the rest of
+  it. With `:pm-search-counts`, a field's values show their counts under the rest of
   the filter ("Fermenting (3)").
 
       mise run browsers
@@ -88,7 +88,7 @@ defmodule BreweryWeb.Browser.FiltersBrowserTest do
     # Add: Filter, the field, its value, Apply.
     |> Playwright.click_button(nil, "Filter", exact: true)
     |> click(~s([role="option"][data-value="stage"]))
-    # `:facets`: each stage with its count, under the rest of the filter.
+    # `:pm-search-counts`: each stage with its count, under the rest of the filter.
     |> select("Value of Stage", option: fermenting_label(admin))
     |> Playwright.click_button(nil, "Apply", exact: true)
     |> assert_path("/batches", query_params: %{"f" => %{"stage" => "fermenting"}})

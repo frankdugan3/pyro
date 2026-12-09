@@ -52,6 +52,15 @@ all. Removed files count like written files.
   HTML); a file in another language shows as plain text. Studio compiles the
   parsers in the background at boot.
 
+  In a `~PYRO` template, hovering a directive or a template function
+  (`:if`, `:pm-read`, `pm_text`) shows its doc, where it goes and the module
+  that documents it (`Pyro.Studio.Directives`): Pyro's own directives and
+  those of every template extension that the app has loaded. In an
+  expression, the operators (`and`, `<>`, `||`), the forms (`if`, `msg`,
+  `Enum.map`) and the built-in functions (`date_add`) show their one-line
+  doc too (`Pyro.Template.expressions/0`); the CSS and the Elixir around
+  the sigils do not.
+
   The sidebar keeps the open tab when you switch components. Click the path
   above the code to copy its absolute path. The previews stay mounted while a
   code tab is open, and a generator run refreshes the open file.
@@ -250,6 +259,10 @@ The streamable HTTP endpoint is `/mcp` on the Studio server. `mix pyro.mcp` runs
 the server over stdio, but stdio cannot capture: the browser talks only to the
 Studio server. Use HTTP for `screenshot`, `contact_sheet`, `snapshot`,
 `a11y_audit`, `compare` and `accept_baseline`.
+
+`list_directives` lists the directives, handlers and functions that a
+template can write, with their docs (`prefix` filters them by name): the
+completion list for an agent that writes a template.
 
 ## Agent requests
 

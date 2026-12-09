@@ -1,6 +1,6 @@
 defmodule PyroManiac.Template.Ash.SolidLive do
   @moduledoc """
-  The Solid lowering of `:realtime`, `:presence` and `:navigation`
+  The Solid lowering of `:pm-realtime`, `:pm-presence` and `:pm-navigation`
   (`PyroManiac.Template.Ash.Live`), through the runtime of
   `pyro-maniac-solid` (`live.ts`, `navigation.tsx`).
 
@@ -8,23 +8,23 @@ defmodule PyroManiac.Template.Ash.SolidLive do
   it follows the resources of the component's realtime reads and of its
   presence.
 
-    * A read with `:realtime="create prepend, update replace"` gets
+    * A read with `:pm-realtime="create prepend, update replace"` gets
       `realtime: { create: "prepend", update: "replace" }` and `channel:
       "MyAppWeb.BatchesPage"` (`createRead`); `reload` is `realtime: {
       reload: true }`.
-    * `<AvatarStack :presence={b} />` is `<Show when={pyroManiacPresent(channel,
+    * `<AvatarStack :pm-presence={b} />` is `<Show when={pyroManiacPresent(channel,
       resource, b.id)}><AvatarStack users={pyroManiacPresence(...).users}
       label={pyroManiacPresence(...).label} /></Show>`, with
       `followPresence(channel, resource)` in the setup, or
       `trackPresence(channel, resource, () => batch.id)` for the record of
-      a `:get` (the user is on it).
-    * `<AvatarStack :presence={:page} />` is the same with
+      a `:pm-get` (the user is on it).
+    * `<AvatarStack :pm-presence={:page} />` is the same with
       `pyroManiacPagePresent(channel)` and `pyroManiacPagePresence(channel)`,
       and `followPage(channel)` in the setup: the user is on the page, and
       the stack shows the others.
-    * `<AppShell :navigation={MyAppWeb.Navigation}>` gets `nav={<PyroManiacNavigation
+    * `<AppShell :pm-navigation={MyAppWeb.Navigation}>` gets `nav={<PyroManiacNavigation
       navigation="MyAppWeb.Navigation" />}`.
-    * `<IconButton :palette={MyAppWeb.Navigation} ... />` renders when the
+    * `<IconButton :pm-palette-toggle={MyAppWeb.Navigation} ... />` renders when the
       navigation's palette is there (`pyroManiacPaletteReady`), toggles it on
       `click` (`pyroManiacPaletteToggle`), and shows its hotkey as the
       `shortcut` (`pyroManiacPaletteKeys`, "Ctrl K" or "⌘ K").
@@ -34,7 +34,7 @@ defmodule PyroManiac.Template.Ash.SolidLive do
   alias PyroManiac.Template.Ash
   alias PyroManiac.Template.Ash.{Query, Realtime, Solid}
 
-  @doc "The options of `createRead` for the `:realtime` beside a read on `node`."
+  @doc "The options of `createRead` for the `:pm-realtime` beside a read on `node`."
   def read_options(node, ctx) do
     case Enum.find(node.ext, &match?(%Directive{name: :realtime, value: %Realtime{}}, &1)) do
       nil ->
@@ -53,7 +53,7 @@ defmodule PyroManiac.Template.Ash.SolidLive do
   @doc "The channel of the component: its module."
   def channel(ctx), do: if(ctx[:module], do: inspect(ctx.module), else: "template")
 
-  @doc "Lowers `:realtime` (the read's options carry it), `:presence` and `:navigation`."
+  @doc "Lowers `:pm-realtime` (the read's options carry it), `:pm-presence` and `:pm-navigation`."
   def lower(%Directive{name: :realtime}, node, _ctx), do: %{node: node}
 
   def lower(%Directive{name: :presence, value: %Expr{typed: {:presence_page}}} = d, node, ctx) do
@@ -146,7 +146,7 @@ defmodule PyroManiac.Template.Ash.SolidLive do
     end
   end
 
-  def lower(%Directive{name: :palette, value: %Expr{quoted: module}} = d, node, _ctx) do
+  def lower(%Directive{name: :"palette-toggle", value: %Expr{quoted: module}} = d, node, _ctx) do
     name = {:lit, :string, inspect(module)}
     ir = Pyro.Component.Info.ir(node.module)
 
@@ -171,7 +171,7 @@ defmodule PyroManiac.Template.Ash.SolidLive do
 
   def lower(_d, node, _ctx), do: %{node: node}
 
-  # The attributes that `:presence` added (`users`, `label`) read the call.
+  # The attributes that `:pm-presence` added (`users`, `label`) read the call.
   defp presence_attrs(node, d, call) do
     Enum.map(node.attrs, fn
       %Attr{value: %Expr{} = e} = a when a.line == d.line and a.column == d.column ->
@@ -185,7 +185,7 @@ defmodule PyroManiac.Template.Ash.SolidLive do
   end
 
   # A shell with a phone menu (an AppShell: `menu_open`, `open_menu` and
-  # `close_menu`) that the template leaves to `:navigation`.
+  # `close_menu`) that the template leaves to `:pm-navigation`.
   defp menu?(node) do
     ir = Pyro.Component.component?(node.module) && Pyro.Component.Info.ir(node.module)
 
@@ -203,7 +203,7 @@ defmodule PyroManiac.Template.Ash.SolidLive do
       column: d.column
     }
 
-  # The record of a `:get` of the template (`batch` of `:get="batch <- ..."`).
+  # The record of a `:pm-get` of the template (`batch` of `:pm-get="batch <- ..."`).
   defp get_record?({:param, _, name}, ctx) do
     nodes =
       ctx.component.template ++

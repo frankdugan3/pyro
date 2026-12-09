@@ -44,7 +44,7 @@ export function TanksPage(props: TanksPageProps): JSX.Element {
     fields: { "name": {"kind":"string","label":"Name","name":"name","required":true}, "kind": {"default":"fermenter","kind":"enum","label":"Kind","name":"kind","options":[{"label":"Mash tun","value":"mash_tun"},{"label":"Kettle","value":"kettle"},{"label":"Fermenter","value":"fermenter"},{"label":"Brite tank","value":"brite"}],"required":false}, "capacityL": {"kind":"decimal","label":"Capacity l","name":"capacity_l","required":true}, "location": {"kind":"string","label":"Location","name":"location","required":false}, "status": {"default":"available","kind":"enum","label":"Status","name":"status","options":[{"label":"Available","value":"available"},{"label":"In use","value":"in_use"},{"label":"Cleaning","value":"cleaning"},{"label":"Maintenance","value":"maintenance"}],"required":false}, "lastCleanedOn": {"kind":"date","label":"Last cleaned on","name":"last_cleaned_on","required":false} },
     open: "modal",
   });
-  const facetsL27C26 = createAggregate({
+  const searchCountsL27C31 = createAggregate({
     action: "aggregateReadTanks",
     resource: "Brewery.Production.Tank",
     measures: () => [{ name: "ready", kind: "count", filter: f.searchFilter("ready") ?? null }],
@@ -52,7 +52,7 @@ export function TanksPage(props: TanksPageProps): JSX.Element {
     realtime: true,
     channel: "BreweryWeb.TanksPage",
   });
-  const readL30C44 = createRead<{ id: string; name: string; kind: "mash_tun" | "kettle" | "fermenter" | "brite"; capacityL: string; location?: string; status: "available" | "in_use" | "cleaning" | "maintenance"; lastCleanedOn?: string; temperatureC?: string; statusTone: "success" | "warning" | "info"; label: string }>({
+  const readL30C49 = createRead<{ id: string; name: string; kind: "mash_tun" | "kettle" | "fermenter" | "brite"; capacityL: string; location?: string; status: "available" | "in_use" | "cleaning" | "maintenance"; lastCleanedOn?: string; temperatureC?: string; statusTone: "success" | "warning" | "info"; label: string }>({
     action: "listTanks",
     resource: "Brewery.Production.Tank",
     fields: ["id", "name", "status", "statusTone", "kind", "capacityL", "lastCleanedOn", "temperatureC", "location"],
@@ -65,8 +65,8 @@ export function TanksPage(props: TanksPageProps): JSX.Element {
     realtime: { create: "prepend", update: "replace", destroy: "remove" },
     channel: "BreweryWeb.TanksPage",
   });
-  const readL30C44State = () => readL30C44;
-  followRead(readL30C44, { resets: [f, table.sort] });
+  const readL30C49State = () => readL30C49;
+  followRead(readL30C49, { resets: [f, table.sort] });
   followPresence("BreweryWeb.TanksPage", "Brewery.Production.Tank");
   const runL44C52 = createAction({
     resource: "Brewery.Production.Tank",
@@ -125,7 +125,7 @@ export function TanksPage(props: TanksPageProps): JSX.Element {
         onAdd={f.on().add}
         onChipEdit={f.on().chipEdit}
         editor={<><PyroManiacFilterEditor editor={f.editor()} /></>}
-        search={[{ name: "ready", label: pyroManiacT("Ready"), count: facetsL27C26.value("ready") }]}
+        search={[{ name: "ready", label: pyroManiacT("Ready"), count: searchCountsL27C31.value("ready") }]}
       >
         {" "}
         <For each={f.chips()} keyed={(pyroChip) => pyroChip.id}>
@@ -143,7 +143,7 @@ export function TanksPage(props: TanksPageProps): JSX.Element {
       {" "}
       <DataTable
         label={pyroManiacT("Tanks")}
-        rows={readL30C44.rows}
+        rows={readL30C49.rows}
         hiddenColumns={table.hidden()}
         onColumnsChange={table.on().columns}
         columnOrder={table.order()}
@@ -167,7 +167,7 @@ export function TanksPage(props: TanksPageProps): JSX.Element {
         </Show>
       </Menu></>}
         col={[{ show: "always", id: "name", label: pyroManiacT("Name"), sortable: true, sort: table.col("name").sort, sortPosition: table.col("name").sortPosition, nils: table.col("name").nils, children: (t) => <><Link
-        href={pyroManiacHref("{\"from\":{\"$\":1},\"open\":\"modal\",\"params\":{\"id\":{\"$\":0}},\"route\":\"/tanks/:id\",\"with\":[]}", t.id, readL30C44)}
+        href={pyroManiacHref("{\"from\":{\"$\":1},\"open\":\"modal\",\"params\":{\"id\":{\"$\":0}},\"route\":\"/tanks/:id\",\"with\":[]}", t.id, readL30C49)}
       >
         {t.name}
       </Link>
@@ -178,7 +178,7 @@ export function TanksPage(props: TanksPageProps): JSX.Element {
           label={pyroManiacPresence("BreweryWeb.TanksPage", "Brewery.Production.Tank", t.id).label}
         />
       </Show></> }, { id: "kind", label: pyroManiacT("Kind"), sortable: true, sort: table.col("kind").sort, sortPosition: table.col("kind").sortPosition, nils: table.col("kind").nils, children: (pyroRow) => <>{presenter.present(pyroRow.kind, { type: "enum" })}</> }, { label: pyroManiacT("Capacity"), id: "capacity_l", sortable: true, sort: table.col("capacity_l").sort, sortPosition: table.col("capacity_l").sortPosition, nils: table.col("capacity_l").nils, children: (pyroRow) => <>{presenter.present(pyroRow.capacityL, { type: "decimal" })}</> }, { id: "status", label: pyroManiacT("Status"), sortable: true, sort: table.col("status").sort, sortPosition: table.col("status").sortPosition, nils: table.col("status").nils, children: (t) => <><Badge variant={t.statusTone}>
-        {fn.text(t.status, "enum", ["available", "Available", "in_use", "In use", "cleaning", "Cleaning", "maintenance", "Maintenance"])}
+        {fn.pmText(t.status, "enum", ["available", "Available", "in_use", "In use", "cleaning", "Cleaning", "maintenance", "Maintenance"])}
       </Badge></> }, { label: pyroManiacT("Cleaned"), id: "last_cleaned_on", sortable: true, sort: table.col("last_cleaned_on").sort, sortPosition: table.col("last_cleaned_on").sortPosition, nils: table.col("last_cleaned_on").nils, children: (pyroRow) => <>{presenter.present(pyroRow.lastCleanedOn, { type: "date" })}</> }, { label: pyroManiacT("Temperature (°C)"), show: "optional", id: "temperature_c", sortable: true, sort: table.col("temperature_c").sort, sortPosition: table.col("temperature_c").sortPosition, nils: table.col("temperature_c").nils, children: (pyroRow) => <>{presenter.present(pyroRow.temperatureC, { type: "decimal" })}</> }, { show: "optional", id: "location", label: pyroManiacT("Location"), sortable: true, sort: table.col("location").sort, sortPosition: table.col("location").sortPosition, nils: table.col("location").nils, children: (pyroRow) => <>{presenter.present(pyroRow.location, { type: "string" })}</> }]}
       />
     </div>

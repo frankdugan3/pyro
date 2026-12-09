@@ -1,6 +1,6 @@
 defmodule PyroManiac.Fixtures.Table do
   @moduledoc false
-  # A list with a `collection`, which a `:read` fills.
+  # A list with a `collection`, which a `:pm-read` fills.
   use Pyro.Component, design: "test/support/template/design.json"
 
   component :fixture_table do
@@ -29,12 +29,12 @@ end
 
 defmodule PyroManiac.Fixtures.Link do
   @moduledoc false
-  # A link: `:to` fills its `href`.
+  # A link: `:pm-to` fills its `href`.
   use Pyro.Component, design: "test/support/template/design.json"
 
   component :fixture_link do
     description "A link."
-    guide("A component with an `href`, for the tests of `:to`.")
+    guide("A component with an `href`, for the tests of `:pm-to`.")
 
     prop(:href, :string, required?: true, doc: "The target.")
     slot(:inner_block, required?: true, doc: "The text.")
@@ -48,12 +48,12 @@ end
 
 defmodule PyroManiac.Fixtures.Button do
   @moduledoc false
-  # A button that navigates by its event (`:to`), and runs an action (`:run`).
+  # A button that navigates by its event (`:pm-to`), and runs an action (`:pm-run`).
   use Pyro.Component, design: "test/support/template/design.json"
 
   component :fixture_button do
     description "A button."
-    guide("A component that navigates by an event, for the tests of `:to` and `:run`.")
+    guide("A component that navigates by an event, for the tests of `:pm-to` and `:pm-run`.")
 
     prop(:busy, :boolean, default: false, doc: "An action runs.")
     slot(:inner_block, required?: true, doc: "The text.")
@@ -66,15 +66,43 @@ defmodule PyroManiac.Fixtures.Button do
   end
 end
 
+defmodule PyroManiac.Fixtures.Card do
+  @moduledoc false
+  # A record that a card shows and edits in place (`editable`), as Pyro's
+  # Card: `:pm-form` on it, with `:pm-edit-idle`.
+  use Pyro.Component, design: "test/support/template/design.json"
+
+  component :fixture_card do
+    description "A card."
+    guide("A component with `editable`, for the tests of `:pm-form` on a Card.")
+
+    prop(:editing, :boolean, default: false, doc: "Edit mode.")
+    slot(:inner_block, doc: "The fields.")
+    event(:edit, doc: "Edit.")
+    event(:save, doc: "Save.")
+    event(:cancel, doc: "Cancel.")
+
+    editable :editing do
+      edit(:edit)
+      save(:save)
+      cancel(:cancel)
+    end
+
+    template(~PYRO"""
+    <section><:slot /></section>
+    """)
+  end
+end
+
 defmodule PyroManiac.Fixtures.MenuItem do
   @moduledoc false
-  # An item of a menu: an action by its `click` (`:run`), or a link by its
-  # `href` (`:to`), as Pyro's MenuItem.
+  # An item of a menu: an action by its `click` (`:pm-run`), or a link by its
+  # `href` (`:pm-to`), as Pyro's MenuItem.
   use Pyro.Component, design: "test/support/template/design.json"
 
   component :fixture_menu_item do
     description "A menu item."
-    guide("A component that runs an action on its `click`, for the tests of `:run` in a menu.")
+    guide("A component that runs an action on its `click`, for the tests of `:pm-run` in a menu.")
 
     prop(:value, :string, required?: true, doc: "The value.")
     prop(:href, :string, doc: "The target.")
@@ -176,7 +204,7 @@ defmodule PyroManiac.Fixtures.ExpandTable do
 
   component :fixture_expand_table do
     description "A table with expansions."
-    guide("A component with row expansions, for the tests of `:eager`.")
+    guide("A component with row expansions, for the tests of `:pm-preload`.")
 
     collection :rows do
       doc("The rows.")
@@ -214,7 +242,7 @@ end
 
 defmodule PyroManiac.Fixtures.BatchPage do
   @moduledoc false
-  # The target of a `:to`: a page with a route.
+  # The target of a `:pm-to`: a page with a route.
   def route, do: "/batches/:id"
 end
 
@@ -225,7 +253,7 @@ end
 
 defmodule PyroManiac.Fixtures.Filter do
   @moduledoc false
-  # A filter bar: `:as` binds its filter, and its `search` entries are the
+  # A filter bar: `:pm-bind` binds its filter, and its `search` entries are the
   # searches.
   use Pyro.Component, design: "test/support/template/design.json"
 
@@ -252,7 +280,7 @@ defmodule PyroManiac.Fixtures.Filter do
 
   component :fixture_filter do
     description "A filter."
-    guide("A component with a `list_value :filter`, for the tests of `:as`.")
+    guide("A component with a `list_value :filter`, for the tests of `:pm-bind`.")
 
     prop(:value, @value, doc: "The filter.")
 
@@ -285,8 +313,8 @@ end
 defmodule PyroManiac.Fixtures.ChipFilter do
   @moduledoc false
   # A filter bar with chips (a family), an `editor` and a `presets` slot,
-  # which sends `add` and `chip_edit`: `:as` adds the chips of the
-  # conditions and the condition editor, and `:presets` wires a preset menu.
+  # which sends `add` and `chip_edit`: `:pm-bind` adds the chips of the
+  # conditions and the condition editor, and `:pm-saved-filters` wires a preset menu.
   use Pyro.Component, design: "test/support/template/design.json"
 
   @value {:map,
@@ -305,7 +333,10 @@ defmodule PyroManiac.Fixtures.ChipFilter do
 
   component :fixture_chip_filter do
     description "A filter with chips."
-    guide("A component with a `list_value :filter`, chips and an editor, for the tests of `:as`.")
+
+    guide(
+      "A component with a `list_value :filter`, chips and an editor, for the tests of `:pm-bind`."
+    )
 
     prop(:value, @value, doc: "The filter.")
 
@@ -349,7 +380,7 @@ end
 
 defmodule PyroManiac.Fixtures.PresetPicker do
   @moduledoc false
-  # A preset menu: `list_value :presets`, which a filter with `:presets` wires.
+  # A preset menu: `list_value :presets`, which a filter with `:pm-saved-filters` wires.
   use Pyro.Component, design: "test/support/template/design.json"
 
   @preset {:map,
@@ -363,7 +394,7 @@ defmodule PyroManiac.Fixtures.PresetPicker do
 
   component :fixture_preset_picker do
     description "Presets."
-    guide("A component with a `list_value :presets`, for the tests of `:presets`.")
+    guide("A component with a `list_value :presets`, for the tests of `:pm-saved-filters`.")
 
     prop(:presets, {:list, @preset}, default: [], doc: "The presets.")
     prop(:active, :string, doc: "The active preset.")
@@ -394,12 +425,12 @@ end
 
 defmodule PyroManiac.Fixtures.Pager do
   @moduledoc false
-  # Pages: `:as` binds the page, a read fills the count of pages.
+  # Pages: `:pm-bind` binds the page, a read fills the count of pages.
   use Pyro.Component, design: "test/support/template/design.json"
 
   component :fixture_pager do
     description "Pages."
-    guide("A component with a `list_value :page`, for the tests of `:as`.")
+    guide("A component with a `list_value :page`, for the tests of `:pm-bind`.")
 
     prop(:page, :integer, doc: "The page.")
     prop(:page_count, :integer, doc: "The number of pages.")
@@ -427,8 +458,8 @@ end
 
 defmodule PyroManiac.Fixtures.Grid do
   @moduledoc false
-  # A table of columns: `:as` binds its sort and its hidden columns,
-  # `:select` its selection.
+  # A table of columns: `:pm-bind` binds its sort and its hidden columns,
+  # `:pm-selectable` its selection.
   use Pyro.Component, design: "test/support/template/design.json"
 
   @fields [id: :string, label: :string, selected: {:optional, :boolean}]
@@ -436,7 +467,10 @@ defmodule PyroManiac.Fixtures.Grid do
 
   component :fixture_grid do
     description "A grid."
-    guide("A component with sort, columns and selection list values, for the tests of `:as`.")
+
+    guide(
+      "A component with sort, columns and selection list values, for the tests of `:pm-bind`."
+    )
 
     prop(:label, :string, text?: true, default: "Rows", doc: "The accessible name.")
 
@@ -527,12 +561,12 @@ end
 
 defmodule PyroManiac.Fixtures.Time do
   @moduledoc false
-  # A moment: a `:field` column of a date-time shows it as a date.
+  # A moment: a `:pm-field` column of a date-time shows it as a date.
   use Pyro.Component, design: "test/support/template/design.json"
 
   component :time do
     description "A moment."
-    guide("A component of a date-time, for the default display of `:field`.")
+    guide("A component of a date-time, for the default display of `:pm-field`.")
 
     prop(:value, :string, required?: true, doc: "The moment.")
 
@@ -549,12 +583,12 @@ end
 
 defmodule PyroManiac.Fixtures.AttachmentBadge do
   @moduledoc false
-  # A file: a `:field` column of an attachment shows one for each file.
+  # A file: a `:pm-field` column of an attachment shows one for each file.
   use Pyro.Component, design: "test/support/template/design.json"
 
   component :attachment_badge do
     description "A file."
-    guide("A component of a file, for the default display of `:field`.")
+    guide("A component of a file, for the default display of `:pm-field`.")
 
     prop(:name, :string, required?: true, doc: "The file's name.")
     prop(:size, :integer, doc: "The size.")
@@ -569,12 +603,12 @@ end
 
 defmodule PyroManiac.Fixtures.Input do
   @moduledoc false
-  # A text input of a form (`form_field`), which `:field` fills.
+  # A text input of a form (`form_field`), which `:pm-field` fills.
   use Pyro.Component, design: "test/support/template/design.json"
 
   component :fixture_input do
     description "An input."
-    guide("A component with `form_field`, for the tests of `:field`.")
+    guide("A component with `form_field`, for the tests of `:pm-field`.")
 
     prop(:label, :string, text?: true, required?: true, doc: "The label.")
     prop(:name, :string, doc: "The name.")
@@ -592,12 +626,12 @@ end
 
 defmodule PyroManiac.Fixtures.Switch do
   @moduledoc false
-  # A tab list: `:url` keeps its selected value in the URL.
+  # A tab list: `:pm-bind` keeps its selected value in the URL.
   use Pyro.Component, design: "test/support/template/design.json"
 
   component :fixture_switch do
     description "Tabs."
-    guide("A component with a `list_value :selected`, for the tests of `:url`.")
+    guide("A component with a `list_value :selected`, for the tests of `:pm-bind`.")
 
     prop(:label, :string, text?: true, required?: true, doc: "The name.")
     prop(:selected, :string, doc: "The selected value.")
@@ -618,7 +652,7 @@ defmodule PyroManiac.Fixtures.Tab do
 
   component :fixture_tab do
     description "A tab."
-    guide("A tab, for the tests of `:url`.")
+    guide("A tab, for the tests of `:pm-bind`.")
 
     prop(:value, :string, required?: true, doc: "The value.")
     slot(:inner_block, doc: "The label.")
@@ -631,7 +665,7 @@ end
 
 defmodule PyroManiac.Fixtures.Sorter do
   @moduledoc false
-  # A sort menu: `:as` binds its sort, a read's `sort {s}` gives its fields.
+  # A sort menu: `:pm-bind` binds its sort, a read's `sort {s}` gives its fields.
   use Pyro.Component, design: "test/support/template/design.json"
 
   @item {:map,
@@ -643,7 +677,7 @@ defmodule PyroManiac.Fixtures.Sorter do
 
   component :fixture_sorter do
     description "A sort menu."
-    guide("A component with a `list_value :sort` in a prop, for the tests of `:as`.")
+    guide("A component with a `list_value :sort` in a prop, for the tests of `:pm-bind`.")
 
     collection :fields do
       doc("The fields.")
@@ -664,7 +698,7 @@ end
 
 defmodule PyroManiac.Fixtures.Display do
   @moduledoc false
-  # The components of the default display of `:field` (Time,
+  # The components of the default display of `:pm-field` (Time,
   # AttachmentBadge), a second library of the fixture app.
   use Pyro.Library,
     design: "./design.json",

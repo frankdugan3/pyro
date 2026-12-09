@@ -1,4 +1,4 @@
-// The conditions of a FilterBar with `:as` (PyroManiac.Template.Ash.Lists):
+// The conditions of a FilterBar with `:pm-bind` (PyroManiac.Template.Ash.Lists):
 // the chips of its conditions, and the editor that adds and edits one.
 //
 //   <FilterBar value={f.value()} onAdd={f.on().add} onChipEdit={f.on().chipEdit} ...
@@ -55,7 +55,7 @@ export interface ConditionEditor {
   close(): void;
 }
 
-/** The counts of the values of the field that the editor has open (`:facets`). */
+/** The counts of the values of the field that the editor has open (`:pm-search-counts`). */
 export interface FieldCounts {
   /** Count the values of a field (debounced), or stop (`null`). */
   want(key: string | null): void;

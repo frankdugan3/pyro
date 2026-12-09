@@ -1,6 +1,6 @@
 defmodule PyroManiac.Template.Ash.Query do
   @moduledoc """
-  A query of `:read` or `:get` (`PyroManiac.Template.Ash`), parsed from its
+  A query of `:pm-read` or `:pm-get` (`PyroManiac.Template.Ash`), parsed from its
   clauses, one per line, in a fixed order:
 
       batches <- Batch.read
@@ -17,7 +17,7 @@ defmodule PyroManiac.Template.Ash.Query do
       `nils last`;
     * `page {pager}`, `page 25` or `limit 5`.
 
-  `:get` takes the source and `where` only.
+  `:pm-get` takes the source and `where` only.
 
   ## The tree
 
@@ -78,7 +78,7 @@ defmodule PyroManiac.Template.Ash.Query do
   @measures ~w(count sum avg min max)
 
   @doc """
-  Parses an aggregate of `:aggregate` (`PyroManiac.Template.Ash.Grouped`): a
+  Parses an aggregate of `:pm-aggregate` (`PyroManiac.Template.Ash.Grouped`): a
   measure, `of`, and a read's source and `where`:
 
       n <- count of Batch.late
@@ -119,7 +119,7 @@ defmodule PyroManiac.Template.Ash.Query do
   end
 
   @doc """
-  Parses the generic action of `:call` (`PyroManiac.Template.Ash.Call`): a
+  Parses the generic action of `:pm-call` (`PyroManiac.Template.Ash.Call`): a
   name and an action of a resource, with its arguments:
 
       n <- Batch.stats
@@ -132,8 +132,8 @@ defmodule PyroManiac.Template.Ash.Query do
 
     case state.tokens do
       [{:name, _, _, _}, {:op, "<-", _, _} | _] -> :ok
-      [t | _] -> fail("`:call` starts with its name: `n <- Batch.stats`.", t)
-      [] -> fail("`:call` names a generic action: `n <- Batch.stats`.", 0)
+      [t | _] -> fail("`:pm-call` starts with its name: `n <- Batch.stats`.", t)
+      [] -> fail("`:pm-call` names a generic action: `n <- Batch.stats`.", 0)
     end
 
     {query, rest} = query(state.tokens, state, :read)
@@ -146,12 +146,12 @@ defmodule PyroManiac.Template.Ash.Query do
     cond do
       rest != [] or query.where != nil or query.sort != [] or query.page != nil ->
         fail(
-          "`:call` names a generic action alone, with its arguments: `n <- Batch.stats(days: 7)`.",
+          "`:pm-call` names a generic action alone, with its arguments: `n <- Batch.stats(days: 7)`.",
           0
         )
 
       query.source.type != :action ->
-        fail("`:call` names a generic action of a resource: `n <- Batch.stats`.", 0)
+        fail("`:pm-call` names a generic action of a resource: `n <- Batch.stats`.", 0)
 
       true ->
         query
@@ -159,7 +159,7 @@ defmodule PyroManiac.Template.Ash.Query do
   end
 
   @doc """
-  Parses a read's source alone, `Batch.last_month` (the `:previous` of an
+  Parses a read's source alone, `Batch.last_month` (the `:pm-compare-to` of an
 
   aggregate): a query of kind `:read` named `name`, with no clause and no
   arguments.
@@ -385,7 +385,7 @@ defmodule PyroManiac.Template.Ash.Query do
 
     cond do
       kind == :get and word != "where" ->
-        fail("`:get` reads one record: it takes no `#{word}`.", t)
+        fail("`:pm-get` reads one record: it takes no `#{word}`.", t)
 
       Map.has_key?(acc, key) ->
         fail("`#{word}` is given twice#{if key == :page, do: " (with `page` or `limit`)"}.", t)

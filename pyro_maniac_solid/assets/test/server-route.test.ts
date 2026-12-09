@@ -1,4 +1,4 @@
-// A `:to` to a route of the server (`:to="/sign-out"`): a click on its link
+// A `:pm-to` to a route of the server (`:pm-to="/sign-out"`): a click on its link
 // goes past the app's router, after the guard of unsaved changes.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pyroManiacGoServer, pyroManiacServerRoute, setServerGuard } from '../src/action';

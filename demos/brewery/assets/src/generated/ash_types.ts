@@ -680,14 +680,10 @@ export type StaffAttributesOnlySchema = {
 // StorageAttachment Schema
 export type StorageAttachmentResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "blobId" | "commentId" | "exportFileId" | "id" | "insertedAt" | "name" | "recipeId" | "url";
-  blobId: UUID;
-  commentId: UUID | null;
-  exportFileId: UUID | null;
+  __primitiveFields: "id" | "insertedAt" | "name" | "url";
   id: UUID;
   insertedAt: UtcDateTimeUsec;
   name: string;
-  recipeId: UUID | null;
   url: string | null;
   blob: { __type: "Relationship"; __resource: StorageBlobResourceSchema; };
   comment: { __type: "Relationship"; __resource: CommentResourceSchema | null; };
@@ -698,37 +694,22 @@ export type StorageAttachmentResourceSchema = {
 
 export type StorageAttachmentAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "blobId" | "commentId" | "exportFileId" | "id" | "insertedAt" | "name" | "recipeId";
-  blobId: UUID;
-  commentId: UUID | null;
-  exportFileId: UUID | null;
+  __primitiveFields: "id" | "insertedAt" | "name";
   id: UUID;
   insertedAt: UtcDateTimeUsec;
   name: string;
-  recipeId: UUID | null;
 };
 
 
 // StorageBlob Schema
 export type StorageBlobResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "analyzers" | "byteSize" | "checksum" | "contentType" | "filename" | "id" | "key" | "metadata" | "pendingAnalyzers" | "pendingPurge" | "pendingVariants" | "serviceName" | "serviceOpts" | "variantDigest" | "variantName" | "variantOfBlobId";
-  analyzers: Record<string, any> | null;
+  __primitiveFields: "byteSize" | "contentType" | "filename" | "id" | "metadata";
   byteSize: number | null;
-  checksum: string | null;
   contentType: string | null;
   filename: string;
   id: UUID;
-  key: string;
   metadata: Record<string, any> | null;
-  pendingAnalyzers: boolean;
-  pendingPurge: boolean;
-  pendingVariants: boolean;
-  serviceName: string;
-  serviceOpts: Record<string, any> | null;
-  variantDigest: string | null;
-  variantName: string | null;
-  variantOfBlobId: UUID | null;
   sourceBlob: { __type: "Relationship"; __resource: StorageBlobResourceSchema | null; };
   variants: { __type: "Relationship"; __array: true; __resource: StorageBlobResourceSchema; __pagination: "keyset"; __filterInput: StorageBlobFilterInput; __sortField: StorageBlobSortField; };
 };
@@ -737,23 +718,12 @@ export type StorageBlobResourceSchema = {
 
 export type StorageBlobAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "analyzers" | "byteSize" | "checksum" | "contentType" | "filename" | "id" | "key" | "metadata" | "pendingAnalyzers" | "pendingPurge" | "pendingVariants" | "serviceName" | "serviceOpts" | "variantDigest" | "variantName" | "variantOfBlobId";
-  analyzers: Record<string, any> | null;
+  __primitiveFields: "byteSize" | "contentType" | "filename" | "id" | "metadata";
   byteSize: number | null;
-  checksum: string | null;
   contentType: string | null;
   filename: string;
   id: UUID;
-  key: string;
   metadata: Record<string, any> | null;
-  pendingAnalyzers: boolean;
-  pendingPurge: boolean;
-  pendingVariants: boolean;
-  serviceName: string;
-  serviceOpts: Record<string, any> | null;
-  variantDigest: string | null;
-  variantName: string | null;
-  variantOfBlobId: UUID | null;
 };
 
 
@@ -3180,38 +3150,6 @@ export type StorageAttachmentFilterInput = {
   or?: Array<StorageAttachmentFilterInput>;
   not?: Array<StorageAttachmentFilterInput>;
 
-  blobId?: {
-    eq?: UUID;
-    notEq?: UUID;
-    in?: Array<UUID>;
-    lessThan?: UUID;
-    greaterThan?: UUID;
-    lessThanOrEqual?: UUID;
-    greaterThanOrEqual?: UUID;
-  };
-
-  commentId?: {
-    isNil?: boolean;
-    eq?: UUID;
-    notEq?: UUID;
-    in?: Array<UUID>;
-    lessThan?: UUID;
-    greaterThan?: UUID;
-    lessThanOrEqual?: UUID;
-    greaterThanOrEqual?: UUID;
-  };
-
-  exportFileId?: {
-    isNil?: boolean;
-    eq?: UUID;
-    notEq?: UUID;
-    in?: Array<UUID>;
-    lessThan?: UUID;
-    greaterThan?: UUID;
-    lessThanOrEqual?: UUID;
-    greaterThanOrEqual?: UUID;
-  };
-
   id?: {
     eq?: UUID;
     notEq?: UUID;
@@ -3245,17 +3183,6 @@ export type StorageAttachmentFilterInput = {
     stringStartsWith?: string;
   };
 
-  recipeId?: {
-    isNil?: boolean;
-    eq?: UUID;
-    notEq?: UUID;
-    in?: Array<UUID>;
-    lessThan?: UUID;
-    greaterThan?: UUID;
-    lessThanOrEqual?: UUID;
-    greaterThanOrEqual?: UUID;
-  };
-
   blob?: StorageBlobFilterInput;
 
   comment?: CommentFilterInput;
@@ -3268,17 +3195,6 @@ export type StorageBlobFilterInput = {
   or?: Array<StorageBlobFilterInput>;
   not?: Array<StorageBlobFilterInput>;
 
-  analyzers?: {
-    isNil?: boolean;
-    eq?: Record<string, any>;
-    notEq?: Record<string, any>;
-    in?: Array<Record<string, any>>;
-    lessThan?: Record<string, any>;
-    greaterThan?: Record<string, any>;
-    lessThanOrEqual?: Record<string, any>;
-    greaterThanOrEqual?: Record<string, any>;
-  };
-
   byteSize?: {
     isNil?: boolean;
     eq?: number;
@@ -3288,20 +3204,6 @@ export type StorageBlobFilterInput = {
     greaterThan?: number;
     lessThanOrEqual?: number;
     greaterThanOrEqual?: number;
-  };
-
-  checksum?: {
-    isNil?: boolean;
-    eq?: string;
-    notEq?: string;
-    in?: Array<string>;
-    lessThan?: string;
-    greaterThan?: string;
-    lessThanOrEqual?: string;
-    greaterThanOrEqual?: string;
-    contains?: string;
-    stringEndsWith?: string;
-    stringStartsWith?: string;
   };
 
   contentType?: {
@@ -3341,19 +3243,6 @@ export type StorageBlobFilterInput = {
     greaterThanOrEqual?: UUID;
   };
 
-  key?: {
-    eq?: string;
-    notEq?: string;
-    in?: Array<string>;
-    lessThan?: string;
-    greaterThan?: string;
-    lessThanOrEqual?: string;
-    greaterThanOrEqual?: string;
-    contains?: string;
-    stringEndsWith?: string;
-    stringStartsWith?: string;
-  };
-
   metadata?: {
     isNil?: boolean;
     eq?: Record<string, any>;
@@ -3363,84 +3252,6 @@ export type StorageBlobFilterInput = {
     greaterThan?: Record<string, any>;
     lessThanOrEqual?: Record<string, any>;
     greaterThanOrEqual?: Record<string, any>;
-  };
-
-  pendingAnalyzers?: {
-    eq?: boolean;
-    notEq?: boolean;
-    in?: Array<boolean>;
-  };
-
-  pendingPurge?: {
-    eq?: boolean;
-    notEq?: boolean;
-    in?: Array<boolean>;
-  };
-
-  pendingVariants?: {
-    eq?: boolean;
-    notEq?: boolean;
-    in?: Array<boolean>;
-  };
-
-  serviceName?: {
-    eq?: string;
-    notEq?: string;
-    in?: Array<string>;
-    lessThan?: string;
-    greaterThan?: string;
-    lessThanOrEqual?: string;
-    greaterThanOrEqual?: string;
-  };
-
-  serviceOpts?: {
-    isNil?: boolean;
-    eq?: Record<string, any>;
-    notEq?: Record<string, any>;
-    in?: Array<Record<string, any>>;
-    lessThan?: Record<string, any>;
-    greaterThan?: Record<string, any>;
-    lessThanOrEqual?: Record<string, any>;
-    greaterThanOrEqual?: Record<string, any>;
-  };
-
-  variantDigest?: {
-    isNil?: boolean;
-    eq?: string;
-    notEq?: string;
-    in?: Array<string>;
-    lessThan?: string;
-    greaterThan?: string;
-    lessThanOrEqual?: string;
-    greaterThanOrEqual?: string;
-    contains?: string;
-    stringEndsWith?: string;
-    stringStartsWith?: string;
-  };
-
-  variantName?: {
-    isNil?: boolean;
-    eq?: string;
-    notEq?: string;
-    in?: Array<string>;
-    lessThan?: string;
-    greaterThan?: string;
-    lessThanOrEqual?: string;
-    greaterThanOrEqual?: string;
-    contains?: string;
-    stringEndsWith?: string;
-    stringStartsWith?: string;
-  };
-
-  variantOfBlobId?: {
-    isNil?: boolean;
-    eq?: UUID;
-    notEq?: UUID;
-    in?: Array<UUID>;
-    lessThan?: UUID;
-    greaterThan?: UUID;
-    lessThanOrEqual?: UUID;
-    greaterThanOrEqual?: UUID;
   };
 
   sourceBlob?: StorageBlobFilterInput;
@@ -3762,10 +3573,10 @@ export type ShipmentTransitionFilterField = (typeof shipmentTransitionFilterFiel
 export const staffFilterFields = ["active", "batchCount", "bio", "email", "hiredOn", "id", "name", "phone", "role", "userId", "batches", "user"] as const;
 export type StaffFilterField = (typeof staffFilterFields)[number];
 
-export const storageAttachmentFilterFields = ["blobId", "commentId", "exportFileId", "id", "insertedAt", "name", "recipeId", "blob", "comment", "exportFile", "recipe"] as const;
+export const storageAttachmentFilterFields = ["id", "insertedAt", "name", "blob", "comment", "exportFile", "recipe"] as const;
 export type StorageAttachmentFilterField = (typeof storageAttachmentFilterFields)[number];
 
-export const storageBlobFilterFields = ["analyzers", "byteSize", "checksum", "contentType", "filename", "id", "key", "metadata", "pendingAnalyzers", "pendingPurge", "pendingVariants", "serviceName", "serviceOpts", "variantDigest", "variantName", "variantOfBlobId", "sourceBlob", "variants"] as const;
+export const storageBlobFilterFields = ["byteSize", "contentType", "filename", "id", "metadata", "sourceBlob", "variants"] as const;
 export type StorageBlobFilterField = (typeof storageBlobFilterFields)[number];
 
 export const supplierFilterFields = ["active", "code", "contactEmail", "country", "id", "ingredientCount", "name", "notes", "phone", "rating", "ingredients"] as const;
@@ -3832,10 +3643,10 @@ export type ShipmentTransitionSortField = (typeof shipmentTransitionSortFields)[
 export const staffSortFields = ["active", "batchCount", "bio", "email", "hiredOn", "id", "name", "phone", "role", "userId"] as const;
 export type StaffSortField = (typeof staffSortFields)[number];
 
-export const storageAttachmentSortFields = ["blobId", "commentId", "exportFileId", "id", "insertedAt", "name", "recipeId"] as const;
+export const storageAttachmentSortFields = ["id", "insertedAt", "name"] as const;
 export type StorageAttachmentSortField = (typeof storageAttachmentSortFields)[number];
 
-export const storageBlobSortFields = ["analyzers", "byteSize", "checksum", "contentType", "filename", "id", "key", "metadata", "pendingAnalyzers", "pendingPurge", "pendingVariants", "serviceName", "serviceOpts", "variantDigest", "variantName", "variantOfBlobId"] as const;
+export const storageBlobSortFields = ["byteSize", "contentType", "filename", "id", "metadata"] as const;
 export type StorageBlobSortField = (typeof storageBlobSortFields)[number];
 
 export const supplierSortFields = ["active", "code", "contactEmail", "country", "id", "ingredientCount", "name", "notes", "phone", "rating"] as const;

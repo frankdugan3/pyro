@@ -1,5 +1,5 @@
-// The layers of a page: app components that a `:to` with `:open="modal"`
-// or `:open="drawer"` stacks over the page. The URL holds the stack, one
+// The layers of a page: app components that a `:pm-to` with `:pm-open-in="modal"`
+// or `:pm-open-in="drawer"` stacks over the page. The URL holds the stack, one
 // `layer` param per layer, so Back closes the top layer, Forward opens it
 // again, and a reload or a shared link gives the same layers:
 //
@@ -95,7 +95,7 @@ function currentLocation(): { pathname: string; search: string } {
 
 /**
  * The URL that opens `url` as a layer over the current page and its layers
- * (`pyroManiacHref` of a `:to` with `:open`). Reactive: it follows the URL.
+ * (`pyroManiacHref` of a `:pm-to` with `:pm-open-in`). Reactive: it follows the URL.
  */
 export function layerHref(url: string, open: LayerOpen, from?: string): string {
   const location = currentLocation();
@@ -159,7 +159,7 @@ const Depth = createContext<number>(0);
 const LayerLabel = createContext<((label: (() => string | undefined) | null) => void) | null>(null);
 
 /**
- * Makes the label of a record (a route component's `:get`: its resource's
+ * Makes the label of a record (a route component's `:pm-get`: its resource's
  * `default_label`) the title of the layer that shows it, and its crumb in
  * the trail of the layers above: "Batches › B-2026-040 › IPA". On a page, it
  * does nothing. The first caller of a layer wins, until it goes.
@@ -175,7 +175,7 @@ export function useLayerDepth(): number {
   return useContext(Depth);
 }
 
-/** The layers for code that opens or stacks over them (the forms of `:run`). */
+/** The layers for code that opens or stacks over them (the forms of `:pm-run`). */
 export interface LayersApi {
   /** The depth of the caller: 0 on the page, 1 in the first layer. */
   depth: number;

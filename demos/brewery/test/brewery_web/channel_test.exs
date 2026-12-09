@@ -96,6 +96,37 @@ defmodule BreweryWeb.ChannelTest do
     assert user["name"] == to_string(admin.name)
   end
 
+  # A Card's edit (`lock`): the server stamps when it started and ignores the
+  # browser's clock; another start of the same edit keeps the stamp.
+  test "the server stamps when a Card's edit started", %{admin: admin} do
+    batch = Factory.batch(admin)
+    socket = join_page(admin, "batches")
+    topic = "pyro_maniac:presence:edit:Brewery.Production.Batch:update"
+
+    start = %{
+      "resource" => @batch,
+      "action" => "update",
+      "ids" => [batch.id],
+      "lock" => true,
+      "since" => 1
+    }
+
+    before = System.system_time(:millisecond)
+
+    ref = push(socket, "edit:start", start)
+    assert_reply ref, :ok, %{"since" => since}
+    assert since >= before
+    assert_push "presence", %{"topic" => ^topic, "users" => [%{"since" => ^since}]}, 1000
+
+    ref = push(socket, "edit:start", start)
+    assert_reply ref, :ok, %{"since" => ^since}
+
+    ref = push(socket, "edit:stop", %{"resource" => @batch, "action" => "update"})
+    assert_reply ref, :ok
+    ref = push(socket, "edit:start", Map.delete(start, "lock"))
+    assert_reply ref, :ok, %{"since" => nil}
+  end
+
   test "the move of a card: the presence has its drop target", %{admin: admin} do
     [batch, target] = [Factory.batch(admin), Factory.batch(admin)]
     socket = join_page(admin, "batches")
@@ -126,7 +157,7 @@ defmodule BreweryWeb.ChannelTest do
            }
   end
 
-  # `:presence`: the users on a record, for every page of the resource.
+  # `:pm-presence`: the users on a record, for every page of the resource.
   test "the users on the records of a resource", %{admin: admin} do
     batch = Factory.batch(admin)
     brewer = Factory.user(:brewer)
@@ -150,7 +181,7 @@ defmodule BreweryWeb.ChannelTest do
     assert_reply ref, :error, %{reason: _}
   end
 
-  # `:presence={:page}`: the users on a page, shown to whoever may open it.
+  # `:pm-presence={:page}`: the users on a page, shown to whoever may open it.
   test "the users on a page", %{admin: admin} do
     brewer = Factory.user(:brewer)
     topic = "pyro_maniac:presence:page:BreweryWeb.CellarPage"

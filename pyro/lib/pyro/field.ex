@@ -4,11 +4,11 @@ defmodule Pyro.Field do
   mark, `hide_label`, the `description` slot and the errors) and the
   attributes that tie the control to it.
 
-      field on: :control, frame: Pyro.Components.Field
-      field on: :control, frame: Pyro.Components.Field, inline: true
-      field on: :options, frame: Pyro.Components.Field, group: true
-      field on: :control, frame: Pyro.Components.Field, describe: :browse
-      field on: :control, frame: Pyro.Components.Field, also: [:suffix]
+      field :control, frame: Pyro.Components.Field
+      field :control, frame: Pyro.Components.Field, inline: true
+      field :options, frame: Pyro.Components.Field, group: true
+      field :control, frame: Pyro.Components.Field, describe: :browse
+      field :control, frame: Pyro.Components.Field, also: [:suffix]
 
   It is a template-level expansion, before the template is typed: the
   children of the root go into the `frame` component, with `for={id_of(on)}`,
@@ -25,6 +25,24 @@ defmodule Pyro.Field do
   it as its own `describedby`. A
   part that a `<label for>` cannot name (a `<ul>` listbox) gets
   `aria-labelledby` the frame's label.
+
+  With `view` (`field :control, frame: Pyro.Components.Field, view:
+  Pyro.Components.Value`), the input has a boolean prop `view`, and the
+  frame renders only while it is false; while it is true, the `view`
+  component renders instead, with the input's `label`, `hide_label` and
+  `width`, `value` the text of `display` (an expression, `value` by
+  default), and `masked` the expression of `masked`. Its label sits where
+  the frame's does, so a form in view mode and in edit mode line up.
+  `display` and `masked` are written as a helper's `body` is:
+
+      field :control do
+        frame Pyro.Components.Field
+        view Pyro.Components.Value
+
+        display do
+          if value == nil, do: nil, else: format(value, :date, style: :medium)
+        end
+      end
 
   The frame is a component with the props `for`, `label`, `errors`,
   `required`, `hide_label`, `inline` and `group`, a `description` slot and
@@ -55,9 +73,83 @@ defmodule Pyro.Field do
          {:ok, _} <- root(t),
          {:ok, t, fragments} <- wire(t, fragments, field, component),
          {:ok, root} <- root(t),
-         {:ok, frame} <- frame(field, component) do
-      root = %{root | children: [%{frame | children: frame.children ++ root.children}]}
+         {:ok, frame} <- frame(field, component),
+         {:ok, children} <- modes(frame, root.children, field, component) do
+      root = %{root | children: children}
       {:ok, %{t | nodes: replace_root(t.nodes, root)}, fragments}
+    end
+  end
+
+  # Without `view`, the frame around the children. With it, the frame
+  # while `view` is false, else the view component with the value's text.
+  defp modes(frame, children, field, component) do
+    framed = %{frame | children: frame.children ++ children}
+
+    case Map.get(field, :view) do
+      nil ->
+        {:ok, [framed]}
+
+      view ->
+        with {:ok, shown} <- view_node(view, field, component) do
+          {:ok,
+           [
+             %Pyro.Template.If{
+               condition: expr("not view", field),
+               then: framed,
+               else: shown
+             }
+           ]}
+        end
+    end
+  end
+
+  defp view_node(view, field, %{props: props}) do
+    attrs =
+      [
+        "label={label}",
+        "value={#{Map.get(field, :display) || "value"}}",
+        Map.has_key?(props, :hide_label) && "hide_label={hide_label}",
+        Map.has_key?(props, :width) && "width={width}",
+        Map.get(field, :masked) && "masked={#{field.masked}}"
+      ]
+      |> Enum.filter(& &1)
+      |> Enum.join(" ")
+
+    case Template.Parser.parse("<#{inspect(view)} #{attrs} />",
+           line: field.line,
+           column: field.column
+         ) do
+      {:ok, [%Component{} = node]} -> {:ok, node}
+      {:error, [e | _]} -> {:error, "`field view:` cannot build its value: #{e.message}", nil}
+    end
+  end
+
+  defp expr(source, field) do
+    {:ok, [%Element{attrs: [%Attr{value: value}]}]} =
+      Template.Parser.parse("<i x={#{source}} />", line: field.line, column: field.column)
+
+    value
+  end
+
+  @doc """
+  The checks of the view component's IR (`field view:`): `:ok` or
+  `{:error, why, fix}`. It takes the props `label` and `value` (strings),
+  and `hide_label`, `width` and `masked` when the input has them.
+  """
+  def check_view(nil, view),
+    do: {:error, "`field` shows the value with #{inspect(view)}, which is not a component.", nil}
+
+  def check_view(ir, view) do
+    props = Map.new(ir.props, &{&1.name, &1.type})
+
+    case Enum.reject([:label, :value], &(props[&1] in [:string, {:optional, :string}])) do
+      [] ->
+        :ok
+
+      missing ->
+        {:error,
+         "`field` shows the value with #{inspect(view)}, which has no string #{Enum.map_join(missing, ", ", &"`#{&1}`")} prop.",
+         "show it with a component like `Pyro.Components.Value`."}
     end
   end
 
@@ -91,7 +183,28 @@ defmodule Pyro.Field do
   end
 
   defp check_props(field, component) do
-    with :ok <- check_types(field, component), do: check_also(field)
+    with :ok <- check_types(field, component),
+         :ok <- check_also(field),
+         do: check_view_props(field, component)
+  end
+
+  defp check_view_props(field, %{props: props}) do
+    view = Map.get(field, :view)
+
+    cond do
+      view == nil and (Map.get(field, :display) || Map.get(field, :masked)) ->
+        {:error, "`field` takes `display` and `masked` only with `view`.",
+         "add `view Pyro.Components.Value`, or remove them."}
+
+      view != nil and Map.get(field, :display) == nil and
+          props[:value] not in [:string, {:optional, :string}] ->
+        {:error,
+         "`field` with `view` shows the prop `value` in view mode, but the input has no string `value`.",
+         "say what it shows with `display do ... end`, an expression of the template."}
+
+      true ->
+        :ok
+    end
   end
 
   defp check_types(field, %{props: props}) do
@@ -171,7 +284,7 @@ defmodule Pyro.Field do
   defp wire(t, fragments, field, component) do
     describes = if field.group, do: nil, else: field.describe || field.on
 
-    with {:ok, on_tag} <- find_one(t, fragments, field.on, "`field on: #{inspect(field.on)}`"),
+    with {:ok, on_tag} <- find_one(t, fragments, field.on, "`field #{inspect(field.on)}`"),
          {:ok, _} <- describe_one(t, fragments, describes, field),
          {:ok, also} <- also(t, fragments, field) do
       field = Map.merge(field, %{also_ids: also, describes: describes, on_tag: on_tag})

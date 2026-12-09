@@ -1,6 +1,6 @@
 defmodule PyroManiac.Template.AshTest do
   # The Ash directives of `~PYRO` (`PyroManiac.Template.Ash`): the syntaxes
-  # of `:read`, `:get`, `:to` and `:open`, their checks against the
+  # of `:pm-read`, `:pm-get`, `:pm-to` and `:pm-open-in`, their checks against the
   # fixture resources (`PyroManiac.Fixtures.Brew`), and their Solid
   # lowering.
   use ExUnit.Case, async: true
@@ -19,14 +19,14 @@ defmodule PyroManiac.Template.AshTest do
 
   test "a source and a link's target resolve by the module's aliases" do
     {:ok, [%Element{ext: [read]}, %Element{ext: [to]}]} =
-      parse(~S|<div :read="b <- Brew.Batch.read"></div><a :to="BatchPage(id: {id})">x</a>|)
+      parse(~S|<div :pm-read="b <- Brew.Batch.read"></div><a :pm-to="BatchPage(id: {id})">x</a>|)
 
     assert read.value.source.module == Brew.Batch
     assert to.value.module == BatchPage
 
     # Without the module's environment (the formatter), as written.
     {:ok, [%Element{ext: [read]}]} =
-      Parser.parse(~S|<div :read="b <- Batch.read"></div>|, extensions: @ext)
+      Parser.parse(~S|<div :pm-read="b <- Batch.read"></div>|, extensions: @ext)
 
     assert read.value.source.module == Batch
   end
@@ -58,11 +58,11 @@ defmodule PyroManiac.Template.AshTest do
     Pyro.Emitter.Solid.template_tsx(nodes, props: props, extensions: @ext)
   end
 
-  describe "the syntax of `:read`" do
+  describe "the syntax of `:pm-read`" do
     test "the clauses: source, where, sort and page" do
       {:ok, [%Element{ext: [d]} | _]} =
         parse(~S"""
-        <div :read="
+        <div :pm-read="
           batches <- Brew.Batch.by_recipe({r.id})
             where stage != :dumped and (volume_l >= 10 or not is_nil(notes)) and {f}
             sort {s}, -batch_number nils last, brew_date
@@ -105,7 +105,7 @@ defmodule PyroManiac.Template.AshTest do
     test "a relationship source, literals and lists" do
       {:ok, [%Element{ext: [d]}]} =
         parse(
-          ~S|<div :read="t <- {b}.quality_tests where kind in ['ph', 'abv'] and brew_date > ~D[2026-12-01] and volume_l < -1.5 limit 5"></div>|
+          ~S|<div :pm-read="t <- {b}.quality_tests where kind in ['ph', 'abv'] and brew_date > ~D[2026-12-01] and volume_l < -1.5 limit 5"></div>|
         )
 
       assert %{type: :relationship, relationship: :quality_tests, subject: %{source: "b"}} =
@@ -124,27 +124,27 @@ defmodule PyroManiac.Template.AshTest do
 
     test "errors point at their character" do
       cases = [
-        {~S|<b :read="Batch.read">x</b>|, 1, 11,
+        {~S|<b :pm-read="Batch.read">x</b>|, 1, 14,
          "A read starts with its name: `batches <- Batch.read`."},
-        {~S|<b :read="b <- Batch">x</b>|, 1, 16,
+        {~S|<b :pm-read="b <- Batch">x</b>|, 1, 19,
          "The source names a read action of the resource: `Batch.read`."},
-        {~S|<b :read="b <- Batch.read where like(name, 'x')">x</b>|, 1, 33,
+        {~S|<b :pm-read="b <- Batch.read where like(name, 'x')">x</b>|, 1, 36,
          "`like` is not a function of `where`, which has `is_nil`, `contains`, `string_starts_with`, `string_ends_with`, `has`. A calculation on the resource computes anything else."},
-        {~S|<b :read="b <- Batch.read where a = 1">x</b>|, 1, 35,
+        {~S|<b :pm-read="b <- Batch.read where a = 1">x</b>|, 1, 38,
          "`=` is not part of the query syntax."},
-        {~S|<b :read="b <- Batch.read sort a where b">x</b>|, 1, 34,
+        {~S|<b :pm-read="b <- Batch.read sort a where b">x</b>|, 1, 37,
          "`where` comes before the clauses after it. A read takes `where`, `sort`, and `page` or `limit`, in that order, after its source."},
-        {~S|<b :read="b <- Batch.read page 2 limit 3">x</b>|, 1, 34,
+        {~S|<b :pm-read="b <- Batch.read page 2 limit 3">x</b>|, 1, 37,
          "`limit` is given twice (with `page` or `limit`)."},
-        {~S|<b :read="b <- Batch.read limit 0">x</b>|, 1, 33,
+        {~S|<b :pm-read="b <- Batch.read limit 0">x</b>|, 1, 36,
          "A size is a whole number above 0."},
-        {~S|<b :read="b <- Batch.read where (a == 1">x</b>|, 1, 33,
+        {~S|<b :pm-read="b <- Batch.read where (a == 1">x</b>|, 1, 36,
          "This `(` has no matching `)`."},
-        {~S|<b :read="b <- Batch.read where name == 'x">x</b>|, 1, 41,
+        {~S|<b :pm-read="b <- Batch.read where name == 'x">x</b>|, 1, 44,
          "This string has no closing quote."},
-        {~S|<b :get="b <- Batch.read where id == {id} sort a">x</b>|, 1, 43,
-         "`:get` reads one record: it takes no `sort`."},
-        {"<b :read=\"\n  b <- Batch.read\n    where\n\">x</b>", 3, 5,
+        {~S|<b :pm-get="b <- Batch.read where id == {id} sort a">x</b>|, 1, 46,
+         "`:pm-get` reads one record: it takes no `sort`."},
+        {"<b :pm-read=\"\n  b <- Batch.read\n    where\n\">x</b>", 3, 5,
          "`where` needs a condition."}
       ]
 
@@ -156,13 +156,13 @@ defmodule PyroManiac.Template.AshTest do
 
     test "format: one short line, or a clause per line" do
       source = ~S"""
-      <div :read="b <- Batch.late()   limit 5" />
-      <div :read="batches <- Batch.read where stage != :dumped and ( volume_l >= 10 or brew_date == nil) and {f}   sort {s},-batch_number nils last page {pager}" />
+      <div :pm-read="b <- Batch.late()   limit 5" />
+      <div :pm-read="batches <- Batch.read where stage != :dumped and ( volume_l >= 10 or brew_date == nil) and {f}   sort {s},-batch_number nils last page {pager}" />
       """
 
       formatted = ~S"""
-      <div :read="b <- Batch.late limit 5" />
-      <div :read="
+      <div :pm-read="b <- Batch.late limit 5" />
+      <div :pm-read="
         batches <- Batch.read
           where stage != :dumped and (volume_l >= 10 or brew_date == nil) and {f}
           sort {s}, -batch_number nils last
@@ -212,11 +212,11 @@ defmodule PyroManiac.Template.AshTest do
     end
   end
 
-  describe "the syntax of `:to` and `:open`" do
+  describe "the syntax of `:pm-to` and `:pm-open-in`" do
     test "parse, format and errors" do
       {:ok, [%Element{ext: [to, open]}]} =
         parse(
-          ~S|<a :to="BatchPage(id: {b.id}) with f.stage == :planned and f.recipe_id == {r}" :open="modal">x</a>|
+          ~S|<a :pm-to="BatchPage(id: {b.id}) with f.stage == :planned and f.recipe_id == {r}" :pm-open-in="modal">x</a>|
         )
 
       assert %Ash.To{target: ["BatchPage"], params: [id: {:hole, %{source: "b.id"}, _}]} =
@@ -225,23 +225,24 @@ defmodule PyroManiac.Template.AshTest do
       assert {:and, [{:cmp, :==, %{names: [:f, :stage]}, _}, _]} = to.value.with
       assert open.value == :modal
 
-      assert Pyro.Formatter.Template.format(~S|<a :to="Page( id: {b.id} )  with f.x == 1">x</a>|,
+      assert Pyro.Formatter.Template.format(
+               ~S|<a :pm-to="Page( id: {b.id} )  with f.x == 1">x</a>|,
                template_extensions: @ext
              ) ==
-               ~S|<a :to="Page(id: {b.id}) with f.x == 1">x</a>|
+               ~S|<a :pm-to="Page(id: {b.id}) with f.x == 1">x</a>|
 
       assert {:error,
               [
                 %{
                   line: 1,
-                  column: 21,
-                  message: "`:open` is `page`, `modal` or `drawer`, not `popup`."
+                  column: 30,
+                  message: "`:pm-open-in` is `page`, `modal` or `drawer`, not `popup`."
                 }
               ]} =
-               parse(~S|<a :to="P" :open="  popup">x</a>|)
+               parse(~S|<a :pm-to="P" :pm-open-in="  popup">x</a>|)
 
-      assert {:error, [%{line: 1, column: 11, message: "A route param is named: `id: {b.id}`."}]} =
-               parse(~S|<a :to="P({b.id})">x</a>|)
+      assert {:error, [%{line: 1, column: 14, message: "A route param is named: `id: {b.id}`."}]} =
+               parse(~S|<a :pm-to="P({b.id})">x</a>|)
     end
   end
 
@@ -249,7 +250,7 @@ defmodule PyroManiac.Template.AshTest do
     test "a read on a component fills its collection, and its item slots get the records" do
       {[%Component{attrs: [rows], slots: [row]}], []} =
         check(
-          ~s|<#{@table} :read="b <- Brew.Batch.read"><:row :let={b}>{b.recipe.name}</:row></#{@table}>|
+          ~s|<#{@table} :pm-read="b <- Brew.Batch.read"><:row :let={b}>{b.recipe.name}</:row></#{@table}>|
         )
 
       assert rows.name == "rows"
@@ -260,12 +261,12 @@ defmodule PyroManiac.Template.AshTest do
     test "the read's name is its state in the whole template, unless another read takes it" do
       assert [] =
                messages(
-                 ~s|<p>{batches.count}</p><#{@table} :read="batches <- Brew.Batch.read page 25" />|
+                 ~s|<p>{batches.count}</p><#{@table} :pm-read="batches <- Brew.Batch.read page 25" />|
                )
 
       assert ["`b` is not a prop of the component."] =
                messages(
-                 ~s|<p>{b.count}</p><#{@table} :read="b <- Brew.Batch.read" /><#{@table} :read="b <- Brew.Batch.late" />|
+                 ~s|<p>{b.count}</p><#{@table} :pm-read="b <- Brew.Batch.read" /><#{@table} :pm-read="b <- Brew.Batch.late" />|
                )
     end
 
@@ -273,9 +274,9 @@ defmodule PyroManiac.Template.AshTest do
       assert [] =
                messages(
                  ~S"""
-                 <div :get="batch <- Brew.Batch.read where id == {id}">
+                 <div :pm-get="batch <- Brew.Batch.read where id == {id}">
                    <h1>{batch.batch_number}</h1>
-                   <ul :read="tests <- {batch}.quality_tests"><li :for={t <- tests}>{t.kind}</li></ul>
+                   <ul :pm-read="tests <- {batch}.quality_tests"><li :for={t <- tests}>{t.kind}</li></ul>
                  </div>
                  """,
                  id: :id
@@ -283,35 +284,35 @@ defmodule PyroManiac.Template.AshTest do
 
       assert ["`batch` is not a prop of the component."] =
                messages(
-                 ~S|<div :get="batch <- Brew.Batch.read where id == {id}"></div><p>{batch.notes}</p>|,
+                 ~S|<div :pm-get="batch <- Brew.Batch.read where id == {id}"></div><p>{batch.notes}</p>|,
                  id: :id
                )
     end
 
     test "the source: resources, actions and the surface" do
       cases = [
-        {~S|<div :read="b <- Batch.read" />|,
+        {~S|<div :pm-read="b <- Batch.read" />|,
          "`Batch` is not an Ash resource. Alias it in the module (`alias MyApp.Production.Batch`), or write its module."},
-        {~S|<div :read="b <- Brew.Nope.read" />|,
+        {~S|<div :pm-read="b <- Brew.Nope.read" />|,
          "`Brew.Nope` is PyroManiac.Fixtures.Brew.Nope, which is not an Ash resource."},
-        {~S|<div :read="b <- Brew.Batch.nope" />|,
+        {~S|<div :pm-read="b <- Brew.Batch.nope" />|,
          "Batch has no action :nope; its read actions: :read, :late, :list, :by_recipe, :hidden."},
-        {~S|<div :read="b <- Brew.Batch.lat" />|,
+        {~S|<div :pm-read="b <- Brew.Batch.lat" />|,
          "Batch has no action :lat; did you mean :late?"},
-        {~S|<div :read="b <- Brew.Batch.hidden" />|,
+        {~S|<div :pm-read="b <- Brew.Batch.hidden" />|,
          "`hidden` of Batch is not exposed to the browser. Add `expose :hidden` to its `pyro_maniac` section."},
-        {~S|<div :get="b <- Brew.Batch.read where batch_number == 'x'" />|,
-         "A `:get` reads one record: its `where` sets the primary key or an identity of Batch with `==` (`id`): `batch <- Batch.read where id == {...}`."},
-        {~S|<div :read="b <- Brew.Batch.by_recipe" />|,
+        {~S|<div :pm-get="b <- Brew.Batch.read where batch_number == 'x'" />|,
+         "A `:pm-get` reads one record: its `where` sets the primary key or an identity of Batch with `==` (`id`): `batch <- Batch.read where id == {...}`."},
+        {~S|<div :pm-read="b <- Brew.Batch.by_recipe" />|,
          "`Batch.by_recipe` needs its argument `recipe_id`: `Batch.by_recipe(recipe_id: {...})`."},
-        {~S|<div :read="b <- Brew.Batch.by_recipe(recipe: {id})" />|,
+        {~S|<div :pm-read="b <- Brew.Batch.by_recipe(recipe: {id})" />|,
          "`by_recipe` of Batch has no argument `recipe`."},
-        {~S|<div :read="b <- Brew.Batch.by_recipe({n})" />|,
+        {~S|<div :pm-read="b <- Brew.Batch.by_recipe({n})" />|,
          "`{n}` is integer, but the field is an id."},
-        {~S|<div :read="b <- {n}.tests" />|,
+        {~S|<div :pm-read="b <- {n}.tests" />|,
          "`{n}` is not a record of a resource, whose relationship a read can follow."},
-        {~S|<div :get="b <- {n}.tests" />|,
-         "`:get` reads one record of a read action: `batch <- Batch.read where id == {id}`. A record's to-one relationship is a field: `{b.recipe}`."}
+        {~S|<div :pm-get="b <- {n}.tests" />|,
+         "`:pm-get` reads one record of a read action: `batch <- Batch.read where id == {id}`. A record's to-one relationship is a field: `{b.recipe}`."}
       ]
 
       for {source, message} <- cases do
@@ -321,7 +322,7 @@ defmodule PyroManiac.Template.AshTest do
 
     test "a relationship read follows a to-many relationship of a record" do
       source = fn rel ->
-        ~s|<div :get="b <- Brew.Batch.read where id == {id}"><p :read="x <- {b}.#{rel}"></p></div>|
+        ~s|<div :pm-get="b <- Brew.Batch.read where id == {id}"><p :pm-read="x <- {b}.#{rel}"></p></div>|
       end
 
       assert [] = messages(source.("quality_tests"), id: :id)
@@ -332,7 +333,7 @@ defmodule PyroManiac.Template.AshTest do
     end
 
     test "where: fields, the surface, operators and values" do
-      read = fn where -> ~s|<div :read="b <- Brew.Batch.read where #{where}" />| end
+      read = fn where -> ~s|<div :pm-read="b <- Brew.Batch.read where #{where}" />| end
 
       props = [
         n: :integer,
@@ -398,62 +399,65 @@ defmodule PyroManiac.Template.AshTest do
       ]
 
       for {read, message} <- cases do
-        assert messages(~s|<div :read="#{read}" />|, props) == List.wrap(message), read
+        assert messages(~s|<div :pm-read="#{read}" />|, props) == List.wrap(message), read
       end
     end
 
     test "a read on a component without a collection binds its records for the subtree; a collection is not filled twice" do
       assert [] =
                messages(
-                 ~S|<PyroManiac.Fixtures.Box :read="bs <- Brew.Batch.read"><p :for={b <- bs}>{b.batch_number}</p></PyroManiac.Fixtures.Box>|
+                 ~S|<PyroManiac.Fixtures.Box :pm-read="bs <- Brew.Batch.read"><p :for={b <- bs}>{b.batch_number}</p></PyroManiac.Fixtures.Box>|
                )
 
-      assert messages(~s|<#{@table} rows={[]} :read="b <- Brew.Batch.read" />|) == [
-               "`:read` fills `rows` of Table; remove `rows=...`."
+      assert messages(~s|<#{@table} rows={[]} :pm-read="b <- Brew.Batch.read" />|) == [
+               "`:pm-read` fills `rows` of Table; remove `rows=...`."
              ]
     end
 
     test "errors are at the directive's character" do
       assert [%{line: 2, column: 30}] =
                errors(~S"""
-               <div :read="
+               <div :pm-read="
                  b <- Brew.Batch.read where notes == 'x'
                " />
                """)
     end
 
-    test "links: the target, its route params, and where `:to` goes" do
+    test "links: the target, its route params, and where `:pm-to` goes" do
       page = "PyroManiac.Fixtures.BatchPage"
 
       cases = [
-        {~s|<a :to="#{page}(id: {id}) with f.stage == :planned" :open="drawer">x</a>|, nil},
-        {~s|<PyroManiac.Fixtures.Link :to="#{page}(id: {id})">x</PyroManiac.Fixtures.Link>|, nil},
-        {~s|<a :to="BatchPage(id: {id})">x</a>|, nil},
-        {~s|<a :to="Nope(id: {id})">x</a>|,
+        {~s|<a :pm-to="#{page}(id: {id}) with f.stage == :planned" :pm-open-in="drawer">x</a>|,
+         nil},
+        {~s|<PyroManiac.Fixtures.Link :pm-to="#{page}(id: {id})">x</PyroManiac.Fixtures.Link>|,
+         nil},
+        {~s|<a :pm-to="BatchPage(id: {id})">x</a>|, nil},
+        {~s|<a :pm-to="Nope(id: {id})">x</a>|,
          "`Nope` is not a module. Alias it in the module (`alias MyAppWeb.Nope`), or write its module."},
-        {~s|<PyroManiac.Fixtures.Box :to="BatchPage(id: {id})">x</PyroManiac.Fixtures.Box>|,
-         "Box declares no `navigation`, which `:to` fills. Use a component that declares it (a Link, a LinkButton), or an `<a>`."},
-        {~s|<a :to="PyroManiac.Fixtures.Box">x</a>|,
+        {~s|<PyroManiac.Fixtures.Box :pm-to="BatchPage(id: {id})">x</PyroManiac.Fixtures.Box>|,
+         "Box declares no `navigation`, which `:pm-to` fills. Use a component that declares it (a Link, a LinkButton), or an `<a>`."},
+        {~s|<a :pm-to="PyroManiac.Fixtures.Box">x</a>|,
          "PyroManiac.Fixtures.Box has no route (`route/0`), so a link cannot open it."},
-        {~s|<a :to="#{page}">x</a>|,
+        {~s|<a :pm-to="#{page}">x</a>|,
          "The route of #{page}, `/batches/:id`, needs `id`: `#{page}(id: {...})`."},
-        {~s|<a :to="#{page}(id: {id}, x: {id})">x</a>|,
+        {~s|<a :pm-to="#{page}(id: {id}, x: {id})">x</a>|,
          "The route of #{page}, `/batches/:id`, has no param `x`."},
-        {~s|<a :to="#{page}(id: {id}) with stage == :a">x</a>|,
-         "A link's `with` sets the target's values: `f.field == {value}` or `f.field in [...]` (`f` the `:as` name of the target's component), joined by `and`."},
-        {~s|<a :to="#{page}(id: {id}) with f.stage != :a">x</a>|,
-         "A link's `with` writes the target's values in its URL, which has only `f.field == {value}` or `f.field in [...]` (`f` the `:as` name of the target's component), joined by `and`; `f.stage != ...` is not one. Filter the target's read itself, or give the target a search for it."},
-        {~s|<a :to="#{page}(id: {id}) with f.stage not in [:a]">x</a>|,
-         "A link's `with` writes the target's values in its URL, which has only `f.field == {value}` or `f.field in [...]` (`f` the `:as` name of the target's component), joined by `and`; `not in` is not one."},
-        {~s|<a :to="#{page}(id: {id}) with f.recipe.id == {id}">x</a>|,
+        {~s|<a :pm-to="#{page}(id: {id}) with stage == :a">x</a>|,
+         "A link's `with` sets the target's values: `f.field == {value}` or `f.field in [...]` (`f` the `:pm-bind` name of the target's component), joined by `and`."},
+        {~s|<a :pm-to="#{page}(id: {id}) with f.stage != :a">x</a>|,
+         "A link's `with` writes the target's values in its URL, which has only `f.field == {value}` or `f.field in [...]` (`f` the `:pm-bind` name of the target's component), joined by `and`; `f.stage != ...` is not one. Filter the target's read itself, or give the target a search for it."},
+        {~s|<a :pm-to="#{page}(id: {id}) with f.stage not in [:a]">x</a>|,
+         "A link's `with` writes the target's values in its URL, which has only `f.field == {value}` or `f.field in [...]` (`f` the `:pm-bind` name of the target's component), joined by `and`; `not in` is not one."},
+        {~s|<a :pm-to="#{page}(id: {id}) with f.recipe.id == {id}">x</a>|,
          "A link's `with` sets one field of a value of the target, `f.field`; `f.recipe.id` is a path. Use the field of the key, such as `f.recipe_id`."},
-        {~s|<a :to="#{page}(id: {id}) with f.stage == nil">x</a>|,
+        {~s|<a :pm-to="#{page}(id: {id}) with f.stage == nil">x</a>|,
          "A link's `with` cannot set `f.stage` to nil: a URL has no nil. Leave the condition out."},
-        {~s|<div :to="#{page}(id: {id})">x</div>|,
-         "`<div>` does not navigate, so `:to` has nothing to fill. Put `:to` on an `<a>`, or on a component that declares `navigation` (a Link)."},
-        {~s|<a href="/" :to="#{page}(id: {id})">x</a>|, "`:to` fills `href`; remove `href=...`."},
-        {~s|<a :open="modal">x</a>|,
-         "`:open` says how `:to` or `:run` opens its target; this node has neither."}
+        {~s|<div :pm-to="#{page}(id: {id})">x</div>|,
+         "`<div>` does not navigate, so `:pm-to` has nothing to fill. Put `:pm-to` on an `<a>`, or on a component that declares `navigation` (a Link)."},
+        {~s|<a href="/" :pm-to="#{page}(id: {id})">x</a>|,
+         "`:pm-to` fills `href`; remove `href=...`."},
+        {~s|<a :pm-open-in="modal">x</a>|,
+         "`:pm-open-in` says where `:pm-to` or `:pm-run` opens its target; this node has neither."}
       ]
 
       for {source, message} <- cases do
@@ -465,12 +469,13 @@ defmodule PyroManiac.Template.AshTest do
       page = "PyroManiac.Fixtures.AppBatchList"
 
       cases = [
-        {~s|<a :to="#{page} with f.stage == :planned and f.batch_number in [{st}]">x</a>|, nil},
-        {~s|<a :to="#{page} with g.stage == :planned">x</a>|,
-         "AppBatchList names its components' values with `:as`: `f`; `g` is not one."},
-        {~s|<a :to="#{page} with f.notes == {st}">x</a>|, :not_exposed},
-        {~s|<a :to="#{page} with f.stage == {id}">x</a>|, :error},
-        {~s|<a :to="#{page} with f.stage == :nope">x</a>|, :error}
+        {~s|<a :pm-to="#{page} with f.stage == :planned and f.batch_number in [{st}]">x</a>|,
+         nil},
+        {~s|<a :pm-to="#{page} with g.stage == :planned">x</a>|,
+         "AppBatchList names its components' values with `:pm-bind`: `f`; `g` is not one."},
+        {~s|<a :pm-to="#{page} with f.notes == {st}">x</a>|, :not_exposed},
+        {~s|<a :pm-to="#{page} with f.stage == {id}">x</a>|, :error},
+        {~s|<a :pm-to="#{page} with f.stage == :nope">x</a>|, :error}
       ]
 
       for {source, message} <- cases do
@@ -494,7 +499,7 @@ defmodule PyroManiac.Template.AshTest do
       out =
         tsx(
           ~S"""
-          <PyroManiac.Fixtures.Table :read="
+          <PyroManiac.Fixtures.Table :pm-read="
             batches <- Brew.Batch.read
               where stage != :dumped and recipe.style in [:ipa, :stout] and late? and {f}
               sort {s}, -batch_number nils last, brew_date nils first
@@ -535,9 +540,9 @@ defmodule PyroManiac.Template.AshTest do
       out =
         tsx(
           ~S"""
-          <div :get="batch <- Brew.Batch.read where id == {id}">
+          <div :pm-get="batch <- Brew.Batch.read where id == {id}">
             <h1>{batch.batch_number}</h1>
-            <ul :read="tests <- {batch}.quality_tests where passed == false"><li :for={t <- tests}>{t.kind}</li></ul>
+            <ul :pm-read="tests <- {batch}.quality_tests where passed == false"><li :for={t <- tests}>{t.kind}</li></ul>
           </div>
           """,
           id: :id
@@ -569,7 +574,7 @@ defmodule PyroManiac.Template.AshTest do
     test "arguments are the action's input; `limit` is a page" do
       out =
         tsx(
-          ~S|<div :read="b <- Brew.Batch.by_recipe(recipe_id: {r}) limit 3"></div>|,
+          ~S|<div :pm-read="b <- Brew.Batch.by_recipe(recipe_id: {r}) limit 3"></div>|,
           r: {:optional, :id}
         )
 
@@ -581,7 +586,7 @@ defmodule PyroManiac.Template.AshTest do
     test "a link: the URL of its target, with its values" do
       out =
         tsx(
-          ~S|<PyroManiac.Fixtures.Link :to="PyroManiac.Fixtures.BatchPage(id: {id}) with f.stage in [:planned, {st}]" :open="modal">x</PyroManiac.Fixtures.Link>|,
+          ~S|<PyroManiac.Fixtures.Link :pm-to="PyroManiac.Fixtures.BatchPage(id: {id}) with f.stage in [:planned, {st}]" :pm-open-in="modal">x</PyroManiac.Fixtures.Link>|,
           id: :id,
           st: :string
         )
@@ -607,7 +612,7 @@ defmodule PyroManiac.Template.AshTest do
       e =
         assert_raise Spark.Error.DslError, fn ->
           tsx(
-            ~s|<#{@table} :read="b <- Brew.Batch.read"><:row :let={b}>{b.batch_number}</:row></#{@table}>|,
+            ~s|<#{@table} :pm-read="b <- Brew.Batch.read"><:row :let={b}>{b.batch_number}</:row></#{@table}>|,
             []
           )
         end
@@ -618,7 +623,7 @@ defmodule PyroManiac.Template.AshTest do
       e =
         assert_raise Spark.Error.DslError, fn ->
           tsx(
-            ~s|<div :read="t <- Brew.Batch.read"><p :for={t <- [1, 2]}>{t}</p></div>|,
+            ~s|<div :pm-read="t <- Brew.Batch.read"><p :for={t <- [1, 2]}>{t}</p></div>|,
             []
           )
         end
@@ -629,7 +634,7 @@ defmodule PyroManiac.Template.AshTest do
     test "a layer opened from a row names the read, for Previous and Next" do
       out =
         tsx(
-          ~s|<#{@table} :read="bs <- Brew.Batch.read limit 5"><:row :let={b}><PyroManiac.Fixtures.Link :to="PyroManiac.Fixtures.BatchPage(id: {b.id})" :open="drawer">{b.batch_number}</PyroManiac.Fixtures.Link></:row></#{@table}>|,
+          ~s|<#{@table} :pm-read="bs <- Brew.Batch.read limit 5"><:row :let={b}><PyroManiac.Fixtures.Link :pm-to="PyroManiac.Fixtures.BatchPage(id: {b.id})" :pm-open-in="drawer">{b.batch_number}</PyroManiac.Fixtures.Link></:row></#{@table}>|,
           []
         )
 
@@ -649,7 +654,7 @@ defmodule PyroManiac.Template.AshTest do
       # A link to a page is not a list's layer.
       out =
         tsx(
-          ~s|<#{@table} :read="bs <- Brew.Batch.read limit 5"><:row :let={b}><PyroManiac.Fixtures.Link :to="PyroManiac.Fixtures.BatchPage(id: {b.id})">{b.batch_number}</PyroManiac.Fixtures.Link></:row></#{@table}>|,
+          ~s|<#{@table} :pm-read="bs <- Brew.Batch.read limit 5"><:row :let={b}><PyroManiac.Fixtures.Link :pm-to="PyroManiac.Fixtures.BatchPage(id: {b.id})">{b.batch_number}</PyroManiac.Fixtures.Link></:row></#{@table}>|,
           []
         )
 
@@ -657,16 +662,16 @@ defmodule PyroManiac.Template.AshTest do
       refute out.jsx =~ ~s(\\"from\\")
     end
 
-    test "`:url` keeps a tab in the URL, and a read in a closed tab waits for it to open" do
+    test "`:pm-bind` keeps a tab in the URL, and a read in a closed tab waits for it to open" do
       out =
         tsx(
           ~S"""
-          <PyroManiac.Fixtures.Switch label="Views" :url="tab">
+          <PyroManiac.Fixtures.Switch label="Views" :pm-bind="tab">
             <PyroManiac.Fixtures.Tab value="one">One</PyroManiac.Fixtures.Tab>
             <PyroManiac.Fixtures.Tab value="two">Two</PyroManiac.Fixtures.Tab>
           </PyroManiac.Fixtures.Switch>
-          <div :if={tab == "two"} :read="bs <- Brew.Batch.read limit 3"><p :for={b <- bs}>{b.batch_number}</p></div>
-          <div :if={tab == "one"} :eager :read="cs <- Brew.Batch.read limit 2"><p :for={c <- cs}>{c.batch_number}</p></div>
+          <div :if={tab == "two"} :pm-read="bs <- Brew.Batch.read limit 3"><p :for={b <- bs}>{b.batch_number}</p></div>
+          <div :if={tab == "one"} :pm-preload :pm-read="cs <- Brew.Batch.read limit 2"><p :for={c <- cs}>{c.batch_number}</p></div>
           """,
           []
         )
@@ -695,11 +700,11 @@ defmodule PyroManiac.Template.AshTest do
         tsx(
           ~S"""
           <PyroManiac.Fixtures.Fold open={shown}>
-            <:actions><p :read="as <- Brew.Batch.read limit 1"><span :for={x <- as}>{x.batch_number}</span></p></:actions>
-            <p :read="bs <- Brew.Batch.read limit 2"><span :for={b <- bs}>{b.batch_number}</span></p>
+            <:actions><p :pm-read="as <- Brew.Batch.read limit 1"><span :for={x <- as}>{x.batch_number}</span></p></:actions>
+            <p :pm-read="bs <- Brew.Batch.read limit 2"><span :for={b <- bs}>{b.batch_number}</span></p>
           </PyroManiac.Fixtures.Fold>
-          <PyroManiac.Fixtures.Fold open={shown} :eager>
-            <p :read="cs <- Brew.Batch.read limit 3"><span :for={c <- cs}>{c.batch_number}</span></p>
+          <PyroManiac.Fixtures.Fold open={shown} :pm-preload>
+            <p :pm-read="cs <- Brew.Batch.read limit 3"><span :for={c <- cs}>{c.batch_number}</span></p>
           </PyroManiac.Fixtures.Fold>
           """,
           shown: :boolean
@@ -716,10 +721,10 @@ defmodule PyroManiac.Template.AshTest do
         tsx(
           ~S"""
           <PyroManiac.Fixtures.Pop id={id_of(:tests)}>
-            <p :read="bs <- Brew.Batch.read limit 2"><span :for={b <- bs}>{b.batch_number}</span></p>
+            <p :pm-read="bs <- Brew.Batch.read limit 2"><span :for={b <- bs}>{b.batch_number}</span></p>
           </PyroManiac.Fixtures.Pop>
-          <PyroManiac.Fixtures.Pop id={id_of(:ahead)} :eager>
-            <p :read="cs <- Brew.Batch.read limit 3"><span :for={c <- cs}>{c.batch_number}</span></p>
+          <PyroManiac.Fixtures.Pop id={id_of(:ahead)} :pm-preload>
+            <p :pm-read="cs <- Brew.Batch.read limit 3"><span :for={c <- cs}>{c.batch_number}</span></p>
           </PyroManiac.Fixtures.Pop>
           """,
           []
@@ -731,12 +736,12 @@ defmodule PyroManiac.Template.AshTest do
       assert Enum.any?(out.imports, &(&1 =~ "popoverOpened"))
     end
 
-    test "a read of a row expansion runs when its row opens, or ahead with `:eager`" do
+    test "a read of a row expansion runs when its row opens, or ahead with `:pm-preload`" do
       source = fn eager ->
         ~s"""
-        <PyroManiac.Fixtures.ExpandTable :as="table" :read="bs <- Brew.Batch.read limit 5">
+        <PyroManiac.Fixtures.ExpandTable :pm-bind="table" :pm-read="bs <- Brew.Batch.read limit 5">
           <:expansion :let={b}#{eager}>
-            <p :read="ts <- {b}.quality_tests limit 3"><span :for={t <- ts}>{t.id}</span></p>
+            <p :pm-read="ts <- {b}.quality_tests limit 3"><span :for={t <- ts}>{t.id}</span></p>
           </:expansion>
         </PyroManiac.Fixtures.ExpandTable>
         """
@@ -750,40 +755,40 @@ defmodule PyroManiac.Template.AshTest do
       assert out.jsx =~ "onExpand={table.on().expand}"
       refute Enum.any?(out.setup, &(&1 =~ "eachItem"))
 
-      out = tsx(source.(" :eager"), [])
+      out = tsx(source.(" :pm-preload"), [])
       assert "  expand: { eager: true, open: () => table.open.value() }," in out.setup
-      assert Enum.any?(out.setup, &(&1 =~ ~r/^eachItem\(readL3C\d+, \(\) => readL1C46\.rows\);$/))
+      assert Enum.any?(out.setup, &(&1 =~ ~r/^eachItem\(readL3C\d+, \(\) => readL1C51\.rows\);$/))
     end
 
-    test "row expansions need the table's `:as`, which keeps the open rows" do
+    test "row expansions need the table's `:pm-bind`, which keeps the open rows" do
       assert [message] =
                messages(~S"""
-               <PyroManiac.Fixtures.ExpandTable :read="bs <- Brew.Batch.read limit 5">
+               <PyroManiac.Fixtures.ExpandTable :pm-read="bs <- Brew.Batch.read limit 5">
                  <:expansion :let={b}><p>{b.id}</p></:expansion>
                </PyroManiac.Fixtures.ExpandTable>
                """)
 
       assert message =~ "ExpandTable opens rows into their `<:expansion>`"
-      assert message =~ ~s(Add `:as="table"`.)
+      assert message =~ ~s(Add `:pm-bind="table"`.)
 
       {_nodes, []} =
         check(~S"""
-        <PyroManiac.Fixtures.ExpandTable :as="table" :read="bs <- Brew.Batch.read limit 5">
+        <PyroManiac.Fixtures.ExpandTable :pm-bind="table" :pm-read="bs <- Brew.Batch.read limit 5">
           <:expansion :let={b}><p>{b.id}</p></:expansion>
         </PyroManiac.Fixtures.ExpandTable>
         <p>{Enum.count(table.open)}</p>
         """)
     end
 
-    test "`:url` needs a component that declares `list_value :selected`" do
+    test "`:pm-bind` needs a component that declares `list_value :selected`" do
       assert [message] =
-               messages(~S|<PyroManiac.Fixtures.Box :url="tab">x</PyroManiac.Fixtures.Box>|)
+               messages(~S|<PyroManiac.Fixtures.Box :pm-bind="tab">x</PyroManiac.Fixtures.Box>|)
 
-      assert message =~ "declares no `list_value :selected`"
+      assert message =~ "has nothing that `:pm-bind` binds"
 
       assert [message] =
                messages(
-                 ~S|<PyroManiac.Fixtures.Switch label="x" selected="a" :url="tab"></PyroManiac.Fixtures.Switch>|
+                 ~S|<PyroManiac.Fixtures.Switch label="x" selected="a" :pm-bind="tab"></PyroManiac.Fixtures.Switch>|
                )
 
       assert message =~ "remove `selected=...`"
@@ -792,7 +797,7 @@ defmodule PyroManiac.Template.AshTest do
     test "a read loads what a nested component reads of a record passed to it" do
       out =
         tsx(
-          ~s|<#{@table} :read="bs <- Brew.Batch.read"><:row :let={b}><PyroManiac.Fixtures.StageBadge batch={b} /></:row></#{@table}>|,
+          ~s|<#{@table} :pm-read="bs <- Brew.Batch.read"><:row :let={b}><PyroManiac.Fixtures.StageBadge batch={b} /></:row></#{@table}>|,
           []
         )
 
@@ -802,7 +807,7 @@ defmodule PyroManiac.Template.AshTest do
     test "a record's `label` is its resource's `default_label`, as text" do
       out =
         tsx(
-          ~S|<div :read="bs <- Brew.Batch.read limit 3"><p :for={b <- bs} :key={b.id}>{b.label} {b.recipe.label}</p></div>|,
+          ~S|<div :pm-read="bs <- Brew.Batch.read limit 3"><p :for={b <- bs} :key={b.id}>{b.label} {b.recipe.label}</p></div>|,
           []
         )
 
@@ -818,7 +823,7 @@ defmodule PyroManiac.Template.AshTest do
     test "a read on a component without a collection binds the rows for its subtree" do
       out =
         tsx(
-          ~S|<PyroManiac.Fixtures.Box :read="bs <- Brew.Batch.read limit 3"><p :for={b <- bs}>{b.batch_number}</p></PyroManiac.Fixtures.Box>|,
+          ~S|<PyroManiac.Fixtures.Box :pm-read="bs <- Brew.Batch.read limit 3"><p :for={b <- bs}>{b.batch_number}</p></PyroManiac.Fixtures.Box>|,
           []
         )
 
@@ -831,7 +836,7 @@ defmodule PyroManiac.Template.AshTest do
       e =
         assert_raise Spark.Error.DslError, fn ->
           tsx(
-            ~S|<ul :read="b <- Brew.Batch.by_recipe({r})"><li :for={x <- b}>{x.notes}</li></ul>|,
+            ~S|<ul :pm-read="b <- Brew.Batch.by_recipe({r})"><li :for={x <- b}>{x.notes}</li></ul>|,
             r: :id
           )
         end
@@ -846,7 +851,7 @@ defmodule PyroManiac.Template.AshTest do
     test "a read of a loop's item runs for each item" do
       out =
         tsx(
-          ~S|<div :for={r <- rs}><ul :read="b <- Brew.Batch.by_recipe({r}) limit 3"><li :for={x <- b}>{x.batch_number}</li></ul></div>|,
+          ~S|<div :for={r <- rs}><ul :pm-read="b <- Brew.Batch.by_recipe({r}) limit 3"><li :for={x <- b}>{x.batch_number}</li></ul></div>|,
           rs: {:list, :id}
         )
 
@@ -868,10 +873,10 @@ defmodule PyroManiac.Template.AshTest do
       out =
         tsx(
           ~S"""
-          <PyroManiac.Fixtures.Table :read="recipes <- Brew.Recipe.read">
+          <PyroManiac.Fixtures.Table :pm-read="recipes <- Brew.Recipe.read">
             <:row :let={r}>
-              <div :get="last <- Brew.Batch.read where id == {r.id}">{last.batch_number}</div>
-              <PyroManiac.Fixtures.Table :read="bs <- {r}.batches limit 2">
+              <div :pm-get="last <- Brew.Batch.read where id == {r.id}">{last.batch_number}</div>
+              <PyroManiac.Fixtures.Table :pm-read="bs <- {r}.batches limit 2">
                 <:row :let={b}>{b.batch_number}</:row>
               </PyroManiac.Fixtures.Table>
             </:row>
@@ -895,7 +900,7 @@ defmodule PyroManiac.Template.AshTest do
           tsx(
             ~S"""
             <div :for={s <- ss}>
-              <PyroManiac.Fixtures.Table :read="bs <- Brew.Batch.read where batch_number == {s}"><:row :let={b}>{b.batch_number}</:row></PyroManiac.Fixtures.Table>
+              <PyroManiac.Fixtures.Table :pm-read="bs <- Brew.Batch.read where batch_number == {s}"><:row :let={b}>{b.batch_number}</:row></PyroManiac.Fixtures.Table>
             </div>
             <p :if={bs.loading}>…</p>
             """,
@@ -907,7 +912,7 @@ defmodule PyroManiac.Template.AshTest do
     end
 
     test "LiveView is not lowered yet" do
-      {nodes, []} = check(~S|<div :read="b <- Brew.Batch.read"></div>|)
+      {nodes, []} = check(~S|<div :pm-read="b <- Brew.Batch.read"></div>|)
 
       assert_raise Spark.Error.DslError, ~r/cannot be lowered to LiveView/, fn ->
         Pyro.Emitter.LiveView.template_heex(nodes, [])

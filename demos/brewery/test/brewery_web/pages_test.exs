@@ -32,7 +32,7 @@ defmodule BreweryWeb.PagesTest do
     assert Info.path_for_page(Navigation, BatchesPage) == "/batches"
   end
 
-  # The shell's menu (`:navigation` on BreweryWeb.Shell) reads it from the
+  # The shell's menu (`:pm-navigation` on BreweryWeb.Shell) reads it from the
   # companion: only the items whose page the actor may open.
   test "the shell's menu: the items that the actor may open, and the palette" do
     nav = fn actor ->
@@ -168,7 +168,7 @@ defmodule BreweryWeb.PagesTest do
       %{viewer: Factory.user(:viewer), late: late, planned: planned, quality_test: quality_test}
     end
 
-    test "the tanks ready: the generic action of `:call`, with the actor", %{viewer: viewer} do
+    test "the tanks ready: the generic action of `:pm-call`, with the actor", %{viewer: viewer} do
       Ash.Seed.seed!(Brewery.Production.Tank, %{
         name: "FV-1",
         kind: :fermenter,

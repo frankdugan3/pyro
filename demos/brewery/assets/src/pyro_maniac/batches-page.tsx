@@ -65,15 +65,15 @@ export function BatchesPage(props: BatchesPageProps): JSX.Element {
     action: "exportReadBatches",
     format: "csv",
     columns: [{"field":"batch_number","label":"Batch"},{"field":"recipe","label":"Recipe"},{"field":"stage","label":"Stage"},{"field":"brew_date","label":"Brew day"},{"field":"volume","label":"Volume"},{"field":"brewer","label":"Brewer"},{"field":"notes","label":"Notes"}],
-    read: () => readL60C60,
+    read: () => readL60C72,
   });
   const runL37C23 = createExport({
     action: "exportReadBatches",
     format: "xlsx",
     columns: [{"field":"batch_number","label":"Batch"},{"field":"recipe","label":"Recipe"},{"field":"stage","label":"Stage"},{"field":"brew_date","label":"Brew day"},{"field":"volume","label":"Volume"},{"field":"brewer","label":"Brewer"},{"field":"notes","label":"Notes"}],
-    read: () => readL60C60,
+    read: () => readL60C72,
   });
-  const facetsL41C57 = createAggregate({
+  const searchCountsL41C75 = createAggregate({
     action: "aggregateReadBatches",
     resource: "Brewery.Production.Batch",
     measures: () => [{ name: "late", kind: "count", filter: f.searchFilter("late") ?? null }, { name: "in_progress", kind: "count", filter: f.searchFilter("in_progress") ?? null }],
@@ -81,7 +81,7 @@ export function BatchesPage(props: BatchesPageProps): JSX.Element {
     realtime: true,
     channel: "BreweryWeb.BatchesPage",
   });
-  const readL60C60 = createRead<{ id: string; batchNumber: string; stage: "planned" | "brewing" | "fermenting" | "conditioning" | "packaging" | "complete" | "dumped"; brewDate?: string; volume?: string; notes?: string; version: number; stageTone: "success" | "danger" | "neutral" | "warning"; stageStep: number; recipe: { id: string; name: string }; brewer?: { id: string; label: string }; label: string }>({
+  const readL60C72 = createRead<{ id: string; batchNumber: string; stage: "planned" | "brewing" | "fermenting" | "conditioning" | "packaging" | "complete" | "dumped"; brewDate?: string; volume?: string; notes?: string; version: number; stageTone: "success" | "danger" | "neutral" | "warning"; stageStep: number; recipe: { id: string; name: string }; brewer?: { id: string; label: string }; label: string }>({
     action: "listBatches",
     resource: "Brewery.Production.Batch",
     fields: ["id", "batchNumber", { recipe: ["id", "name"] }, "stageTone", "stageStep", "stage", "brewDate", "volume", { brewer: ["id", "name"] }, "notes", "version"],
@@ -94,16 +94,16 @@ export function BatchesPage(props: BatchesPageProps): JSX.Element {
     realtime: { create: "prepend", update: "replace", destroy: "remove" },
     channel: "BreweryWeb.BatchesPage",
   });
-  const readL60C60State = () => readL60C60;
-  followRead(readL60C60, { page: pager, resets: [f, table.sort], selection: table });
-  const editsL60C60 = createEdits({ columns: { "stage": { resource: "Brewery.Production.Batch", action: "update", rpc: "updateBatch", client: "stage", spec: {"default":"planned","kind":"enum","label":"Stage","name":"stage","options":[{"label":"Planned","value":"planned"},{"label":"Brewing","value":"brewing"},{"label":"Fermenting","value":"fermenting"},{"label":"Conditioning","value":"conditioning"},{"label":"Packaging","value":"packaging"},{"label":"Complete","value":"complete"},{"label":"Dumped","value":"dumped"}],"required":false}, version: "version", read: "listBatches" }, "brew_date": { resource: "Brewery.Production.Batch", action: "schedule", rpc: "batchSchedule", client: "brewDate", spec: {"kind":"date","label":"Brew date","name":"brew_date","required":false}, version: "version", read: "listBatches" } }, managed: true });
-  const groupedL60C60 = createAggregate({
+  const readL60C72State = () => readL60C72;
+  followRead(readL60C72, { page: pager, resets: [f, table.sort], selection: table });
+  const editsL60C72 = createEdits({ columns: { "stage": { resource: "Brewery.Production.Batch", action: "update", rpc: "updateBatch", client: "stage", spec: {"default":"planned","kind":"enum","label":"Stage","name":"stage","options":[{"label":"Planned","value":"planned"},{"label":"Brewing","value":"brewing"},{"label":"Fermenting","value":"fermenting"},{"label":"Conditioning","value":"conditioning"},{"label":"Packaging","value":"packaging"},{"label":"Complete","value":"complete"},{"label":"Dumped","value":"dumped"}],"required":false}, version: "version", read: "listBatches" }, "brew_date": { resource: "Brewery.Production.Batch", action: "schedule", rpc: "batchSchedule", client: "brewDate", spec: {"kind":"date","label":"Brew date","name":"brew_date","required":false}, version: "version", read: "listBatches" } }, managed: true });
+  const groupedL60C72 = createAggregate({
     action: "aggregateReadBatches",
     resource: "Brewery.Production.Batch",
     measures: [{"columns":null,"field":"volume","kind":"sum","name":"summary_volume","rows":null}],
     formats: {"summary_volume":{"type":"unit","unit":"liter"}},
-    filter: () => readL60C60.filter(),
-    input: () => readL60C60.input(),
+    filter: () => readL60C72.filter(),
+    input: () => readL60C72.input(),
     realtime: true,
     channel: "BreweryWeb.BatchesPage",
   });
@@ -316,8 +316,8 @@ export function BatchesPage(props: BatchesPageProps): JSX.Element {
     <div {...rest} class={["pyro-batches-page", props.class]}>
       <PageHeader
         title={pyroManiacT("Batches")}
-        meta={<><Show when={readL60C60State().count !== undefined}>
-        <span data-part="count">{readL60C60State().count} {pyroManiacT("batches")}</span>
+        meta={<><Show when={readL60C72State().count !== undefined}>
+        <span data-part="count">{readL60C72State().count} {pyroManiacT("batches")}</span>
       </Show>
       {" "}
       <Show when={pyroManiacPagePresent("BreweryWeb.BatchesPage")}>
@@ -384,7 +384,7 @@ export function BatchesPage(props: BatchesPageProps): JSX.Element {
         onDelete={f.presets.on().delete}
       /></>}
         editor={<><PyroManiacFilterEditor editor={f.editor()} /></>}
-        search={[{ name: "by_number", label: pyroManiacT("Batch number"), placeholder: pyroManiacT("B-1042"), input: true }, { name: "late", label: pyroManiacT("Late"), count: facetsL41C57.value("late") }, { name: "brewed", label: pyroManiacT("Brewed between"), inputs: [{ name: "from", label: "From", type: "date" }, { name: "to", label: "To", type: "date" }] }, { name: "in_progress", label: pyroManiacT("In progress"), count: facetsL41C57.value("in_progress") }]}
+        search={[{ name: "by_number", label: pyroManiacT("Batch number"), placeholder: pyroManiacT("B-1042"), input: true }, { name: "late", label: pyroManiacT("Late"), count: searchCountsL41C75.value("late") }, { name: "brewed", label: pyroManiacT("Brewed between"), inputs: [{ name: "from", label: "From", type: "date" }, { name: "to", label: "To", type: "date" }] }, { name: "in_progress", label: pyroManiacT("In progress"), count: searchCountsL41C75.value("in_progress") }]}
       >
         {" "}
         {" "}
@@ -412,7 +412,7 @@ export function BatchesPage(props: BatchesPageProps): JSX.Element {
         <div>
           <DataTable
             label={pyroManiacT("Batches")}
-            rows={editsL60C60.rows(table.rows(readL60C60.rows))}
+            rows={editsL60C72.rows(table.rows(readL60C72.rows))}
             hiddenColumns={table.hidden()}
             onColumnsChange={table.on().columns}
             columnOrder={table.order()}
@@ -424,9 +424,9 @@ export function BatchesPage(props: BatchesPageProps): JSX.Element {
             allMatching={table.value().selection.all}
             moreMatching={table.moreMatching()}
             matchingCount={table.matchingCount()}
-            onEditCell={editsL60C60.start()}
-            onCommitCell={editsL60C60.commit()}
-            onCancelCell={editsL60C60.cancel()}
+            onEditCell={editsL60C72.start()}
+            onCommitCell={editsL60C72.commit()}
+            onCancelCell={editsL60C72.cancel()}
             grid={true}
             rowActions={(b) => <><Menu label={`Actions for ${b.batchNumber}`} iconOnly size="sm">
             <Show when={runL82C64.allowed(b)}>
@@ -458,7 +458,7 @@ export function BatchesPage(props: BatchesPageProps): JSX.Element {
             <MenuItem
               value="comments"
               icon="message"
-              href={pyroManiacHref("{\"from\":{\"$\":1},\"open\":\"drawer\",\"params\":{\"id\":{\"$\":0}},\"route\":\"/batches/:id/comments\",\"with\":[]}", b.id, readL60C60)}
+              href={pyroManiacHref("{\"from\":{\"$\":1},\"open\":\"drawer\",\"params\":{\"id\":{\"$\":0}},\"route\":\"/batches/:id/comments\",\"with\":[]}", b.id, readL60C72)}
             >
               {pyroManiacT("Comments")}
             </MenuItem>
@@ -487,9 +487,9 @@ export function BatchesPage(props: BatchesPageProps): JSX.Element {
               </MenuItem>
             </Show>
           </Menu></>}
-            editor={(pyroCell) => <>{editsL60C60.editor(pyroCell)}</>}
+            editor={(pyroCell) => <>{editsL60C72.editor(pyroCell)}</>}
             col={[{ label: pyroManiacT("Batch"), show: "always", id: "batch_number", sortable: true, sort: table.col("batch_number").sort, sortPosition: table.col("batch_number").sortPosition, nils: table.col("batch_number").nils, children: (b) => <><Link
-            href={pyroManiacHref("{\"from\":{\"$\":1},\"open\":\"modal\",\"params\":{\"id\":{\"$\":0}},\"route\":\"/batches/:id\",\"with\":[]}", b.id, readL60C60)}
+            href={pyroManiacHref("{\"from\":{\"$\":1},\"open\":\"modal\",\"params\":{\"id\":{\"$\":0}},\"route\":\"/batches/:id\",\"with\":[]}", b.id, readL60C72)}
           >
             {b.batchNumber}
           </Link>
@@ -503,7 +503,7 @@ export function BatchesPage(props: BatchesPageProps): JSX.Element {
             href={pyroManiacHref("{\"open\":\"page\",\"params\":{\"id\":{\"$\":0}},\"route\":\"/recipes/:id\",\"with\":[]}", b.recipe.id)}
           >
             {b.recipe.name}
-          </Link></> }, { id: "stage", label: pyroManiacT("Stage"), sortable: true, sort: table.col("stage").sort, sortPosition: table.col("stage").sortPosition, nils: table.col("stage").nils, editable: true, children: (b) => <><StageProgress batch={b} /></> }, { label: pyroManiacT("Brew day"), id: "brew_date", sortable: true, sort: table.col("brew_date").sort, sortPosition: table.col("brew_date").sortPosition, nils: table.col("brew_date").nils, editable: true, children: (pyroRow) => <>{presenter.present(pyroRow.brewDate, { type: "date" })}</> }, { id: "volume", label: pyroManiacT("Volume"), sortable: true, sort: table.col("volume").sort, sortPosition: table.col("volume").sortPosition, nils: table.col("volume").nils, summary: groupedL60C60.text("summary_volume"), children: (pyroRow) => <>{presenter.present(pyroRow.volume, { type: "unit", unit: "liter" })}</> }, { show: "optional", id: "brewer", label: pyroManiacT("Brewer"), children: (pyroRow) => <>{presenter.present(pyroRow.brewer, { labelKey: "label" })}</> }, { show: "optional", id: "notes", label: pyroManiacT("Notes"), sortable: true, sort: table.col("notes").sort, sortPosition: table.col("notes").sortPosition, nils: table.col("notes").nils, children: (pyroRow) => <>{presenter.present(pyroRow.notes, { type: "string" })}</> }]}
+          </Link></> }, { id: "stage", label: pyroManiacT("Stage"), sortable: true, sort: table.col("stage").sort, sortPosition: table.col("stage").sortPosition, nils: table.col("stage").nils, editable: true, children: (b) => <><StageProgress batch={b} /></> }, { label: pyroManiacT("Brew day"), id: "brew_date", sortable: true, sort: table.col("brew_date").sort, sortPosition: table.col("brew_date").sortPosition, nils: table.col("brew_date").nils, editable: true, children: (pyroRow) => <>{presenter.present(pyroRow.brewDate, { type: "date" })}</> }, { id: "volume", label: pyroManiacT("Volume"), sortable: true, sort: table.col("volume").sort, sortPosition: table.col("volume").sortPosition, nils: table.col("volume").nils, summary: groupedL60C72.text("summary_volume"), children: (pyroRow) => <>{presenter.present(pyroRow.volume, { type: "unit", unit: "liter" })}</> }, { show: "optional", id: "brewer", label: pyroManiacT("Brewer"), children: (pyroRow) => <>{presenter.present(pyroRow.brewer, { labelKey: "label" })}</> }, { show: "optional", id: "notes", label: pyroManiacT("Notes"), sortable: true, sort: table.col("notes").sort, sortPosition: table.col("notes").sortPosition, nils: table.col("notes").nils, children: (pyroRow) => <>{presenter.present(pyroRow.notes, { type: "string" })}</> }]}
           />
           {" "}
           <Show when={table.value().selection.count > 0}>

@@ -77,7 +77,20 @@ defmodule Pyro.Components.TextInput do
     event :input, detail: [value: :string], doc: "The user changed the text."
 
     form_field name: :name, value: :value, errors: :errors
-    field on: :control, frame: Pyro.Components.Field, also: [:suffix]
+
+    field :control do
+      frame Pyro.Components.Field
+      also [:suffix]
+      view Pyro.Components.Value
+
+      display do
+        if value != nil and value != "" and suffix != nil, do: value <> " " <> suffix, else: value
+      end
+
+      masked do
+        type == :password
+      end
+    end
 
     state :reveal, :boolean, default: false, doc: "Whether a password shows."
 
@@ -293,6 +306,24 @@ defmodule Pyro.Components.TextInput do
         part :suffix
         text :suffix, "l"
         root attrs: [style: "--_suffix: 1ch"]
+      end
+
+      story :view do
+        props label: "Volume",
+              name: "volume",
+              type: :number,
+              value: "1200",
+              suffix: "l",
+              view: true
+
+        no_part :control
+        no_part :suffix
+      end
+
+      story :view_password do
+        props label: "Password", name: "password", type: :password, value: "secret", view: true
+        no_part :control
+        no_part :reveal
       end
 
       story :german do

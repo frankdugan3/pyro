@@ -63,15 +63,19 @@ defmodule PyroManiac.Resource do
 
   ## Realtime
 
-  This extension adds the extension `Ash.Notifier.PubSub` to the resource, so
-  the `pub_sub` section is available without `notifiers:`. A resource
-  without a `realtime` section has no realtime in PyroManiac, and a view with
-  `on_create`, `on_update`, or `on_destroy` on it does not compile.
+  A resource with a `realtime` section names the notifier, in both modes,
+  which also gives it the `pub_sub` section:
 
-  - `mode :validate` (the default): you write `notifiers:
-    [Ash.Notifier.PubSub]` and the `pub_sub` section. A verifier checks that
-    the notifier is present and that `module` and `prefix` are set.
-  - `mode :auto`: a transformer adds the notifier, sets `module` and
+      use Ash.Resource,
+        extensions: [PyroManiac.Resource],
+        notifiers: [Ash.Notifier.PubSub]
+
+  A `realtime` section without it does not compile. A resource without a
+  `realtime` section has no realtime in PyroManiac.
+
+  - `mode :validate` (the default): you write the `pub_sub` section. A
+    verifier checks that `module` and `prefix` are set.
+  - `mode :auto`: a transformer sets `module` and
     `prefix` (when `pub_sub` does not set them), and adds these
     publications, each with `except`:
 
@@ -190,7 +194,6 @@ defmodule PyroManiac.Resource do
         ]
       }
     ],
-    add_extensions: [Ash.Notifier.PubSub],
     transformers: [
       PyroManiac.Resource.Transformers.SetupRealtime,
       PyroManiac.Resource.Transformers.TypescriptFieldNames,

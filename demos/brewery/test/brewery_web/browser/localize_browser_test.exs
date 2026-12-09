@@ -61,7 +61,8 @@ defmodule BreweryWeb.Browser.LocalizeBrowserTest do
     |> assert_has("h1", text: "B-2026-950")
     |> assert_has("[data-part=volume]", text: "1.200 l")
     |> assert_has("[data-part=abv]", text: "5,25 %")
-    # The unit inside the volume's input box.
+    # The unit inside the volume's input box, once the Card edits.
+    |> click_button("Bearbeiten")
     |> assert_has("label", text: "Volumen")
     |> assert_has("[data-part~=suffix]", text: "l", exact: true)
     |> fill_in("Sudnummer", with: "B-2026-950-TOO-LONG", exact: false)

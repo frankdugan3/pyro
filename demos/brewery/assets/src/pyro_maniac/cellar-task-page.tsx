@@ -37,7 +37,7 @@ export function CellarTaskPage(props: CellarTaskPageProps): JSX.Element {
         <PageHeader
           title={task.title}
           meta={<><Badge>
-          {fn.text(task.priority, "enum", ["low", "Low", "normal", "Normal", "high", "High", "urgent", "Urgent"])}
+          {fn.pmText(task.priority, "enum", ["low", "Low", "normal", "Normal", "high", "High", "urgent", "Urgent"])}
         </Badge>
         {" "}
         <Show when={task.stage}>
@@ -58,13 +58,13 @@ export function CellarTaskPage(props: CellarTaskPageProps): JSX.Element {
         {" "}
         <Show when={task.startsAt !== undefined && { startsAt: task.startsAt }}>
           {(given) => (
-            <span data-part="starts">{fn.text(given().startsAt, "datetime", [])}</span>
+            <span data-part="starts">{fn.pmText(given().startsAt, "datetime", [])}</span>
           )}
         </Show>
         {" "}
         <Show when={task.endsAt !== undefined && { endsAt: task.endsAt }}>
           {(given) => (
-            <span data-part="ends">{fn.text(given().endsAt, "datetime", [])}</span>
+            <span data-part="ends">{fn.pmText(given().endsAt, "datetime", [])}</span>
           )}
         </Show>
         {" "}

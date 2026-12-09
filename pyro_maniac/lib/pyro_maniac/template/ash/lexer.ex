@@ -1,7 +1,7 @@
 defmodule PyroManiac.Template.Ash.Lexer do
   @moduledoc """
   The tokens of the directive syntaxes of `PyroManiac.Template.Ash`
-  (`:read`, `:get`, `:to`): a value's text, with its `{...}` holes as one
+  (`:pm-read`, `:pm-get`, `:pm-to`): a value's text, with its `{...}` holes as one
   token each (`Pyro.Template.Syntax.holes/1`).
 
   A token is `{type, text, start, stop}`, the byte range of the value's

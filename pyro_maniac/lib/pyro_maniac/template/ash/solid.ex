@@ -3,7 +3,7 @@ defmodule PyroManiac.Template.Ash.Solid do
   The Solid lowering of the Ash directives (`PyroManiac.Template.Ash`): the
   setup lines that read through the runtime hooks of `pyro-maniac-solid`.
 
-  A read on a component (`:read="batches <- Batch.read where stage !=
+  A read on a component (`:pm-read="batches <- Batch.read where stage !=
   :dumped page {pager}"`) gives:
 
       const readL4C9 = createRead({
@@ -35,11 +35,11 @@ defmodule PyroManiac.Template.Ash.Solid do
   @doc false
   def const(%Directive{} = d), do: Pyro.IR.Names.camel(Ash.hidden(d))
 
-  @doc "The accessor of a read's name, or of an `:as` name, in the whole template."
+  @doc "The accessor of a read's name, or of an `:pm-bind` name, in the whole template."
   def bound(%Directive{name: :read, value: %Query{name: name, source: %{type: :action}}} = d),
     do: %{name => const(d) <> "State"}
 
-  def bound(%Directive{name: kind, value: name}) when kind in [:as, :url] and is_atom(name),
+  def bound(%Directive{name: :bind, value: name}) when is_atom(name),
     do: SolidLists.bound(name)
 
   def bound(_d), do: %{}
@@ -50,21 +50,13 @@ defmodule PyroManiac.Template.Ash.Solid do
   (`PyroManiac.Template.Ash.SolidLists`).
   """
   def lower(%Directive{} = d, node, ctx) do
-    ctx = Map.put(ctx, :lists, SolidLists.info(ctx))
-
-    # A read on an input with `:field` is the options of its key, which the
-    # input's lowering reads (`relation_options/2`).
-    result =
-      if d.name == :read and Enum.any?(node.ext, &match?(%Directive{name: :field}, &1)),
-        do: %{node: node},
-        else: lower_one(d, node, ctx)
-
-    SolidLists.with_values(result, d, ctx)
+    ctx = Map.put_new_lazy(ctx, :lists, fn -> SolidLists.info(ctx) end)
+    lower_one(d, node, ctx)
   end
 
   @doc """
   The options of a read that gives the options of an input's key
-  (`<Combobox :field={:brewer_id} :read="...">`): its RPC function, its
+  (`<Combobox :pm-field={:brewer_id} :pm-options="...">`): its RPC function, its
   filter, sort and arguments, as the lines of an object.
   """
   def relation_options(%Query{} = q, ctx) do
@@ -172,17 +164,23 @@ defmodule PyroManiac.Template.Ash.Solid do
     lower_to(to, d, node, ctx)
   end
 
-  defp lower_one(%Directive{name: :as} = d, node, ctx), do: SolidLists.lower_as(d, node, ctx)
-  defp lower_one(%Directive{name: :url} = d, node, ctx), do: SolidLists.lower_url(d, node, ctx)
+  defp lower_one(%Directive{name: :bind} = d, %Component{} = node, ctx) do
+    case PyroManiac.Template.Ash.Lists.bind_kind(node) do
+      :value -> SolidLists.lower_url(d, node, ctx)
+      _ -> SolidLists.lower_as(d, node, ctx)
+    end
+  end
 
   defp lower_one(%Directive{name: :field} = d, %Component{} = node, ctx),
     do: SolidActions.lower_input(d, node, ctx)
 
-  defp lower_one(%Directive{name: :field} = d, node, ctx),
+  defp lower_one(%Directive{name: :column} = d, node, ctx),
     do: SolidLists.lower_field(d, node, ctx)
 
   defp lower_one(%Directive{name: :run} = d, node, ctx), do: SolidActions.lower_run(d, node, ctx)
-  defp lower_one(%Directive{name: :can} = d, node, ctx), do: SolidActions.lower_can(d, node, ctx)
+
+  defp lower_one(%Directive{name: :"if-can"} = d, node, ctx),
+    do: SolidActions.lower_can(d, node, ctx)
 
   defp lower_one(%Directive{name: :form} = d, node, ctx),
     do: SolidActions.lower_form(d, node, ctx)
@@ -292,7 +290,7 @@ defmodule PyroManiac.Template.Ash.Solid do
     }
   end
 
-  # A read of a row in an `<:expansion :eager>` of a component that a read
+  # A read of a row in an `<:expansion :pm-preload>` of a component that a read
   # fills: the const of that read, whose rows read ahead.
   defp eager_rows(d, %{loop: [_one], ctx: ctx}) do
     path = path_to(ctx.component.template, d) || []
@@ -345,7 +343,7 @@ defmodule PyroManiac.Template.Ash.Solid do
 
   defp substitute(other, _name, _with), do: other
 
-  # The first `:get` of a component with a route reads its record's label,
+  # The first `:pm-get` of a component with a route reads its record's label,
   # the title of a layer that shows the component (`titleLayer`).
   defp layer_title?(%Directive{name: :get} = d, all, ctx) do
     ctx.component.route != nil and
@@ -648,7 +646,7 @@ defmodule PyroManiac.Template.Ash.Solid do
   @doc """
   The TypeScript type of a template type as RPC sends it, with the names of
   the template's lowering (`b.batchNumber`): a record as the read loads it,
-  or the result of a `:call`.
+  or the result of a `:pm-call`.
   """
   def ts_type({:map, fields}),
     do:
@@ -722,7 +720,7 @@ defmodule PyroManiac.Template.Ash.Solid do
 
   # A read waits for the values it takes, and for its content to open: the
   # conditions of the `:if`s around it (a tab's panel, a closed section),
-  # unless the node or the read has `:eager`.
+  # unless the node or the read has `:pm-preload`.
   @doc false
   def wait_options(d, q, ctx) do
     waits = Enum.map(Enum.uniq(q.resolved.waits), &"#{value_ts(&1, ctx)} !== undefined")
@@ -797,8 +795,8 @@ defmodule PyroManiac.Template.Ash.Solid do
 
   # A read that fills a component with row expansions (a DataTable's
   # `<:expansion>`, with an `expand` event): the open rows are a value of the
-  # component's `:as` (`table.open`, in the URL), so a read in an expansion
-  # (once per row) runs when its row opens, or for every row with `:eager`
+  # component's `:pm-bind` (`table.open`, in the URL), so a read in an expansion
+  # (once per row) runs when its row opens, or for every row with `:pm-preload`
   # on the `<:expansion>`.
   defp expand_options(%Component{module: module, slots: slots} = node, true) do
     with %SlotEntry{} = s <- Enum.find(slots, &(&1.name == :expansion)),
@@ -814,7 +812,7 @@ defmodule PyroManiac.Template.Ash.Solid do
   defp expand_options(_node, _collection?), do: []
 
   defp as_const(%Component{ext: ext}) do
-    case Enum.find(ext, &(&1.name == :as)) do
+    case Enum.find(ext, &(&1.name == :bind)) do
       %Directive{value: name} when is_atom(name) -> SolidLists.const(name)
       _ -> nil
     end
@@ -852,7 +850,7 @@ defmodule PyroManiac.Template.Ash.Solid do
   end
 
   defp eager?({%If{}, _}), do: false
-  defp eager?(%{ext: ext}), do: Enum.any?(ext, &(&1.name == :eager))
+  defp eager?(%{ext: ext}), do: Enum.any?(ext, &(&1.name == :preload))
   defp eager?(_node), do: false
 
   # The nodes from the template's root to the node that has `d` (the node
@@ -885,7 +883,7 @@ defmodule PyroManiac.Template.Ash.Solid do
   defp inner(%SlotEntry{children: children}), do: children
   defp inner(_node), do: []
 
-  # A read whose rows hold links that open layers (`:open="modal"`) is a
+  # A read whose rows hold links that open layers (`:pm-open-in="modal"`) is a
   # list of the layers: Previous and Next go through its rows.
   defp list_options(d, ctx) do
     linked? =
@@ -913,14 +911,14 @@ defmodule PyroManiac.Template.Ash.Solid do
   end
 
   defp all_to(ctx) do
-    # A chart's `:to` (`value: :chart`) is in its aggregate.
+    # A chart's `:pm-to` (`value: :chart`) is in its aggregate.
     for {%Directive{extension: Ash, name: :to, value: %To{}} = d, node} <-
           Extension.occurrences(ctx.component.template),
         do: {d, node}
   end
 
   # The read of a link that opens a layer from a row: the link sits in an
-  # item slot (`:let={b}`) of a component that a `:read` fills, and gives the
+  # item slot (`:let={b}`) of a component that a `:pm-read` fills, and gives the
   # row's id as a route param (`BatchPage(id: {b.id})`).
   defp from_read(%Directive{value: %To{} = to} = d, node, ctx) do
     with open when open in [:modal, :drawer] <- open_of(node),
@@ -952,7 +950,7 @@ defmodule PyroManiac.Template.Ash.Solid do
   defp row_read(_pair, _to), do: nil
 
   defp open_of(node) do
-    case Enum.find(node.ext, &(&1.name == :open)) do
+    case Enum.find(node.ext, &(&1.name == :"open-in")) do
       %Directive{value: value} -> value
       nil -> :page
     end

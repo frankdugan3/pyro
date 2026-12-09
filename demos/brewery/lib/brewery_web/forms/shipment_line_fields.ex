@@ -8,11 +8,11 @@ defmodule BreweryWeb.ShipmentLineFields do
 
     template ~PYRO"""
     <div>
-      <TextInput :field={:description} />
-      <Combobox :field={:batch_id} />
+      <TextInput :pm-field={:description} />
+      <Combobox :pm-field={:batch_id} />
       <Row>
-        <TextInput :field={:kegs} type={:number} />
-        <TextInput :field={:cases} type={:number} />
+        <TextInput :pm-field={:kegs} type={:number} />
+        <TextInput :pm-field={:cases} type={:number} />
       </Row>
     </div>
     """

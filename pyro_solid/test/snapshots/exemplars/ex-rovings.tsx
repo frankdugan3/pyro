@@ -31,6 +31,20 @@ export type ExRovingsProps = Own;
 
 const defaults: Required<Pick<Own, "days" | "lanes" | "rows" | "nodes">> = { days: [], lanes: [], rows: [], nodes: [] };
 
+/** Reads every field of a value (an object or a list, at any depth), so an effect that reads it runs again when one changes: a read's records are stores that change in place. */
+const tracked = <T,>(value: T): T => {
+  const seen = new Set<object>();
+  const walk = (v: unknown): void => {
+    if (v === null || typeof v !== "object" || seen.has(v)) return;
+    const proto = Object.getPrototypeOf(v);
+    if (!Array.isArray(v) && proto !== Object.prototype && proto !== null) return;
+    seen.add(v);
+    for (const key of Object.keys(v)) walk((v as Record<string, unknown>)[key]);
+  };
+  walk(value);
+  return value;
+};
+
 /**
  * Rovings with layouts.
  *
@@ -51,7 +65,7 @@ export function ExRovings(props: ExRovingsProps): JSX.Element {
     },
   };
   createEffect(
-    () => ({ days: p.days, date: p.date, lanes: p.lanes, rows: p.rows, nodes: p.nodes }),
+    () => ({ days: tracked(p.days), date: p.date, lanes: tracked(p.lanes), rows: tracked(p.rows), nodes: tracked(p.nodes) }),
     () => {
       const root = document.getElementById(id);
       if (!root) return;

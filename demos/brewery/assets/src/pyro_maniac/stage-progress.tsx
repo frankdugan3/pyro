@@ -18,12 +18,12 @@ export function StageProgress(props: StageProgressProps): JSX.Element {
   return (
     <span {...rest} class={["pyro-stage-progress", props.class]}>
       <Badge variant={props.batch.stageTone}>
-        {fn.text(props.batch.stage, "enum", ["planned", "Planned", "brewing", "Brewing", "fermenting", "Fermenting", "conditioning", "Conditioning", "packaging", "Packaging", "complete", "Complete", "dumped", "Dumped"])}
+        {fn.pmText(props.batch.stage, "enum", ["planned", "Planned", "brewing", "Brewing", "fermenting", "Fermenting", "conditioning", "Conditioning", "packaging", "Packaging", "complete", "Complete", "dumped", "Dumped"])}
       </Badge>
       {" "}
       <Progress
         data-part="line"
-        label={fn.label("stage", "Stage")}
+        label={fn.pmLabel("stage", "Stage")}
         hideLabel
         size="sm"
         value={props.batch.stageStep}

@@ -202,7 +202,7 @@ export function DashboardPage(props: DashboardPageProps): JSX.Element {
               users={pyroManiacPresence("BreweryWeb.DashboardPage", "Brewery.Production.Batch", t.batch.id).users}
               label={pyroManiacPresence("BreweryWeb.DashboardPage", "Brewery.Production.Batch", t.batch.id).label}
             />
-          </Show></> }, { id: "kind", label: pyroManiacT("Test"), children: (t) => <>{fn.text(t.kind, "enum", ["gravity", "Gravity", "ph", "pH", "abv", "ABV", "sensory", "Sensory", "micro", "Microbiology"])}</> }, { id: "passed", label: pyroManiacT("Result"), children: (t) => <><Badge variant={t.passed ? "success" : "danger"}>{t.passed ? "Passed" : "Failed"}</Badge></> }]}
+          </Show></> }, { id: "kind", label: pyroManiacT("Test"), children: (t) => <>{fn.pmText(t.kind, "enum", ["gravity", "Gravity", "ph", "pH", "abv", "ABV", "sensory", "Sensory", "micro", "Microbiology"])}</> }, { id: "passed", label: pyroManiacT("Result"), children: (t) => <><Badge variant={t.passed ? "success" : "danger"}>{t.passed ? "Passed" : "Failed"}</Badge></> }]}
           />
         </DashboardTile>
         {" "}

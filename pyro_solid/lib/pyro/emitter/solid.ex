@@ -1483,6 +1483,18 @@ defmodule Pyro.Emitter.Solid do
 
     name = component_name(c)
 
+    prelude_lines =
+      generic_defaults(c, defaults) ++
+        prelude(c, defaults, accessor) ++
+        own_part_lines(c) ++
+        state_lines(c, accessor) ++
+        modifier_lines(c) ++
+        controller_lines(c, accessor) ++
+        modal_lines(c, accessor) ++
+        roving_lines(c, accessor) ++
+        active_lines(c, accessor) ++
+        toggle_lines(c, accessor) ++ keep_lines(c) ++ ext.setup ++ dynamic_lines(c.template, ctx)
+
     imports = with_ext_imports(Enum.reject(imports, &is_nil/1), ext)
 
     imports = app_imports(imports, c, ctx)
@@ -1496,9 +1508,9 @@ defmodule Pyro.Emitter.Solid do
     }
 
     #{props_type(c, name)}
-    #{if c.open_map, do: "", else: defaults_const(defaults)}#{preferences_const(c)}#{when_defined_const(source <> Enum.join(fragment_lines))}
+    #{if c.open_map, do: "", else: defaults_const(defaults)}#{preferences_const(c)}#{when_defined_const(source <> Enum.join(fragment_lines))}#{tracked_const(Enum.join(prelude_lines))}
     #{doc_comment([c.description, c.guide], "")}export function #{name}#{type_params(c, name, false)}(props: #{name}Props#{if c.open_map, do: "<T>", else: ""}): JSX.Element {
-    #{function_prelude(generic_defaults(c, defaults) ++ prelude(c, defaults, accessor) ++ own_part_lines(c) ++ state_lines(c, accessor) ++ modifier_lines(c) ++ controller_lines(c, accessor) ++ modal_lines(c, accessor) ++ roving_lines(c, accessor) ++ active_lines(c, accessor) ++ toggle_lines(c, accessor) ++ keep_lines(c) ++ ext.setup ++ dynamic_lines(c.template, ctx), fragment_lines)}  return (
+    #{function_prelude(prelude_lines, fragment_lines)}  return (
     #{Enum.map_join(body, "\n", &("    " <> &1))}
       );
     }
@@ -2030,8 +2042,50 @@ defmodule Pyro.Emitter.Solid do
       Enum.map(c.props, &Lower.prop_key(&1.name)) ++
         for(%IR.Slot{entry: e} = s <- c.slots, e != nil, do: slot_prop(s)),
       ", ",
-      &"#{&1}: #{accessor}.#{&1}"
+      &"#{&1}: #{tracked_read(c, &1, accessor)}"
     ) <> if(c.messages != [], do: ", pyroMessages: m()", else: "")
+  end
+
+  # A prop that an effect after each render reads: an object or a list
+  # (and a slot's entries) through `tracked(...)`, which reads all of it.
+  # The records of a read are stores that change in place, reconciled by
+  # id, so the same object with a changed field is a change too (a lane
+  # that turns to its rename input).
+  defp tracked_read(c, key, accessor) do
+    deep? =
+      case Enum.find(c.props, &(Lower.prop_key(&1.name) == key)) do
+        %IR.Prop{type: type} -> deep_type?(type)
+        nil -> Enum.any?(c.slots, &(&1.entry != nil and slot_prop(&1) == key))
+      end
+
+    if deep?, do: "tracked(#{accessor}.#{key})", else: "#{accessor}.#{key}"
+  end
+
+  defp deep_type?({:optional, t}), do: deep_type?(t)
+  defp deep_type?(t) when is_tuple(t), do: elem(t, 0) in [:list, :map, :generic]
+  defp deep_type?(_), do: false
+
+  defp tracked_const(source) do
+    if String.contains?(source, "tracked(") do
+      """
+
+      /** Reads every field of a value (an object or a list, at any depth), so an effect that reads it runs again when one changes: a read's records are stores that change in place. */
+      const tracked = <T,>(value: T): T => {
+        const seen = new Set<object>();
+        const walk = (v: unknown): void => {
+          if (v === null || typeof v !== "object" || seen.has(v)) return;
+          const proto = Object.getPrototypeOf(v);
+          if (!Array.isArray(v) && proto !== Object.prototype && proto !== null) return;
+          seen.add(v);
+          for (const key of Object.keys(v)) walk((v as Record<string, unknown>)[key]);
+        };
+        walk(value);
+        return value;
+      };
+      """
+    else
+      ""
+    end
   end
 
   # Roving focus (`Pyro.Roving`): the context of its functions, and its
@@ -2454,10 +2508,14 @@ defmodule Pyro.Emitter.Solid do
               Enum.map(c.props, &Lower.prop_key(&1.name)) ++
                 for(%IR.Slot{entry: e} = s <- c.slots, e != nil, do: slot_prop(s)),
               ", ",
-              &"#{&1}: #{accessor}.#{&1}"
+              &"#{&1}: #{tracked_read(c, &1, accessor)}"
             )
           else
-            read
+            Enum.map_join(
+              controller.props,
+              ", ",
+              &"#{Lower.prop_key(&1)}: #{tracked_read(c, Lower.prop_key(&1), accessor)}"
+            )
           end
 
         [

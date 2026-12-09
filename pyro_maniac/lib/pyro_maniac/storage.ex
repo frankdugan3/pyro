@@ -28,7 +28,7 @@ if Code.ensure_loaded?(AshStorage) do
 
     @doc """
     Attaches an uploaded file to a record. Its blob is marked with the
-    actor's id (metadata `"pyro_maniac_uploader"`), so `:activity` names who
+    actor's id (metadata `"pyro_maniac_uploader"`), so `:pm-activity` names who
     attached it.
 
     Params: `resource` (the name of the resource, `"MyApp.Recipe"`), `id`,
@@ -164,8 +164,8 @@ if Code.ensure_loaded?(AshStorage) do
     storage service. Returns `{:ok, count}` of the purged blobs, or the
     first error of a purge (a failed read raises).
 
-    The blob resource needs `create_timestamp :inserted_at` (AshStorage adds
-    no timestamp). The attachments are those of the attachment resources
+    The age is the blob's `inserted_at`, which AshStorage adds. The
+    attachments are those of the attachment resources
     whose `blob_resource` it is, in its domain and the `ash_domains` of its
     `otp_app`; `attachment_resources:` names them instead. `actor:`,
     `tenant:`, `context:` and `authorize?:` go to the read and the purge.
@@ -175,11 +175,6 @@ if Code.ensure_loaded?(AshStorage) do
     def purge_unattached(blob_resource, opts \\ []) do
       {amount, unit} = Keyword.get(opts, :older_than, {24, :hour})
       ash_opts = Keyword.take(opts, [:actor, :tenant, :context, :authorize?])
-
-      if !Ash.Resource.Info.attribute(blob_resource, :inserted_at) do
-        raise ArgumentError,
-              "#{inspect(blob_resource)} has no `inserted_at`: add `create_timestamp :inserted_at` to its attributes, and generate its migration."
-      end
 
       attached =
         opts

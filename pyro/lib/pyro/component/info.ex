@@ -50,6 +50,12 @@ defmodule Pyro.Component.Info do
   @doc "The date ranges of a component (`range`): `[%Pyro.IR.Range{}]`."
   def ranges(component), do: ir(component).ranges
 
+  @doc """
+  How a component edits a record in place (`editable`): a
+  `%Pyro.IR.Editable{}`, or nil.
+  """
+  def editable(component), do: ir(component).editable
+
   @doc "The measures of a component (`measure`): `[%Pyro.IR.Measure{}]`."
   def measures(component), do: ir(component).measures
 

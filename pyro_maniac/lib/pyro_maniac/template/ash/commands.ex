@@ -9,14 +9,14 @@ defmodule PyroManiac.Template.Ash.Commands do
   template uses the feature that renders it:
 
     * `PyroManiac:record_previous` (K) and `PyroManiac:record_next` (J):
-      the record navigation of a layer, which a `:to` with
-      `:open="modal"` or `"drawer"` in the rows of a `:read` opens
-      (`BatchPage(id: {b.id})`), and which a page with a `:get` has when a
+      the record navigation of a layer, which a `:pm-to` with
+      `:pm-open-in="modal"` or `"drawer"` in the rows of a `:pm-read` opens
+      (`BatchPage(id: {b.id})`), and which a page with a `:pm-get` has when a
       list opens it so;
-    * `PyroManiac:save` (Mod+S): the Save of the form that a `:run` opens
+    * `PyroManiac:save` (Mod+S): the Save of the form that a `:pm-run` opens
       (an action with inputs);
     * `PyroManiac:view_next` (V) and `PyroManiac:view_previous` (Shift+V):
-      a component with `:url` and two or more values (the tabs of a view
+      a component with `:pm-bind` and two or more values (the tabs of a view
       switcher).
 
   An app `:shortcut` of the template whose keys overlap a command's
@@ -81,17 +81,18 @@ defmodule PyroManiac.Template.Ash.Commands do
   defp added(%Directive{name: :run} = d, node, _env) do
     case Enum.find(node.ext, &same?(&1, d)) do
       %Directive{value: %Call{fields: [_ | _]}} ->
-        {[:save], "the Save of the form that `:run` opens"}
+        {[:save], "the Save of the form that `:pm-run` opens"}
 
       _ ->
         {[], nil}
     end
   end
 
-  defp added(%Directive{name: :url}, node, _env) do
-    if length(choice_values(node)) > 1,
-      do: {[:view_next, :view_previous], "the `:url` view switcher"},
-      else: {[], nil}
+  defp added(%Directive{name: :bind}, node, _env) do
+    if PyroManiac.Template.Ash.Lists.bind_kind(node) == :value and
+         length(choice_values(node)) > 1,
+       do: {[:view_next, :view_previous], "the `:pm-bind` view switcher"},
+       else: {[], nil}
   end
 
   defp added(%Directive{name: :get, value: %Query{source: %{type: :action}}}, _node, _env),
@@ -103,7 +104,7 @@ defmodule PyroManiac.Template.Ash.Commands do
     if layer_from_rows?(to, d, node, env),
       do:
         {[:record_previous, :record_next],
-         "the record navigation of the layer that this `:to` opens"},
+         "the record navigation of the layer that this `:pm-to` opens"},
       else: {[], nil}
   end
 
@@ -138,7 +139,7 @@ defmodule PyroManiac.Template.Ash.Commands do
     do: a.name == b.name and a.line == b.line and a.column == b.column
 
   # The values of the children (the tabs) that have a `value`: the lowering
-  # of `:url` puts Next view and Previous view on them.
+  # of `:pm-bind` puts Next view and Previous view on them.
   defp choice_values(%Component{children: children}) do
     for %Component{attrs: attrs} <- children,
         %Attr{name: "value", value: {:string, text}} <- attrs,
@@ -147,13 +148,13 @@ defmodule PyroManiac.Template.Ash.Commands do
 
   defp choice_values(_node), do: []
 
-  # A link that opens a layer (`:open="modal"` or `"drawer"`) from an item
-  # slot (`:let={b}`) of a component that a `:read` fills, with the row's id
+  # A link that opens a layer (`:pm-open-in="modal"` or `"drawer"`) from an item
+  # slot (`:let={b}`) of a component that a `:pm-read` fills, with the row's id
   # as a route param (`BatchPage(id: {b.id})`): the layer has Previous and
   # Next through the read's rows.
   defp layer_from_rows?(to, d, node, env) do
     with %Directive{value: open} when open in [:modal, :drawer] <-
-           Enum.find(node.ext, &(&1.name == :open)),
+           Enum.find(node.ext, &(&1.name == :"open-in")),
          path when path != nil <- path_to(Map.get(env, :nodes, []), d) do
       path
       |> Enum.reverse()

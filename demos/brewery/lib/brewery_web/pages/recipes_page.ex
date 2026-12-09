@@ -18,28 +18,28 @@ defmodule BreweryWeb.RecipesPage do
     template ~PYRO"""
     <div>
       <PageHeader title="Recipes">
-        <:meta><AvatarStack :presence={:page} /></:meta>
+        <:meta><AvatarStack :pm-presence={:page} /></:meta>
         <:actions>
-          <Button :run={create(Recipe)} :open="modal" :draft={:recover}
-            :form-fragment={NewRecipeSteps} variant={:solid} :shortcut="new_recipe: N">New recipe</Button>
+          <Button :pm-run={create(Recipe)} :pm-open-in="modal" :pm-draft="recover"
+            :pm-run-form={NewRecipeSteps} variant={:solid} :shortcut="new_recipe: N">New recipe</Button>
         </:actions>
       </PageHeader>
-      <FilterBar :as="f">
-        <:search name="by_name" label="Recipe name" placeholder="IPA" :where="contains(name, {input})" />
-        <:sort><SortMenu :as="s" /></:sort>
+      <FilterBar :pm-bind="f">
+        <:search name="by_name" label="Recipe name" placeholder="IPA" :pm-where="contains(name, {input})" />
+        <:sort><SortMenu :pm-bind="s" /></:sort>
       </FilterBar>
-      <DataTable label="Recipes" :as="table" :select
-        :read="recipes <- Recipe.read where {f} sort {s}, name page 25" :realtime="update replace">
-        <:col :field={:name} :let={r} label="Recipe">
-          <Link :to="RecipePage(id: {r.id})">{r.name}</Link>
-          <AvatarStack :presence={r} />
+      <DataTable label="Recipes" :pm-bind="table" :pm-selectable
+        :pm-read="recipes <- Recipe.read where {f} sort {s}, name page 25" :pm-realtime="update replace">
+        <:col :pm-column={:name} :let={r} label="Recipe">
+          <Link :pm-to="RecipePage(id: {r.id})">{r.name}</Link>
+          <AvatarStack :pm-presence={r} />
         </:col>
-        <:col :field={:style} />
-        <:col :field={:status} />
+        <:col :pm-column={:style} />
+        <:col :pm-column={:status} />
       </DataTable>
       <Toolbar label="Selected recipes" :if={table.selection.count > 0}>
-        <Button :run={bulk(retire, table.selection)}
-          :confirm="Retire the selected recipes? Their batches stay.">Retire</Button>
+        <Button :pm-run={bulk(retire, table.selection)}
+          :pm-confirm="Retire the selected recipes? Their batches stay.">Retire</Button>
       </Toolbar>
     </div>
     """

@@ -92,7 +92,7 @@ defmodule BreweryWeb.Browser.GroupedBrowserTest do
     conn
     |> assert_has("[data-part='number']", text: en(month), exact: true)
     |> assert_has("[data-part='trend'] [data-part='period']", text: "vs. last month")
-    # `:call` of Tank.count_ready, with the actor.
+    # `:pm-call` of Tank.count_ready, with the actor.
     |> assert_has("[data-part='label']", text: "Tanks ready")
     |> assert_has("[data-part='number']", text: en(ready), exact: true)
     |> assert_has("caption", text: "Volume by stage")

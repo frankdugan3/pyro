@@ -1,7 +1,7 @@
 defmodule Pyro.Template.ExtensionTest do
   # The template extension API (`Pyro.Template.Extension`,
   # `Pyro.Template.Syntax`) with the test extension `Pyro.Test.Extension`:
-  # `:greet={...}`, `:as="name"`, `:keymap="..."` and `:loud`.
+  # `:t-greet={...}`, `:t-as="name"`, `:t-keymap="..."` and `:t-loud`.
   use ExUnit.Case, async: true
 
   alias Pyro.Dsl.Error
@@ -64,8 +64,8 @@ defmodule Pyro.Template.ExtensionTest do
     test "directives go in the node's `ext`, parsed by their syntax" do
       {:ok, [%Element{ext: [keymap, loud]} = div | _]} =
         parse(~S"""
-        <div :keymap="Enter -> 1  # Go {noun}" :loud>
-          <Pyro.Exemplars.Leaf :greet={name} :as="count" />
+        <div :t-keymap="Enter -> 1  # Go {noun}" :t-loud>
+          <Pyro.Exemplars.Leaf :t-greet={name} :t-as="count" />
         </div>
         """)
 
@@ -77,7 +77,7 @@ defmodule Pyro.Template.ExtensionTest do
       assert [%{keys: "Enter", action: %Expr{source: "1"}, help: [{:text, "Go "}, {:expr, noun}]}] =
                keymap.value.entries
 
-      assert {noun.source, noun.line, noun.column} == {"noun", 1, 33}
+      assert {noun.source, noun.line, noun.column} == {"noun", 1, 35}
       assert %Directive{name: :loud, value: true, raw: nil} = loud
 
       [%Component{ext: [greet, as]}] = for %Component{} = c <- div.children, do: c
@@ -93,12 +93,12 @@ defmodule Pyro.Template.ExtensionTest do
 
     test "a slot entry takes the directives that go on slot entries" do
       {:ok, [%Component{slots: [entry]}]} =
-        parse(~S(<Badge label="x"><:leading :as="n">{n}</:leading></Badge>))
+        parse(~S(<Badge label="x"><:leading :t-as="n">{n}</:leading></Badge>))
 
       assert [%Directive{name: :as, value: :n}] = entry.ext
 
-      assert {:error, [%{message: "`:greet` goes on a nested component."}]} =
-               parse(~S(<Badge><:leading :greet={x}>a</:leading></Badge>))
+      assert {:error, [%{message: "`:t-greet` goes on a nested component."}]} =
+               parse(~S(<Badge><:leading :t-greet={x}>a</:leading></Badge>))
 
       # The attributes of an entry of a slot with entries; the types check them.
       assert {:ok, [%Component{slots: [%{attrs: [%Attr{name: "title"}]}]}]} =
@@ -108,19 +108,27 @@ defmodule Pyro.Template.ExtensionTest do
     test "a directive goes where its extension says, with the value its syntax takes" do
       assert {:error, errors} =
                parse(~S"""
-               <div :greet={x} :loud={x} :keymap={x}><b :greet="x" /></div>
-               <.frag :as="n" />
+               <div :t-greet={x} :t-loud={x} :t-keymap={x}><b :t-greet="x" /></div>
+               <.frag :t-as="n" />
                """)
 
       assert errors == [
-               %{line: 1, column: 17, message: "`:loud` takes no value: `<div :loud>`."},
-               %{line: 1, column: 27, message: ~s(`:keymap` takes quoted text: `:keymap="..."`.)},
-               %{line: 1, column: 42, message: "`:greet` takes an expression: `:greet={...}`."},
-               %{line: 1, column: 6, message: "`:greet` goes on a nested component."},
+               %{line: 1, column: 19, message: "`:t-loud` takes no value: `<div :t-loud>`."},
+               %{
+                 line: 1,
+                 column: 31,
+                 message: ~s(`:t-keymap` takes quoted text: `:t-keymap="..."`.)
+               },
+               %{
+                 line: 1,
+                 column: 48,
+                 message: "`:t-greet` takes an expression: `:t-greet={...}`."
+               },
+               %{line: 1, column: 6, message: "`:t-greet` goes on a nested component."},
                %{
                  line: 2,
                  column: 8,
-                 message: "`:as` goes on an element or a nested component or a slot entry."
+                 message: "`:t-as` goes on an element or a nested component or a slot entry."
                }
              ]
     end
@@ -131,10 +139,25 @@ defmodule Pyro.Template.ExtensionTest do
       assert with =~
                "`:nope` is not a Pyro attribute. They are `:if`, `:else`, `:for`, `:key`, `:let`, `:part`, `:concept`, `:tag`, `:keep`, `:sr-only`, `:no-format` and `:on-<event>`, and those of the template's extensions (Pyro.Test.Extension)."
 
-      assert {:error, [%{message: without}]} = Parser.parse(~S(<b :greet={x}>x</b>))
+      assert {:error, [%{message: without}]} = Parser.parse(~S(<b :t-greet={x}>x</b>))
 
       assert without =~
                "; a template extension adds others (`use Pyro.Component, template_extensions: [...]`)."
+    end
+
+    test "an unknown directive suggests the closest, of Pyro's and of the extensions" do
+      assert {:error, [%{message: typo}]} = parse(~S(<b :t-gret={x}>x</b>))
+      assert typo =~ "`:t-gret` is not a Pyro attribute."
+      assert typo =~ "Did you mean:\n    * `:t-greet`"
+
+      assert {:error, [%{message: core}]} = parse(~S(<b :fro={x <- xs}>x</b>))
+      assert core =~ "Did you mean:\n    * `:for`"
+
+      assert {:error, [%{message: builtin}]} = parse(~S|<b :kyes="Enter -> go()">x</b>|)
+      assert builtin =~ "* `:keys`"
+
+      assert {:error, [%{message: none}]} = parse(~S(<b :zzzzzz>x</b>))
+      refute none =~ "Did you mean"
     end
 
     test "a module that is not an extension is an error" do
@@ -147,7 +170,7 @@ defmodule Pyro.Template.ExtensionTest do
       {:error, errors} =
         parse(
           ~S"""
-          <div :keymap="
+          <div :t-keymap="
             PageDown -> count +  # Next {noun}
             PageUp -> 1  # Previous {noun)}
             Home -> 1  # {}
@@ -172,7 +195,7 @@ defmodule Pyro.Template.ExtensionTest do
 
       {:error, [error]} =
         parse(~S"""
-        <div :keymap="
+        <div :t-keymap="
           PageDown -> count +  # Next
         ">
         </div>
@@ -184,28 +207,28 @@ defmodule Pyro.Template.ExtensionTest do
 
     test "the errors of a syntax module point where it says" do
       assert {:error,
-              [%{line: 1, column: 11, message: "`9lives` is not a name: use snake_case."}]} =
-               parse(~S(<b :as="  9lives">x</b>))
+              [%{line: 1, column: 13, message: "`9lives` is not a name: use snake_case."}]} =
+               parse(~S(<b :t-as="  9lives">x</b>))
 
       assert {:error,
               [%{line: 2, column: 3, message: "A keymap line is `Keys -> action  # help`."}]} =
-               parse("<b :keymap=\"\n  Enter\n\">x</b>")
+               parse("<b :t-keymap=\"\n  Enter\n\">x</b>")
 
-      assert {:error, [%{line: 1, column: 22, message: "A `{...}` goes in the help, after `#`."}]} =
-               parse(~S(<b :keymap="Enter -> {x}">y</b>))
+      assert {:error, [%{line: 1, column: 24, message: "A `{...}` goes in the help, after `#`."}]} =
+               parse(~S(<b :t-keymap="Enter -> {x}">y</b>))
 
-      assert {:error, [%{message: "`:as` takes one name."}]} = parse(~S(<b :as="a{b}">x</b>))
+      assert {:error, [%{message: "`:t-as` takes one name."}]} = parse(~S(<b :t-as="a{b}">x</b>))
 
       # An expression in place that is not there.
-      assert {:error, [%{line: 1, column: 21, message: "An expression is missing here."}]} =
-               parse(~S(<b :keymap="Enter -> # Go">y</b>))
+      assert {:error, [%{line: 1, column: 23, message: "An expression is missing here."}]} =
+               parse(~S(<b :t-keymap="Enter -> # Go">y</b>))
     end
 
     test "a template error in a component points at the hole in the file" do
       {:error, e} =
         compile(~S'''
             template ~PYRO"""
-            <div :keymap="
+            <div :t-keymap="
               Enter -> 1  # Go {noun)}
             ">x</div>
             """
@@ -221,7 +244,7 @@ defmodule Pyro.Template.ExtensionTest do
       {[%Element{children: [b | _]} | _], []} =
         check(
           ~S"""
-          <div><b>{count}</b><Pyro.Exemplars.Leaf :greet={name} :as="count" /></div>
+          <div><b>{count}</b><Pyro.Exemplars.Leaf :t-greet={name} :t-as="count" /></div>
           """,
           name: :string
         )
@@ -230,64 +253,66 @@ defmodule Pyro.Template.ExtensionTest do
     end
 
     test "a binding that repeats, or takes a prop's or a reserved name, is an error" do
-      assert messages(check(~S(<b :as="n">x</b><i :as="n">y</i>))) == ["`n` is declared twice."]
+      assert messages(check(~S(<b :t-as="n">x</b><i :t-as="n">y</i>))) == [
+               "`n` is declared twice."
+             ]
 
-      assert messages(check(~S(<b :as="name">x</b>), name: :string)) == [
+      assert messages(check(~S(<b :t-as="name">x</b>), name: :string)) == [
                "Pyro.Test.Extension binds `name` in the whole template, but it is a prop of the component. Give one of them another name."
              ]
 
-      assert [message] = messages(check(~S(<b :as="props">x</b>)))
+      assert [message] = messages(check(~S(<b :t-as="props">x</b>)))
 
       assert message =~
                "Pyro.Test.Extension binds `props`: `props` is a name of the generated Solid code"
     end
 
-    test "check rewrites a node: `:greet` fills the leaf's `text`, which Pyro types" do
+    test "check rewrites a node: `:t-greet` fills the leaf's `text`, which Pyro types" do
       {[%Component{attrs: [text]}], []} =
-        check(~S(<Pyro.Exemplars.Leaf :greet={name} />), name: :string)
+        check(~S(<Pyro.Exemplars.Leaf :t-greet={name} />), name: :string)
 
       assert %Attr{name: "text", value: %Expr{typed: {:op, :string, :concat, _}}} = text
 
-      assert messages(check(~S(<Pyro.Exemplars.Leaf :greet={1} />))) == [
-               "`:greet` takes a string: it is integer."
+      assert messages(check(~S(<Pyro.Exemplars.Leaf :t-greet={1} />))) == [
+               "`:t-greet` takes a string: it is integer."
              ]
 
-      assert messages(check(~S(<Pyro.Exemplars.Leaf text="x" :greet={name} />), name: :string)) ==
-               ["`:greet` fills `text`; remove `text=...`."]
+      assert messages(check(~S(<Pyro.Exemplars.Leaf text="x" :t-greet={name} />), name: :string)) ==
+               ["`:t-greet` fills `text`; remove `text=...`."]
 
-      assert [message] = messages(check(~S(<Pyro.Exemplars.Leaf :greet={nope} />)))
+      assert [message] = messages(check(~S(<Pyro.Exemplars.Leaf :t-greet={nope} />)))
       assert message =~ "`nope` is not a prop of the component."
     end
 
     test "check types a syntax's holes, and binds names for the subtree" do
       {[%Element{ext: [keymap]}], []} =
-        check(~S(<b :keymap="Enter -> 1  # Go {noun}">x</b>), noun: :string)
+        check(~S(<b :t-keymap="Enter -> 1  # Go {noun}">x</b>), noun: :string)
 
       assert [%{action: %Expr{typed: {:lit, :integer, 1}}, help: [_, {:expr, noun}]}] =
                keymap.value.entries
 
       assert noun.typed == {:var, :string, :noun}
 
-      assert messages(check(~S(<b :keymap="Enter -> 1  # Go {count}">x</b>), count: :integer)) ==
+      assert messages(check(~S(<b :t-keymap="Enter -> 1  # Go {count}">x</b>), count: :integer)) ==
                ["`{count}` in a keymap's help is not a string: it is integer."]
 
       {[%Element{attrs: [loud], children: [%Expr{typed: typed}]}], []} =
-        check(~S(<b :loud>{level}</b>))
+        check(~S(<b :t-loud>{level}</b>))
 
       assert loud.name == "data-loud"
       assert typed == {:param, :integer, :level}
-      assert [_] = messages(check(~S(<i><b :loud /> {level}</i>)))
+      assert [_] = messages(check(~S(<i><b :t-loud /> {level}</i>)))
     end
   end
 
   describe "lowering" do
     test "LiveView lowers what the extension lowers, and says what it does not" do
-      {nodes, []} = check(~S(<Pyro.Exemplars.Leaf :greet={name} />), name: :string)
+      {nodes, []} = check(~S(<Pyro.Exemplars.Leaf :t-greet={name} />), name: :string)
 
       assert Pyro.Emitter.LiveView.template_heex(nodes, props: [name: :string]) =~
                ~S|text={"Hello, " <> @name}|
 
-      {nodes, []} = check(~S(<b :as="count">{count}</b>))
+      {nodes, []} = check(~S(<b :t-as="count">{count}</b>))
 
       e =
         assert_raise Spark.Error.DslError, fn ->
@@ -295,7 +320,7 @@ defmodule Pyro.Template.ExtensionTest do
         end
 
       assert Exception.message(e) =~
-               "the directive `:as` of Pyro.Test.Extension cannot be lowered to LiveView: the extension has no LiveView lowering."
+               "the directive `:t-as` of Pyro.Test.Extension cannot be lowered to LiveView: the extension has no LiveView lowering."
     end
 
     @tag dsl_error: :template_target
@@ -308,7 +333,7 @@ defmodule Pyro.Template.ExtensionTest do
       Pyro.Test.DslError.assert_tagged_code(e)
 
       assert e.message =~
-               "the directive `:keymap` of Pyro.Test.Extension cannot be lowered to LiveView"
+               "the directive `:t-keymap` of Pyro.Test.Extension cannot be lowered to LiveView"
 
       assert e.message =~ "give it a `lower(:live_view, directive, node, ctx)` clause"
       assert at(e) == {19, 10}
@@ -318,16 +343,19 @@ defmodule Pyro.Template.ExtensionTest do
       defmodule Bad do
         @moduledoc false
         use Pyro.Template.Extension
+
+        @impl true
+        def prefix, do: "bad"
         @impl true
         def directives, do: [bad: [syntax: :flag]]
         @impl true
         def lower(_target, _directive, _node, _ctx), do: %{setup: ["x"]}
       end
 
-      {:ok, nodes} = Parser.parse(~S(<b :bad>x</b>), extensions: [Bad])
+      {:ok, nodes} = Parser.parse(~S(<b :bad-bad>x</b>), extensions: [Bad])
 
       assert_raise ArgumentError,
-                   "Pyro.Template.ExtensionTest.Bad.lower(:live_view, ...) for `:bad` returned [:setup]; a LiveView lowering gives only `:node`.",
+                   "Pyro.Template.ExtensionTest.Bad.lower(:live_view, ...) for `:bad-bad` returned [:setup]; a LiveView lowering gives only `:node`.",
                    fn -> Extension.lower(nodes, :live_view, %{}) end
     end
 
@@ -351,38 +379,38 @@ defmodule Pyro.Template.ExtensionTest do
 
     test "a custom syntax's value is written by its syntax, indented under the attribute" do
       source = ~S"""
-      <div class="a" :keymap="
+      <div class="a" :t-keymap="
               PageDown -> count + 1 # Next {noun}
           Shift+PageDown ->   count +   10   #   Far
-      " :as="  count  ">
-        <b :keymap="Enter -> 1">x</b>
+      " :t-as="  count  ">
+        <b :t-keymap="Enter -> 1">x</b>
       </div>
       """
 
       formatted = ~S"""
       <div
         class="a"
-        :keymap="
+        :t-keymap="
           PageDown       -> count + 1   # Next {noun}
           Shift+PageDown -> count + 10  # Far
         "
-        :as="count"
+        :t-as="count"
       >
-        <b :keymap="Enter -> 1">x</b>
+        <b :t-keymap="Enter -> 1">x</b>
       </div>
       """
 
       assert format(source) == formatted
       assert format(formatted) == formatted
 
-      assert format(~S(<b :keymap="Enter -> 1  # Go">x</b>)) ==
-               ~S(<b :keymap="Enter -> 1  # Go">x</b>)
+      assert format(~S(<b :t-keymap="Enter -> 1  # Go">x</b>)) ==
+               ~S(<b :t-keymap="Enter -> 1  # Go">x</b>)
     end
 
     test "unknown extensions and values that do not parse stay as written" do
-      source = "<div :keymap=\"\n  PageDown ->  count + 1\n\">x</div>\n"
+      source = "<div :t-keymap=\"\n  PageDown ->  count + 1\n\">x</div>\n"
       assert format(source, []) == source
-      assert format("<b :keymap=\"Enter\">x</b>\n") == "<b :keymap=\"Enter\">x</b>\n"
+      assert format("<b :t-keymap=\"Enter\">x</b>\n") == "<b :t-keymap=\"Enter\">x</b>\n"
       assert format(~s(<b :read='a == "b"'>x</b>\n), []) == ~s(<b :read='a == "b"'>x</b>\n)
     end
   end
@@ -394,12 +422,12 @@ defmodule Pyro.Template.ExtensionTest do
     end
 
     test "a custom syntax's value is highlighted by its syntax, its holes as Elixir" do
-      source = ~S|<b :keymap="Shift+Enter -> go(1)  # Go {noun}">x</b>|
+      source = ~S|<b :t-keymap="Shift+Enter -> go(1)  # Go {noun}">x</b>|
 
       assert scoped(source, extensions: @ext) == [
                {"<", "tag.delimiter"},
                {"b", "tag"},
-               {":keymap", "keyword.directive"},
+               {":t-keymap", "keyword.directive"},
                {"=", "operator"},
                {~s("), "string"},
                {"Shift", "constant"},
@@ -423,12 +451,12 @@ defmodule Pyro.Template.ExtensionTest do
     end
 
     test "a value being typed still highlights" do
-      source = ~S(<b :keymap="Enter -> {x)
+      source = ~S(<b :t-keymap="Enter -> {x)
 
       assert scoped(source, extensions: @ext) == [
                {"<", "tag.delimiter"},
                {"b", "tag"},
-               {":keymap", "keyword.directive"},
+               {":t-keymap", "keyword.directive"},
                {"=", "operator"},
                {~s("), "string"},
                {"Enter", "constant"},

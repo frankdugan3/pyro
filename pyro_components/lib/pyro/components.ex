@@ -126,7 +126,9 @@ defmodule Pyro.Components do
       # Group 11, collaboration (plans/pyro.md 6.8):
       Pyro.Components.Comments,
       Pyro.Components.Notifications,
-      Pyro.Components.AccountMenu
+      Pyro.Components.AccountMenu,
+      # Group 12, records (plans/directives.md 8):
+      Pyro.Components.Card
     ]
 
   description "Accessible, themeable components for pyro_maniac applications."

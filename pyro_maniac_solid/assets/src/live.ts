@@ -1,8 +1,8 @@
 // The live part of the generated components: the channel of each component
 // (`pyro_maniac:page:<module>`, PyroManiac.Solid.Channel) that follows the
-// resources of its realtime reads (`:realtime`) and of its presence
-// (`:presence`), the users on each record, and the users on each page
-// (`:presence={:page}`: the view topic of the channel).
+// resources of its realtime reads (`:pm-realtime`) and of its presence
+// (`:pm-presence`), the users on each record, and the users on each page
+// (`:pm-presence={:page}`: the view topic of the channel).
 //
 // A component's channel joins once its setup has run (the reads and the
 // presence register in it first), and joins again when a later read needs
@@ -84,6 +84,27 @@ export function setPagePresence(key: string, users: PresenceUser[]): void {
   pageSignal(key)[1](() => users);
 }
 
+// Who changed each record last (`<resource>:<id>`), from the change events of
+// any channel: an edit conflict, which the failed update reports without a
+// name, says who it was. Bounded: the oldest entry goes first.
+const changedBy = new Map<string, NonNullable<Change['actor']>>();
+const CHANGED_BY_LIMIT = 500;
+
+/** Notes who changed a record (the channel does, on each change; tests too). */
+export function noteChange(change: Change): void {
+  if (change.id == null) return;
+  const key = `${change.resource}:${change.id}`;
+  changedBy.delete(key);
+  if (!change.actor) return;
+  changedBy.set(key, change.actor);
+  if (changedBy.size > CHANGED_BY_LIMIT) changedBy.delete(changedBy.keys().next().value!);
+}
+
+/** Who changed a record last, as far as the page's channels saw. */
+export function lastChangedBy(resource: string, id: string): NonNullable<Change['actor']> | undefined {
+  return changedBy.get(`${resource}:${id}`);
+}
+
 const EDIT_TOPIC = 'pyro_maniac:presence:edit:';
 
 // The users who edit records of a resource with an action (a board's moves:
@@ -162,6 +183,7 @@ class LiveChannel {
     const channel = socket.channel(`pyro_maniac:page:${this.key}`, { resources, presence: wantsPresence });
     this.channel = channel;
     channel.on('change', (change: Change) => {
+      noteChange(change);
       for (const f of this.followers) if (f.resource === change.resource) f.change?.(change);
     });
     channel.on('bulk', (bulk: BulkChange) => {
@@ -180,9 +202,14 @@ class LiveChannel {
     });
   }
 
-  /** Sends an event, once the channel has joined (a presence step is dropped before). */
-  push(event: string, payload: object): void {
-    if (this.ready) this.channel?.push(event, payload);
+  /**
+   * Sends an event, once the channel has joined (a presence step is dropped
+   * before); `reply` gets the payload of an `ok` reply.
+   */
+  push(event: string, payload: object, reply?: (response: Record<string, unknown>) => void): void {
+    if (!this.ready) return;
+    const push = this.channel?.push(event, payload);
+    if (reply) push?.receive('ok', reply);
   }
 
   private leave(): void {
@@ -237,9 +264,27 @@ export function followLive(key: string, follower: LiveFollower): () => void {
   return stop;
 }
 
-/** The user edits records of a resource with an action (`edit:start`; `drop`: where the card that the user moves would drop). */
-export function editStart(key: string, resource: string, action: string, ids: string[], drop?: Record<string, unknown> | null): void {
-  channels.get(key)?.push('edit:start', { resource, action, ids, ...(drop ? { drop } : {}) });
+/**
+ * The user edits records of a resource with an action (`edit:start`; `drop`:
+ * where the card that the user moves would drop). `locked`: a Card's edit;
+ * the server stamps when it started, in its own time, and gives the stamp to
+ * `locked`, so that of two who overlap the first keeps editing.
+ */
+export function editStart(
+  key: string,
+  resource: string,
+  action: string,
+  ids: string[],
+  drop?: Record<string, unknown> | null,
+  locked?: (since: number) => void,
+): void {
+  const payload = { resource, action, ids, ...(drop ? { drop } : {}), ...(locked ? { lock: true } : {}) };
+  const reply = locked
+    ? (response: Record<string, unknown>) => {
+        if (typeof response.since === 'number') locked(response.since);
+      }
+    : undefined;
+  channels.get(key)?.push('edit:start', payload, reply);
 }
 
 /** The user no longer edits records of a resource with an action (`edit:stop`). */
@@ -252,12 +297,12 @@ function viewsChanged(key: string): void {
   channels.get(key)?.views();
 }
 
-/** The setup of `:presence` on a row: the users on the records of `resource`. */
+/** The setup of `:pm-presence` on a row: the users on the records of `resource`. */
 export function followPresence(key: string, resource: string): void {
   followLive(key, { resource, presence: true });
 }
 
-/** The setup of `:presence` on the record of a `:get`: the user is on it too. */
+/** The setup of `:pm-presence` on the record of a `:pm-get`: the user is on it too. */
 export function trackPresence(key: string, resource: string, id: () => string | null | undefined): void {
   followLive(key, { resource, presence: true, on: id });
   if (getOwner()) createEffect(id, () => viewsChanged(key));
@@ -272,7 +317,7 @@ export function othersOn(resource: string, id: string | null | undefined): { id:
     .map((user) => ({ id: user.id, name: user.name, initials: user.initials }));
 }
 
-/** `:presence`: the other users on a record, and the label that names them ("Viewing: Ana, Ben"). */
+/** `:pm-presence`: the other users on a record, and the label that names them ("Viewing: Ana, Ben"). */
 export function pyroManiacPresence(
   _key: string,
   resource: string,
@@ -282,12 +327,12 @@ export function pyroManiacPresence(
   return { users, label: messages().m('viewing', { names: users.map((u) => u.name).join(', ') }) };
 }
 
-/** `:presence`: whether another user is on the record (an empty stack does not render). */
+/** `:pm-presence`: whether another user is on the record (an empty stack does not render). */
 export function pyroManiacPresent(_key: string, resource: string, id: string | null | undefined): boolean {
   return othersOn(resource, id).length > 0;
 }
 
-/** The setup of `:presence={:page}`: the user is on the page (the component's channel), and sees the others. */
+/** The setup of `:pm-presence={:page}`: the user is on the page (the component's channel), and sees the others. */
 export function followPage(key: string): void {
   followLive(key, { page: true });
 }
@@ -300,13 +345,13 @@ export function othersOnPage(key: string): { id: string; name: string; initials:
     .map((user) => ({ id: user.id, name: user.name, initials: user.initials }));
 }
 
-/** `:presence={:page}`: the other users on the page, and the label that names them ("Viewing: Ana, Ben"). */
+/** `:pm-presence={:page}`: the other users on the page, and the label that names them ("Viewing: Ana, Ben"). */
 export function pyroManiacPagePresence(key: string): { users: { id: string; name: string; initials: string }[]; label: string } {
   const users = othersOnPage(key);
   return { users, label: messages().m('viewing', { names: users.map((u) => u.name).join(', ') }) };
 }
 
-/** `:presence={:page}`: whether another user is on the page (an empty stack does not render). */
+/** `:pm-presence={:page}`: whether another user is on the page (an empty stack does not render). */
 export function pyroManiacPagePresent(key: string): boolean {
   return othersOnPage(key).length > 0;
 }

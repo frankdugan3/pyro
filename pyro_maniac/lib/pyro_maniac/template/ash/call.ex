@@ -1,9 +1,9 @@
 defmodule PyroManiac.Template.Ash.Call do
   @moduledoc """
-  `:call` in `~PYRO` (`PyroManiac.Template.Ash`): the result of a generic
+  `:pm-call` in `~PYRO` (`PyroManiac.Template.Ash`): the result of a generic
   action of the app, bound in the whole template.
 
-      <div :call="stats <- Batch.stats">
+      <div :pm-call="stats <- Batch.stats">
         <Metric label="Late" value={stats.late} />
       </div>
 
@@ -16,8 +16,8 @@ defmodule PyroManiac.Template.Ash.Call do
   `fields` constraints, or a list of these. The call runs again when the
   resource of the action changes (its realtime, on the page's channel).
 
-  This is the escape of the caps of grouped numbers (`:aggregate`, a
-  chart's or a pivot's `:read`): numbers that `PyroManiac.Aggregate` does
+  This is the escape of the caps of grouped numbers (`:pm-aggregate`, a
+  chart's or a pivot's `:pm-read`): numbers that `PyroManiac.Aggregate` does
   not compute, the app computes in a generic action.
   """
 
@@ -26,7 +26,7 @@ defmodule PyroManiac.Template.Ash.Call do
 
   defp err(%{line: l, column: c}, message), do: %{line: l, column: c, message: message}
 
-  @doc "Checks `:call`: an exposed generic action whose result a template can read."
+  @doc "Checks `:pm-call`: an exposed generic action whose result a template can read."
   def check(%Directive{value: %Query{kind: :call} = q} = d, node, env) do
     with {:ok, q} <- Check.call(q, env),
          {:ok, _type} <- result_type(d, q.resolved) do
@@ -34,10 +34,10 @@ defmodule PyroManiac.Template.Ash.Call do
     end
   end
 
-  def check(d, _node, _env), do: {:error, [err(d, "`:call` is `n <- Batch.stats`.")]}
+  def check(d, _node, _env), do: {:error, [err(d, "`:pm-call` is `n <- Batch.stats`.")]}
 
   @doc """
-  The type of the name of a `:call` in the template (the action's result,
+  The type of the name of a `:pm-call` in the template (the action's result,
   nil until the call answers), or nil when the action is not found.
   """
   def binding_type(%Query{kind: :call, source: %{type: :action} = s}) do
@@ -60,7 +60,7 @@ defmodule PyroManiac.Template.Ash.Call do
          [
            err(
              d,
-             "`:call` binds the result of `#{action}` of #{Schema.short(resource)}, which a template cannot read: return a number, a string, a boolean, a date, an enum, a map with `fields` constraints (`constraints fields: [late: [type: :integer]]`), or a list of these."
+             "`:pm-call` binds the result of `#{action}` of #{Schema.short(resource)}, which a template cannot read: return a number, a string, a boolean, a date, an enum, a map with `fields` constraints (`constraints fields: [late: [type: :integer]]`), or a list of these."
            )
          ]}
 

@@ -5,7 +5,8 @@ defmodule Brewery.Production.Supplier do
     domain: Brewery.Production,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [PyroManiac.Resource, AshTypescript.Resource]
+    extensions: [PyroManiac.Resource, AshTypescript.Resource],
+    notifiers: [Ash.Notifier.PubSub]
 
   postgres do
     table "suppliers"
@@ -25,7 +26,7 @@ defmodule Brewery.Production.Supplier do
       prefix "supplier"
     end
 
-    # Suppliers: the counts of the quick searches (`:facets`).
+    # Suppliers: the counts of the quick searches (`:pm-search-counts`).
     expose :read do
       aggregate? true
       loads [:*, :ingredients]

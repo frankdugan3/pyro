@@ -115,10 +115,24 @@ command_palette do
 end
 ```
 
-## 5. Wire up the renderer
+## 5. Write the pages
 
-PyroManiac stops here. The pages of an app become `~PYRO` app components
-(in progress); until then, a page that the navigation opens is a module
-with `route/0` (`PyroManiac.Navigation.Page`). Install your renderer
-library and follow its instructions to render the navigation and connect
-the runtime (PubSub, presence, scope).
+The pages of an app are `~PYRO` app components with a route, whose
+templates read and change the resources through the directives of
+`PyroManiac.Template.Ash` (`:pm-read`, `:pm-run`, `:pm-form`, ...). Start
+with the pages of a resource:
+
+```sh
+mix pyro_maniac.gen.page Brewery.Production.Supplier
+```
+
+It writes a list page (a FilterBar and a DataTable) and a record page,
+which you change as you like. [Pages with directives](../templates.md)
+walks through a page, and the [cheatsheet](../directives.cheatmd) lists
+every directive.
+
+## 6. Wire up the renderer
+
+Install your renderer library (`pyro_maniac_solid`) and follow its
+instructions to render the pages and the navigation and connect the
+runtime (PubSub, presence, scope).

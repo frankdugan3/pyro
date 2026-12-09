@@ -6,10 +6,10 @@ saved filters, bulk actions) and the navigation; it renders nothing. The
 renderer guides are the contract: for each feature, the rules that a
 renderer obeys and the functions that give it what it needs.
 
-The view DSL is gone: the pages of an app become `~PYRO` app components,
-with Ash in the template language (in progress). Until then, a page that
-the navigation opens is a module with `route/0`
-(`PyroManiac.Navigation.Page`).
+The view DSL is gone: the pages of an app are `~PYRO` app components,
+whose templates use the `:pm-` directives of `PyroManiac.Template.Ash`
+([Pages with directives](../templates.md)). A page that the navigation
+opens has `route/0` (`PyroManiac.Navigation.Page`).
 
 ## The guides
 

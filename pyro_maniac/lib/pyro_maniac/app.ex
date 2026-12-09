@@ -27,7 +27,7 @@ defmodule PyroManiac.App do
           authorize_with Batch, :read
 
           template ~PYRO\"\"\"
-          <div :get="batch <- Batch.read where id == {param(:id)}">...</div>
+          <div :pm-get="batch <- Batch.read where id == {param(:id)}">...</div>
           \"\"\"
         end
       end

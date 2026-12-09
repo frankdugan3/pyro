@@ -62,6 +62,7 @@ defmodule PyroManiac.ExportsTest do
 
     attachment do
       blob_resource(PyroManiac.ExportsTest.Blob)
+      host("export_file", PyroManiac.ExportsTest.ExportFile)
     end
 
     attributes do

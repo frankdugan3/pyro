@@ -1,6 +1,6 @@
 defmodule PyroManiac.Template.Ash.SolidBoards do
   @moduledoc """
-  The Solid lowering of `:lanes` and `:range` (`PyroManiac.Template.Ash.Boards`),
+  The Solid lowering of `:pm-lanes` and `:pm-visible-range` (`PyroManiac.Template.Ash.Boards`),
   through the read of the node (`createRead` of `pyro-maniac-solid`):
 
       const readL4C9 = createRead({
@@ -23,16 +23,16 @@ defmodule PyroManiac.Template.Ash.SolidBoards do
   `onRange={readL4C9.onRange()}`, and its period (and a Calendar's day)
   from `readL4C9.view("period")` and `readL4C9.onView("period", "period")`.
 
-  A grouped range (`:group={:stage}`) has `group: { field: "stage", values:
+  A grouped range (`:pm-group={:stage}`) has `group: { field: "stage", values:
   [...] }` (or `dynamic: true` and the relationship); the component gets
   `groups={readL4C9.groups()}`, `collapsed={readL4C9.collapsed()}` and
   `onGroupToggle={readL4C9.onGroupToggle()}`.
 
-  An action on an event (`:on-move={run(schedule(detail(:id)), ...)}`) is
+  An action on an event (`:on-move={pm_run(schedule(detail(:id)), ...)}`) is
   a `createAction` in the setup, and the handler
   `runOnMoveL4C9.fromDetail("id", { brewDate: "start" }, {})`. Its
   `prediction` (`PyroManiac.Template.Ash.Prediction`) also maps an input
-  that takes the detail's `start` or `end` to the field that the `:range`
+  that takes the detail's `start` or `end` to the field that the `:pm-visible-range`
   binds it to, so the moved item stays where the user put it until the
   action answers.
   """
@@ -187,7 +187,7 @@ defmodule PyroManiac.Template.Ash.SolidBoards do
     }
   end
 
-  # A tree: the parent and the rank, and with `:reorder` the move.
+  # A tree: the parent and the rank, and with `:pm-reorder` the move.
   defp tree_ts(%Tree{} = t, ext) do
     move =
       Enum.find_value(ext, fn
@@ -275,8 +275,8 @@ defmodule PyroManiac.Template.Ash.SolidBoards do
       )
 
   @doc """
-  Lowers `:lanes`, `:range` and `:group` (the component's props and events
-  read and set the read's lanes, range or groups), and a claimed `run(...)`
+  Lowers `:pm-lanes`, `:pm-visible-range` and `:pm-group` (the component's props and events
+  read and set the read's lanes, range or groups), and a claimed `pm_run(...)`
   in an `:on-*` (a `createAction` and its handler).
   """
   def lower(%Directive{value: %Run{} = run} = d, %Component{} = node, ctx) do
@@ -420,8 +420,8 @@ defmodule PyroManiac.Template.Ash.SolidBoards do
     ]
   end
 
-  # The inputs of an event's `run(...)` that take a key of the detail that
-  # the component's `:range` binds to a field: the moved item's `start` is
+  # The inputs of an event's `pm_run(...)` that take a key of the detail that
+  # the component's `:pm-visible-range` binds to a field: the moved item's `start` is
   # the range's start field, its `end` the end field. The client keeps the
   # item where the user put it until the action answers, also when the
   # action's inputs are not named like the fields.

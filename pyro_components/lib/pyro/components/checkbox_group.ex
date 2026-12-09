@@ -66,7 +66,22 @@ defmodule Pyro.Components.CheckboxGroup do
     form_field name: :name, value: :value, errors: :errors, multiple: true
 
     read_only :read_only
-    field on: :options, frame: Pyro.Components.Field, group: true
+
+    field :options do
+      frame Pyro.Components.Field
+      group true
+      view Pyro.Components.Value
+
+      display do
+        join(
+          Enum.map(
+            Enum.filter(options, fn o -> Enum.any?(value, &(&1 == o.value)) end),
+            & &1.label
+          ),
+          ", "
+        )
+      end
+    end
 
     template ~PYRO"""
     <div>

@@ -4,15 +4,15 @@ defmodule PyroManiac.Template.Ash.Grouped do
   through the generic actions of `PyroManiac.Aggregate`,
   `PyroManiac.Export` and `PyroManiac.Import`:
 
-    * `:aggregate`: `:aggregate="n <- count of Batch.late"`,
-      `:aggregate="v <- sum volume_l of Batch.this_month where {f}"`; `n`
+    * `:pm-aggregate`: `:pm-aggregate="n <- count of Batch.late"`,
+      `:pm-aggregate="v <- sum volume_l of Batch.this_month where {f}"`; `n`
       is a number in the whole template (`{n}`, `:if={n > 0}`; 0 until the
       call answers), and on a component that declares `measure` (a Metric)
-      the value fills the measure's prop. `:previous="Batch.last_month"`
+      the value fills the measure's prop. `:pm-compare-to={Batch.last_month}`
       beside it measures another read of the resource in the same call (the
       aggregate's `where` applies to it too) and fills the component's
       `previous` (a Metric's trend).
-    * A `:read` on a component that declares `measure` reads no records:
+    * A `:pm-read` on a component that declares `measure` reads no records:
       the component shows a measure of them. A series (`measure :data`, a
       BarChart) takes `by={:stage}` and `measure={sum(:volume_l)}`
       (`count()`, `sum`, `avg`, `min`, `max`); a pivot (`measure :cells`, a
@@ -26,18 +26,18 @@ defmodule PyroManiac.Template.Ash.Grouped do
       series each (`measure={[min(:value), max(:value)]}`). A chart leaves
       out the groups and the series without a value (0 or none), except the
       periods of a date; `empty="show"` keeps them.
-    * `:to="BatchesPage with f"` on such a chart links each bar, slice or
+    * `:pm-to="BatchesPage with f"` on such a chart links each bar, slice or
       cell to the target with its FilterBar `f` set to the point's groups
       (`/batches?f[stage]=brewing`).
-    * On a DataTable with a `:read`: `summary={:sum}` on a `:field` column
+    * On a DataTable with a `:pm-read`: `summary={:sum}` on a `:pm-column` column
       fills the column's footer with the measure over every matching
-      record; `:group={:stage}` sorts the rows by the field first and gives
+      record; `:pm-group={:stage}` sorts the rows by the field first and gives
       each group a head with its count and the summaries of the group,
       across pages, and a toggle.
-    * `:run={export(batches, :csv)}` (or `:xlsx`) downloads every record of
-      the read `batches` (its filter and sort), with the `:field` columns
+    * `:pm-run={export(batches, :csv)}` (or `:xlsx`) downloads every record of
+      the read `batches` (its filter and sort), with the `:pm-column` columns
       of the components that show it.
-    * `:run={import(create, ingredients)}` opens a dialog that imports a
+    * `:pm-run={import(create, ingredients)}` opens a dialog that imports a
       CSV file with the create action, exposed with `import? true`: it maps
       the columns by name, previews each row's errors, then creates the
       rows; `ingredients` names the read of the resource.
@@ -66,7 +66,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
   ]
 
   defmodule Transfer do
-    @moduledoc "A resolved `export(read, format)` or `import(action, read)` of `:run`."
+    @moduledoc "A resolved `export(read, format)` or `import(action, read)` of `:pm-run`."
     defstruct [
       :kind,
       :resource,
@@ -100,9 +100,9 @@ defmodule PyroManiac.Template.Ash.Grouped do
 
   def measure?(_node, _env), do: false
 
-  # `:aggregate` --------------------------------------------------------------------
+  # `:pm-aggregate` --------------------------------------------------------------------
 
-  @doc "Checks `:aggregate`: a number of the template, and the `measure` of a component."
+  @doc "Checks `:pm-aggregate`: a number of the template, and the `measure` of a component."
   def check_aggregate(%Directive{value: %__MODULE__{}}, node, _env), do: {:ok, node}
 
   def check_aggregate(%Directive{value: %Query{measure: {kind, field, at}} = q} = d, node, env) do
@@ -135,9 +135,9 @@ defmodule PyroManiac.Template.Ash.Grouped do
   end
 
   def check_aggregate(d, _node, _env),
-    do: {:error, [err(d, "`:aggregate` is `n <- count of Batch.read`.")]}
+    do: {:error, [err(d, "`:pm-aggregate` is `n <- count of Batch.read`.")]}
 
-  @doc "Checks `:previous`: it belongs beside an `:aggregate`, which measures it."
+  @doc "Checks `:pm-compare-to`: it belongs beside an `:pm-aggregate`, which measures it."
   def check_previous(d, node, _env) do
     if Enum.any?(node.ext, &(&1.name == :aggregate)),
       do: {:ok, node},
@@ -146,29 +146,27 @@ defmodule PyroManiac.Template.Ash.Grouped do
          [
            err(
              d,
-             "`:previous` names the previous period of an `:aggregate` beside it: `<Metric :aggregate=\"n <- count of Batch.this_month\" :previous=\"Batch.last_month\" />`."
+             "`:pm-compare-to` names the previous period of an `:pm-aggregate` beside it: `<Metric :pm-aggregate=\"n <- count of Batch.this_month\" :pm-compare-to={Batch.last_month} />`."
            )
          ]}
   end
 
-  # The measure of the `:previous` beside an aggregate: the same measure of
+  # The measure of the `:pm-compare-to` beside an aggregate: the same measure of
   # another read of the resource, which fills the component's `previous`.
-  defp previous(d, node, env, q, {kind, field, at}) do
-    case Enum.find(node.ext, &(&1.name == :previous)) do
+  defp previous(_d, node, env, q, {kind, field, at}) do
+    case Enum.find(node.ext, &(&1.name == :"compare-to")) do
       nil ->
         {:ok, []}
 
-      %Directive{value: %Query{} = p} = pd ->
-        with :ok <- previous_prop(pd, node, env),
+      %Directive{} = pd ->
+        with {:ok, p} <- PyroManiac.Directives.CompareTo.query(pd),
+             :ok <- previous_prop(pd, node, env),
              {:ok, p} <- Check.query(p, env),
              :ok <- same_resource(pd, q, p),
              :ok <- aggregate_open(pd, p.resolved.resource, p.resolved.action),
              {:ok, measure} <- measure(p.resolved.resource, p.resolved.action, kind, field, at) do
           {:ok, [Map.merge(measure, %{name: "previous", read: p.resolved.action})]}
         end
-
-      _ ->
-        {:error, [err(d, "`:previous` names a read: `:previous=\"Batch.last_month\"`.")]}
     end
   end
 
@@ -179,10 +177,15 @@ defmodule PyroManiac.Template.Ash.Grouped do
           do: :ok,
           else:
             {:error,
-             [err(d, "#{short(node.module)} has no `previous` prop, which `:previous` fills.")]}
+             [
+               err(
+                 d,
+                 "#{short(node.module)} has no `previous` prop, which `:pm-compare-to` fills."
+               )
+             ]}
 
       _ ->
-        {:error, [err(d, "`:previous` fills a component's `previous` prop (a Metric's).")]}
+        {:error, [err(d, "`:pm-compare-to` fills a component's `previous` prop (a Metric's).")]}
     end
   end
 
@@ -194,7 +197,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
          [
            err(
              d,
-             "`:previous` reads #{Schema.short(p.resolved.resource)}; the aggregate reads #{Schema.short(q.resolved.resource)}. Name a read of #{Schema.short(q.resolved.resource)}."
+             "`:pm-compare-to` reads #{Schema.short(p.resolved.resource)}; the aggregate reads #{Schema.short(q.resolved.resource)}. Name a read of #{Schema.short(q.resolved.resource)}."
            )
          ]}
   end
@@ -211,7 +214,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
            [
              err(
                d,
-               "#{short(node.module)} shows a measure by groups: give it a `:read` with `by={...}` and `measure={...}`, not `:aggregate`."
+               "#{short(node.module)} shows a measure by groups: give it a `:pm-read` with `by={...}` and `measure={...}`, not `:pm-aggregate`."
              )
            ]}
         else
@@ -320,7 +323,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
 
   # The caps of `PyroManiac.Aggregate` ---------------------------------------------------
 
-  @escape "compute these numbers in a generic action of the app instead, bound with `:call` (`:call=\"n <- Batch.stats\"`)"
+  @escape "compute these numbers in a generic action of the app instead, bound with `:pm-call` (`:pm-call=\"n <- Batch.stats\"`)"
 
   # A field groups into at most `max_groups` groups and a call computes at
   # most `max_values` values (`PyroManiac.Aggregate`). An enum is its values
@@ -402,7 +405,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
   # Charts and pivot tables ------------------------------------------------------------
 
   @doc """
-  Checks a `:read` on a component with `measure`: the read becomes the
+  Checks a `:pm-read` on a component with `measure`: the read becomes the
   measure's aggregate (`by`, `rows`, `columns` and `measure` are its
   attributes, not the component's).
   """
@@ -470,7 +473,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
         %Directive{name: :read, line: l, column: c} = r when l == d.line and c == d.column ->
           [%{r | name: :grouped, value: grouped}]
 
-        # A chart's `:to` is in its aggregate (`link`); it lowers to nothing.
+        # A chart's `:pm-to` is in its aggregate (`link`); it lowers to nothing.
         %Directive{name: :to} = to ->
           [%{to | value: :chart}]
 
@@ -565,7 +568,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
   def measure_label(:min), do: "Lowest"
   def measure_label(:max), do: "Highest"
 
-  # `:to="BatchesPage with f"` on a chart: each point links to the target
+  # `:pm-to="BatchesPage with f"` on a chart: each point links to the target
   # with the FilterBar `f` set to the point's groups.
   defp chart_link(node, env, q, rows, period, columns) do
     case Enum.find(node.ext, &(&1.name == :to)) do
@@ -582,7 +585,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
 
   defp chart_to_help,
     do:
-      "A chart's `:to` names the target and the `:as` name of its FilterBar, which each point sets to its groups: `:to=\"BatchesPage with f\"`."
+      "A chart's `:pm-to` names the target and the `:pm-bind` name of its FilterBar, which each point sets to its groups: `:pm-to=\"BatchesPage with f\"`."
 
   defp chart_to(
          d,
@@ -598,7 +601,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
        [
          err(
            d,
-           "The points of days, weeks or months have no link yet: a chart's `:to` needs groups of a field."
+           "The points of days, weeks or months have no link yet: a chart's `:pm-to` needs groups of a field."
          )
        ]}
     else
@@ -631,7 +634,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
       do: :ok,
       else:
         {:error,
-         [err(d, "A chart's `:to` takes literal route params, the same for every point.")]}
+         [err(d, "A chart's `:pm-to` takes literal route params, the same for every point.")]}
   end
 
   # The target is checked once it is compiled (the lowering checks it then).
@@ -668,7 +671,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
        [
          err(
            d,
-           "A chart's `:read` needs its measure: `measure={sum(:volume_l)}` or `measure={count()}`."
+           "A chart's `:pm-read` needs its measure: `measure={sum(:volume_l)}` or `measure={count()}`."
          )
        ]}
 
@@ -701,7 +704,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
         group_field(e, q.resolved.resource, field)
 
       nil ->
-        {:error, [err(d, "This `:read` groups its measure by a field: `#{name}={:stage}`.")]}
+        {:error, [err(d, "This `:pm-read` groups its measure by a field: `#{name}={:stage}`.")]}
 
       %Attr{} = a ->
         {:error, [err(a, "`#{name}` names a field: `#{name}={:stage}`.")]}
@@ -727,8 +730,8 @@ defmodule PyroManiac.Template.Ash.Grouped do
   # DataTable ----------------------------------------------------------------------------
 
   @doc """
-  After a `:read` on a DataTable checked: its columns' `summary={:sum}` and
-  its `:group` become an aggregate of the read (a `:grouped` directive
+  After a `:pm-read` on a DataTable checked: its columns' `summary={:sum}` and
+  its `:pm-group` become an aggregate of the read (a `:grouped` directive
   beside it).
   """
   def check_table(d, %Query{} = q, %Component{} = node, env) do
@@ -773,7 +776,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
   end
 
   # The measures of a table: each summary's total, and with `rows` (the
-  # field of `:group`) the count and each summary by group.
+  # field of `:pm-group`) the count and each summary by group.
   defp table(d, q, rpc, summaries, rows) do
     measure = fn name, kind, field, rows ->
       %{name: name, kind: kind, field: field, rows: rows, columns: nil}
@@ -801,7 +804,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
     }
   end
 
-  defp range?(node), do: Enum.any?(node.ext, &(&1.name == :range))
+  defp range?(node), do: Enum.any?(node.ext, &(&1.name == :"visible-range"))
 
   defp group_field_of(node) do
     case Enum.find(node.ext, &(&1.name == :group)) do
@@ -811,11 +814,11 @@ defmodule PyroManiac.Template.Ash.Grouped do
     end
   end
 
-  # `summary={:sum}` on a `:field` column: the column's id and its measure.
+  # `summary={:sum}` on a `:pm-column` column: the column's id and its measure.
   defp summary(%SlotEntry{} = s, q) do
     case Enum.find(s.attrs, &(&1.name == "summary")) do
       %Attr{value: %Expr{quoted: kind} = e} when is_atom(kind) ->
-        summary_of(s, Enum.find(s.ext, &(&1.name == :field)), kind, e, q)
+        summary_of(s, Enum.find(s.ext, &(&1.name == :column)), kind, e, q)
 
       _ ->
         nil
@@ -834,7 +837,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
      [
        err(
          e,
-         "`summary={:#{kind}}` belongs on a `:field` column: `<:col :field={:volume_l} summary={:sum} />`."
+         "`summary={:#{kind}}` belongs on a `:pm-column` column: `<:col :pm-column={:volume_l} summary={:sum} />`."
        )
      ]}
   end
@@ -848,7 +851,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
   end
 
   @doc """
-  Whether `:group` groups a table's rows: no `:range` beside it, and the
+  Whether `:pm-group` groups a table's rows: no `:pm-visible-range` beside it, and the
   component's items have no day (`start`, `date`; a Gantt's items do).
   """
   def table_group?(%Component{} = node, env) do
@@ -866,7 +869,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
 
   def table_group?(_node, _env), do: false
 
-  @doc "Checks `:group` on a DataTable (without `:range`): an enum, a boolean or a `belongs_to`."
+  @doc "Checks `:pm-group` on a DataTable (without `:pm-visible-range`): an enum, a boolean or a `belongs_to`."
   def check_group(%Directive{value: %Group{}}, node, _env), do: {:ok, node}
 
   def check_group(%Directive{value: %Expr{quoted: field}} = d, %Component{} = node, env)
@@ -881,7 +884,9 @@ defmodule PyroManiac.Template.Ash.Grouped do
   end
 
   def check_group(d, _node, _env),
-    do: {:error, [err(d, "`:group` names a field: `<DataTable :read=\"...\" :group={:stage}>`.")]}
+    do:
+      {:error,
+       [err(d, "`:pm-group` names a field: `<DataTable :pm-read=\"...\" :pm-group={:stage}>`.")]}
 
   defp groups_prop(d, node, ir) do
     if (ir && Enum.any?(ir.props, &(&1.name == :groups))) and
@@ -892,7 +897,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
           [
             err(
               d,
-              "#{short(node.module)} has no groups: `:group` fills a component that takes `groups` (a DataTable, or a Gantt beside `:range`)."
+              "#{short(node.module)} has no groups: `:pm-group` fills a component that takes `groups` (a DataTable, or a Gantt beside `:pm-visible-range`)."
             )
           ]}
   end
@@ -910,7 +915,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
 
       _ ->
         {:error,
-         [err(d, "`:group` groups the rows of a `:read` of a resource's action; add one.")]}
+         [err(d, "`:pm-group` groups the rows of a `:pm-read` of a resource's action; add one.")]}
     end
   end
 
@@ -955,7 +960,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
 
   # Export and import -------------------------------------------------------------------
 
-  @doc "Checks `:run={export(read, :csv)}` and `:run={import(create, read)}`."
+  @doc "Checks `:pm-run={export(read, :csv)}` and `:pm-run={import(create, read)}`."
   def check_transfer(%Directive{value: %Transfer{}}, node, _env), do: {:ok, node}
 
   def check_transfer(%Directive{value: %Expr{quoted: {:export, _, args}} = e} = d, node, env) do
@@ -1038,7 +1043,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
          [
            err(
              e,
-             "`#{name}` is not a read of the template: name a `:read` of a resource's action (`batches <- Batch.read`)."
+             "`#{name}` is not a read of the template: name a `:pm-read` of a resource's action (`batches <- Batch.read`)."
            )
          ]}
     end

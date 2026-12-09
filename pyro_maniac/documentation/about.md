@@ -10,8 +10,9 @@ at runtime.
 - Resource and navigation extensions — `PyroManiac.Resource`, `PyroManiac.Navigation`, `PyroManiac.KanBan` (and `PyroManiac.KanBan.Lanes` for dynamic lanes), `PyroManiac.Ordering`, `PyroManiac.FilterPresets`
 - Runtime helpers — the state of a list (`PyroManiac.ListState`, `PyroManiac.FilterChips`), bulk actions (`PyroManiac.Bulk`), realtime and presence (`PyroManiac.SubscriptionManager`), and the `*.Info` modules per extension
 
-The pages of an app become `~PYRO` app components, with Ash in the template
-language (in progress).
+The pages of an app are `~PYRO` app components, with Ash in the template
+language: the `:pm-` directives of `PyroManiac.Template.Ash`
+([Pages with directives](templates.md), [the cheatsheet](directives.cheatmd)).
 
 ## What it is not
 

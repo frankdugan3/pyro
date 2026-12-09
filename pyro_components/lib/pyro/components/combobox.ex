@@ -105,7 +105,15 @@ defmodule Pyro.Components.Combobox do
 
     announce :status
     form_field name: :name, errors: :errors
-    field on: :input, frame: Pyro.Components.Field
+
+    field :input do
+      frame Pyro.Components.Field
+      view Pyro.Components.Value
+
+      display do
+        join(Enum.map(selected, & &1.label), ", ")
+      end
+    end
 
     template ~PYRO"""
     <div>

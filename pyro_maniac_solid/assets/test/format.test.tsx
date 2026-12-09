@@ -24,7 +24,7 @@ function presenterIn(locale: string, timeZone: string, catalog?: Record<string, 
 }
 
 describe('the presentation of a value', () => {
-  it('gives the text of `text(value)` by the kind that the compiler gives', () => {
+  it('gives the text of `pm_text(value)` by the kind that the compiler gives', () => {
     const p = presenterIn('en', 'Etc/UTC');
     const t = fill;
     expect(presentText(p, t, 'fermenting', 'enum', ['fermenting', 'In the tank'])).toBe('In the tank');
@@ -91,7 +91,7 @@ describe('the meanings of ash_localize', () => {
     expect(p.present('fr', { type: 'locale' })).toBe('Französisch');
   });
 
-  it('gives `text(value)` a unit from its labels', () => {
+  it('gives `pm_text(value)` a unit from its labels', () => {
     const p = presenterIn('en', 'Etc/UTC');
     expect(presentText(p, fill, '1200', 'unit', ['liter'])).toBe('1,200 L');
     expect(presentText(p, fill, '0.25', 'percent', [])).toBe('25%');

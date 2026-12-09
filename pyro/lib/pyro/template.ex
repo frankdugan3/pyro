@@ -1,4 +1,98 @@
 defmodule Pyro.Template do
+  @directives [
+    %{
+      name: ":if",
+      value: "`{boolean}`",
+      on: "an element, a component, a slot entry, a fragment",
+      doc: "Renders the node only while the expression is true.",
+      example: ~S|<Spinner :if={busy} />|
+    },
+    %{
+      name: ":else",
+      value: "a flag",
+      on: "the node right after an `:if`",
+      doc: "Renders the node while the `:if` before it is false.",
+      example: ~S|<p :if={rows == []}>None yet.</p><Table :else rows={rows} />|
+    },
+    %{
+      name: ":for",
+      value: "`{item <- list}`",
+      on: "an element, a component, a slot entry, a fragment",
+      doc:
+        "Repeats the node for each item of a list. `{{item, i} <- Enum.with_index(items)}` also names the index.",
+      example: ~S|<li :for={tag <- tags}>{tag}</li>|
+    },
+    %{
+      name: ":key",
+      value: "`{expr}`",
+      on: "a node with `:for`",
+      doc: "The key of each item, so a list keeps the node of an item when the list changes.",
+      example: ~S|<li :for={item <- items} :key={item.id}>{item.name}</li>|
+    },
+    %{
+      name: ":let",
+      value: "`{variable}`",
+      on: "a slot entry",
+      doc: "Names the value that the component gives its slot (a row, an item).",
+      example: ~S|<:col :let={b} label="Batch">{b.batch_number}</:col>|
+    },
+    %{
+      name: ":part",
+      value: ~s(`"name"`),
+      on: "an element, a component",
+      doc:
+        "Names the element as a part of the component, which its styles and the design address (`data-part`). Names before the last are shared parts.",
+      example: ~S|<span :part="label">{label}</span>|
+    },
+    %{
+      name: ":concept",
+      value: "`{concept(...)}`",
+      on: "an element",
+      doc:
+        "The design concept of the element (a control, a surface), with its variant, intent and size, which give its styles.",
+      example: ~S|<button :concept={control(variant, intent, size)}>|
+    },
+    %{
+      name: ":tag",
+      value: "`{expr}`",
+      on: "an element",
+      doc: "The element's tag at run time, such as a heading's level.",
+      example: ~S|<h2 :tag={heading(level)}>{title}</h2>|
+    },
+    %{
+      name: ":keep",
+      value: ~s(`"attr ..."`),
+      on: "an element",
+      doc:
+        "Attributes that the browser owns after the first paint, which a render does not set back (a details element's `open`).",
+      example: ~S|<details :keep="open">|
+    },
+    %{
+      name: ":sr-only",
+      value: "a flag or `{boolean}`",
+      on: "an element",
+      doc:
+        "Hides the element from the screen and keeps it for assistive technology (`data-pyro-sr-only`).",
+      example: ~S|<span :sr-only>{label}</span>|
+    },
+    %{
+      name: ":no-format",
+      value: "a flag",
+      on: "an element",
+      doc:
+        "Keeps the whitespace of the element's content as written; the formatter leaves it alone.",
+      example: ~S|<pre :no-format>def  hello</pre>|
+    },
+    %{
+      name: ":on-<event>",
+      value: "`{action}`",
+      on: "an element, a component",
+      doc:
+        "Handles an event: an action of the component, or a handler of a template extension (`pm_run(...)`).",
+      example: ~S|<button :on-click={toggle}>|
+    }
+  ]
+
   @moduledoc """
   A `~PYRO` template: HEEx-like markup with typed expressions in `{...}`.
 
@@ -34,6 +128,17 @@ defmodule Pyro.Template do
     * A slot outlet: `<:slot name="leading">fallback</:slot>`, or `<:slot>`
       for the default slot. The fallback renders when the slot is empty.
 
+  ## Directives
+
+  The attributes that start with a colon. A template extension adds its
+  own, with its prefix (`:pm-read`; `Pyro.Template.Extension`), and Pyro's
+  keys add `:keys` and `:shortcut` (`Pyro.Keys`).
+
+  #{Enum.map_join(@directives, "\n", fn d -> "  * `#{d.name}` (#{d.value}, on #{d.on}) - #{d.doc} `#{d.example}`" end)}
+
+  `directives/0` lists them; `documentation/template.cheatmd` is written
+  from it (`mix pyro.gen.template_cheatsheet`).
+
   ## Whitespace
 
   Whitespace between nodes renders as in HTML (and HEEx): a run of it,
@@ -61,6 +166,116 @@ defmodule Pyro.Template do
   """
 
   defstruct nodes: [], source: "", file: nil, line: 1, column: 1, indentation: 0
+
+  @doc """
+  The core directives of a template: `%{name: ":if", value: "`{boolean}`",
+  on: "...", doc: "...", example: "..."}`, in the order of the cheatsheet.
+  """
+  def directives, do: @directives
+
+  @expressions [
+    # Logic and comparison
+    {:operator, "and", "Both booleans hold; narrows an optional value checked on its left."},
+    {:operator, "or", "Either boolean holds."},
+    {:operator, "not", "The boolean's opposite (`!` is not in Expr)."},
+    {:operator, "in",
+     "One of the literals in the list (`x in [:a, :b]`); narrows an enum. `not in` is its opposite."},
+    {:operator, "||", "The right side when the optional left side is `nil`; not on a boolean."},
+    {:operator, "==", "Two values of one type are equal."},
+    {:operator, "!=", "Two values of one type differ; `x != nil` narrows an optional value."},
+    {:operator, "<", "A number is smaller; numbers that are never `nil`."},
+    {:operator, ">", "A number is greater; numbers that are never `nil`."},
+    {:operator, "<=", "A number is smaller or equal; numbers that are never `nil`."},
+    {:operator, ">=", "A number is greater or equal; numbers that are never `nil`."},
+    {:form, "if", "A value: `if c, do: a, else: b`; without `else`, an optional one."},
+    # Numbers, text and lists
+    {:operator, "+", "The sum of two numbers that are never `nil`."},
+    {:operator, "-", "The difference of two numbers that are never `nil`."},
+    {:operator, "*", "The product of two numbers that are never `nil`."},
+    {:operator, "/", "The quotient of two numbers, a float."},
+    {:operator, "<>", "Two strings joined; strings that are never `nil`."},
+    {:operator, "++", "Two lists of one type joined."},
+    {:operator, "&", "A capture, a function of one argument (`& &1.done`)."},
+    {:form, "rem", "The remainder of an integer division."},
+    {:form, "div", "The integer division."},
+    {:form, "min", "The smaller of two numbers."},
+    {:form, "max", "The greater of two numbers."},
+    {:form, "abs", "The absolute value of a number."},
+    {:form, "Integer.to_string", "The digits of an integer."},
+    {:form, "String.to_integer", "The integer of `target_value()`, in an event's detail."},
+    {:form, "Enum.map", "Each item of a list through a function of one argument."},
+    {:form, "Enum.filter", "The items for which the function gives true."},
+    {:form, "Enum.find", "The first item for which the function gives true, or `nil`."},
+    {:form, "Enum.any?", "Whether the function gives true for some item."},
+    {:form, "Enum.all?", "Whether the function gives true for every item."},
+    {:form, "Enum.count", "The number of items."},
+    {:form, "Enum.empty?", "Whether the list has no items."},
+    {:form, "Enum.with_index", "Each item with its index, for `:for={{item, i} <- ...}`."},
+    # The component
+    {:form, "id_of", "The id of a part: the root's id and the part name."},
+    {:form, "slotted?", "Whether the slot has content."},
+    {:form, "handled?", "Whether the caller handles the event."},
+    {:form, "variant_icon", "The icon of a concept's variant, or `nil`."},
+    {:form, "variant_prefix", "The hidden text before a variant, such as \"Warning:\"."},
+    {:form, "msg", "A message of the component in the locale, with exactly its variables."},
+    {:form, "preferences", "The theme and the modes of the design."},
+    {:form, "format", "A value formatted for the locale (`format(day, :date, style: :medium)`)."},
+    {:form, "format_bytes", "A size in bytes, as \"1.2 KB\"."},
+    {:form, "format_date",
+     "An ISO day formatted for the locale, in a style (`:date`, `:long`, ...)."},
+    {:form, "format_time",
+     "Minutes since midnight formatted for the locale (`:short`, `:hour`)."},
+    {:form, "format_range", "Two days formatted as a range for the locale."},
+    {:form, "local_day", "The ISO day of a date or date-time in an IANA zone."},
+    {:form, "local_minutes", "The minutes since midnight of a date-time in an IANA zone."},
+    # Events
+    {:form, "emit", "Emits an event of the component, with exactly the keys of its detail."},
+    {:form, "controller", "Calls a function of the component's controller."},
+    {:form, "target_value", "The `value` of the bound element, in an event's detail."},
+    {:form, "target_checked",
+     "Whether the bound checkbox or radio is checked, in an event's detail."}
+  ]
+
+  @doc """
+  The operators and the forms of an expression that are not functions
+  (`Pyro.Expr.Functions.builtins/0` has those), each with a one-line doc:
+  `%{name: "and", kind: :operator, doc: "..."}`. Studio shows the doc on
+  hover; `documentation/expr.cheatmd` describes them in full.
+  """
+  def expressions do
+    for {kind, name, doc} <- @expressions, do: %{name: name, kind: kind, doc: doc}
+  end
+
+  @doc "The cheatsheet of the core directives (`documentation/template.cheatmd`)."
+  def cheatsheet do
+    cards =
+      Enum.map_join(@directives, "\n", fn d ->
+        """
+        ### `#{d.name}`
+
+        #{d.doc}
+
+        Value: #{d.value}. On #{d.on}.
+
+        ```heex
+        #{d.example}
+        ```
+        """
+      end)
+
+    """
+    # Template directives
+    <!-- Generated by `mix pyro.gen.template_cheatsheet` from `Pyro.Template.directives/0`. Do not edit. -->
+
+    The attributes of a `~PYRO` template that start with a colon. A template
+    extension adds its own with its prefix (`:pm-read`, `Pyro.Template.Extension`).
+
+    ## Directives
+    {: .col-2}
+
+    #{cards}
+    """
+  end
 
   # The inline elements of HTML, as Phoenix's HEEx formatter has them.
   @inline ~w(a abbr b bdi bdo br button cite code data del dfn em i img input ins kbd label

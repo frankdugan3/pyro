@@ -2,7 +2,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
   @moduledoc """
   The Solid lowering of the list values (`PyroManiac.Template.Ash.Lists`).
 
-  Each `:as` is a value of `pyro-maniac-solid` in the component's setup,
+  Each `:pm-bind` is a value of `pyro-maniac-solid` in the component's setup,
   before every read (the first directive of the template writes them all):
 
       const f = createFilterValue({ key: "f", fields: {...}, searches: {...} });
@@ -32,7 +32,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
   %{kind:, node:, ir:, directive:}}, reads: [{directive, node}], passed:
   %{arg => [name]}}`, with `passed` the variables that the fragment calls
   pass to each arg (`<.late f={g} />`), so a fragment's read that takes
-  `{f}` follows the FilterBar `:as="g"`.
+  `{f}` follows the FilterBar `:pm-bind="g"`.
   """
   def info(ctx) do
     pairs =
@@ -40,7 +40,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
           do: {d, node}
 
     as =
-      for {%Directive{name: :as, value: name} = d, %Component{module: m} = node} <- pairs,
+      for {%Directive{name: :bind, value: name} = d, %Component{module: m} = node} <- pairs,
           ir = ir(m),
           kind = Lists.kind(ir),
           kind != nil,
@@ -48,10 +48,12 @@ defmodule PyroManiac.Template.Ash.SolidLists do
           do: {name, %{kind: kind, node: node, ir: ir, directive: d}}
 
     urls =
-      for {%Directive{name: :url, value: name} = d, %Component{module: m} = node} <- pairs,
+      for {%Directive{name: :bind, value: name} = d, %Component{module: m} = node} <- pairs,
           is_atom(name),
+          ir = ir(m),
+          Lists.bind_kind(ir) == :value,
           into: %{},
-          do: {name, %{kind: :url, node: node, ir: ir(m), directive: d}}
+          do: {name, %{kind: :url, node: node, ir: ir, directive: d}}
 
     reads = for {%Directive{name: :read, value: %Query{}} = d, node} <- pairs, do: {d, node}
     %{as: Map.merge(urls, as), reads: reads, passed: passed_args(ctx)}
@@ -75,10 +77,10 @@ defmodule PyroManiac.Template.Ash.SolidLists do
     ctx.component.template ++ Enum.flat_map(fragments, fn {_, f} -> f.nodes end)
   end
 
-  @doc "The const of an `:as` name (`f`, `lateFilter`)."
+  @doc "The const of an `:pm-bind` name (`f`, `lateFilter`)."
   def const(name), do: Names.camel(name)
 
-  @doc "The accessor of an `:as` name in the whole template."
+  @doc "The accessor of an `:pm-bind` name in the whole template."
   def bound(name), do: %{name => const(name) <> ".value"}
 
   # The setup ---------------------------------------------------------------------
@@ -137,7 +139,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
   defp values_setup(info, ctx) do
     presenter? =
       Enum.any?(order(all_nodes(ctx)), fn
-        %Directive{extension: Ash, name: :field} -> true
+        %Directive{extension: Ash, name: name} when name in [:column, :field] -> true
         _ -> false
       end)
 
@@ -184,7 +186,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
     named = if named == [], do: [], else: [inputs: "{ " <> Enum.join(named, ", ") <> " }"]
 
     presets =
-      case Enum.find(a.node.ext, &(&1.name == :presets)) do
+      case Enum.find(a.node.ext, &(&1.name == :"saved-filters")) do
         %Directive{value: value} -> presets_options(value)
         nil -> []
       end
@@ -210,7 +212,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
     {lines, ["createFilterValue"]}
   end
 
-  # `:url`: the value when the URL has none is the first tab's (the `value`
+  # `:pm-bind`: the value when the URL has none is the first tab's (the `value`
   # of the component's first child that has one); `values`, the children's
   # values in order, place the commands Next view and Previous view.
   defp value_setup(name, %{kind: :url} = a, _info, _ctx) do
@@ -247,21 +249,21 @@ defmodule PyroManiac.Template.Ash.SolidLists do
 
     sort =
       for s <- a.node.slots,
-          %Directive{name: :field, value: %{sortable: true} = f} <-
-            Enum.filter(s.ext, &(&1.name == :field)),
+          %Directive{name: :column, value: %{sortable: true} = f} <-
+            Enum.filter(s.ext, &(&1.name == :column)),
           sorted?,
           do:
             "#{Jason.encode!(entry_text(s, "id") || Atom.to_string(f.field))}: #{Jason.encode!(f.client)}"
 
     optional =
       for s <- a.node.slots,
-          %Directive{name: :show, value: {:show, :optional}} <-
-            Enum.filter(s.ext, &(&1.name == :show)),
+          %Directive{name: :visibility, value: {:visibility, :optional}} <-
+            Enum.filter(s.ext, &(&1.name == :visibility)),
           id = entry_text(s, "id"),
           id != nil,
           do: Jason.encode!(id)
 
-    select? = Enum.any?(a.node.ext, &(&1.name == :select))
+    select? = Enum.any?(a.node.ext, &(&1.name == :selectable))
 
     # The ids of the columns, in the template's order: the user's order
     # (`column_move`) starts from it.
@@ -323,13 +325,13 @@ defmodule PyroManiac.Template.Ash.SolidLists do
      ), ["createSortValue"]}
   end
 
-  # `:facets` on a FilterBar with the condition editor: the editor counts the
+  # `:pm-search-counts` on a FilterBar with the condition editor: the editor counts the
   # values of a field when it opens, by the aggregate of the read that takes
-  # the filter (`:facets` checks that it has one).
+  # the filter (`:pm-search-counts` checks that it has one).
   defp editor_facets(false, _name, _node, _info), do: []
 
   defp editor_facets(true, name, node, info) do
-    with true <- Enum.any?(node.ext, &(&1.name == :facets)),
+    with true <- Enum.any?(node.ext, &(&1.name == :"search-counts")),
          {:ok, resource, rpc} <- aggregate_read(name, info) do
       [
         facets: "{ action: #{Jason.encode!(rpc)}, resource: #{Jason.encode!(inspect(resource))} }"
@@ -351,7 +353,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
     end
   end
 
-  # `:presets="client"`, or `"server MyApp.FilterPreset"`: the RPC functions
+  # `:pm-saved-filters="client"`, or `"server MyApp.FilterPreset"`: the RPC functions
   # of the preset resource's actions.
   defp presets_options(:client), do: [presets: Jason.encode!("client")]
 
@@ -369,9 +371,9 @@ defmodule PyroManiac.Template.Ash.SolidLists do
   defp presets_options(_other), do: []
 
   @doc """
-  Lowers `:facets` on a FilterBar with `:as`: one call of the aggregate
+  Lowers `:pm-search-counts` on a FilterBar with `:pm-bind`: one call of the aggregate
   action of the first read that takes the filter counts the records of
-  each quick search (a `:where` without input) with the rest of the
+  each quick search (a `:pm-where` without input) with the rest of the
   filter, and fills each search entry's `count`.
 
       const facetsL4C9 = createAggregate({
@@ -382,7 +384,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
   """
   def lower_facets(%Directive{} = d, %Component{} = node, ctx) do
     info = Map.get(ctx, :lists) || info(ctx)
-    %Directive{value: as} = Enum.find(node.ext, &(&1.name == :as))
+    %Directive{value: as} = Enum.find(node.ext, &(&1.name == :bind))
     {resource, rpc} = facets_read!(d, as, info, ctx)
     name = PyroManiac.Template.Ash.Solid.const(d)
     f = const(as)
@@ -456,7 +458,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
           path: [:component, :template],
           location: Pyro.Dsl.Error.source_location(ctx[:file] || "nofile", d.line, d.column),
           why:
-            "`:facets` counts the searches over the read that takes `{#{as}}`, and none that is open to grouped numbers does.",
+            "`:pm-search-counts` counts the searches over the read that takes `{#{as}}`, and none that is open to grouped numbers does.",
           fix:
             "filter a read by it (`where {#{as}}`) and add `aggregate? true` to that read's `expose`."
         )
@@ -628,7 +630,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
 
   defp editor_ts(_f), do: []
 
-  # The `:as` names of a read's `{name}` filters: in a fragment, the names
+  # The `:pm-bind` names of a read's `{name}` filters: in a fragment, the names
   # that its calls pass to the arg.
   defp filter_names(%Query{where: w}, info) do
     w
@@ -659,7 +661,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
     end)
   end
 
-  # The `:as` name of a name in a read: in a fragment, an arg is the `:as`
+  # The `:pm-bind` name of a name in a read: in a fragment, an arg is the `:pm-bind`
   # variable that its calls pass (`<.late table={t} />`).
   defp as_name(nil, _info), do: nil
 
@@ -670,7 +672,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
     end
   end
 
-  @doc "The `:as` name of a sort hole `{table.sort}` (a table) or `{s}` (a SortMenu), or nil."
+  @doc "The `:pm-bind` name of a sort hole `{table.sort}` (a table) or `{s}` (a SortMenu), or nil."
   def sort_name({:hole, %Expr{typed: {:field, _, {tag, _, name}, :sort}}, _})
       when tag in [:var, :arg],
       do: name
@@ -691,7 +693,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
 
   # The wiring of the component -----------------------------------------------------
 
-  @doc "Lowers `:as`: the component's declared prop and events read and set the value."
+  @doc "Lowers `:pm-bind`: the component's declared prop and events read and set the value."
   def lower_as(%Directive{value: name}, node, ctx) do
     info = Map.get(ctx, :lists) || info(ctx)
 
@@ -703,7 +705,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
   end
 
   @doc """
-  Lowers `:url`: the component's `list_value :selected` prop reads the
+  Lowers `:pm-bind`: the component's `list_value :selected` prop reads the
   value, and its event sets it (`selected={tab.value()}
   onSelect={tab.from("id")}`, the detail's field).
   """
@@ -804,7 +806,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
   # A filter: the value and its events; a chip (the family's member with a
   # `value` and a `label`) for each condition and group at the top of the
   # filter; when the component sends `add` and `chip_edit` and has an
-  # `editor` slot, the condition editor in that slot; and with `:presets`,
+  # `editor` slot, the condition editor in that slot; and with `:pm-saved-filters`,
   # the presets of a component with `list_value :presets` (PresetMenu) in
   # its slots.
   defp wire_filter(c, node, a, ctx) do
@@ -819,7 +821,9 @@ defmodule PyroManiac.Template.Ash.SolidLists do
     node = put_attrs(node, Enum.map(attrs, fn {k, t} -> attr(k, t, node) end))
 
     node =
-      if Enum.any?(node.ext, &(&1.name == :presets)), do: wire_presets(c, node), else: node
+      if Enum.any?(node.ext, &(&1.name == :"saved-filters")),
+        do: wire_presets(c, node),
+        else: node
 
     {node, chip_imports} =
       case chip_member(a.ir) do
@@ -1023,7 +1027,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
   defp wire(:table, c, node, a, info) do
     sort = Lists.lv(a.ir, :sort)
     selection = Lists.lv(a.ir, :selection)
-    select? = Enum.any?(node.ext, &(&1.name == :select))
+    select? = Enum.any?(node.ext, &(&1.name == :selectable))
     sorted? = sort != nil and sort_referenced?(a.directive.value, info)
 
     attrs =
@@ -1089,7 +1093,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
   end
 
   @doc """
-  The rows of a DataTable with `:as` and `:select`, with their `selected`
+  The rows of a DataTable with `:pm-bind` and `:pm-selectable`, with their `selected`
   field: the read lowers this, once it took the fields that the rows need
   from the plain `rows={...}`.
   """
@@ -1129,7 +1133,7 @@ defmodule PyroManiac.Template.Ash.SolidLists do
     slots =
       Enum.map(node.slots, fn
         %SlotEntry{name: ^slot} = s ->
-          case Enum.find(s.ext, &match?(%Directive{name: :field, value: %{sortable: true}}, &1)) do
+          case Enum.find(s.ext, &match?(%Directive{name: :column, value: %{sortable: true}}, &1)) do
             nil -> s
             %Directive{value: f} -> sort_entry(s, f, c, entry, fields)
           end
@@ -1155,10 +1159,10 @@ defmodule PyroManiac.Template.Ash.SolidLists do
     put_attrs(s, Enum.map(extra, fn {k, t} -> attr(k, t, s) end))
   end
 
-  # `:field` cells ----------------------------------------------------------------
+  # `:pm-column` cells ----------------------------------------------------------------
 
   @doc """
-  Lowers `:field`: an entry without content shows the field's value,
+  Lowers `:pm-column`: an entry without content shows the field's value,
   formatted by its type. With a library component of the app for it, a
   date-time is a `Time` (`display: :date`), and the files of an attachment
   (AshStorage `has_many_attached`) are `AttachmentBadge`s.
@@ -1307,12 +1311,12 @@ defmodule PyroManiac.Template.Ash.SolidLists do
   defp format_type(_, _), do: "string"
 
   @doc """
-  The paths that the `:field` columns of a component read of its rows:
+  The paths that the `:pm-column` columns of a component read of its rows:
   the field, a relationship's label, or the files of an attachment.
   """
   def field_paths(%Component{slots: slots}) do
     for s <- slots,
-        %Directive{name: :field, value: %{field: field} = f} <- s.ext,
+        %Directive{name: :column, value: %{field: field} = f} <- s.ext,
         not content?(s) or f.kind not in [:relationship, :attachments],
         path <- field_paths(f.kind, field),
         do: path
@@ -1442,10 +1446,10 @@ defmodule PyroManiac.Template.Ash.SolidLists do
     filters ++ sorts
   end
 
-  # The `:as` name of a DataTable with `:select`, or nil.
+  # The `:pm-bind` name of a DataTable with `:pm-selectable`, or nil.
   defp selected_table(%Component{ext: ext}, info) do
-    with %Directive{value: n} <- Enum.find(ext, &(&1.name == :as)),
-         true <- Enum.any?(ext, &(&1.name == :select)),
+    with %Directive{value: n} <- Enum.find(ext, &(&1.name == :bind)),
+         true <- Enum.any?(ext, &(&1.name == :selectable)),
          %{kind: :table} <- info.as[n] do
       n
     else

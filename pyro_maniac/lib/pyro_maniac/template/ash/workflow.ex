@@ -1,10 +1,10 @@
 defmodule PyroManiac.Template.Ash.Workflow do
   @moduledoc """
-  The check of `:workflow` (`PyroManiac.Template.Ash`): the states of a
+  The check of `:pm-workflow` (`PyroManiac.Template.Ash`): the states of a
   record's state machine (AshStateMachine, or AshWorkflow, which builds on
   it) as the steps of a Steps.
 
-      <Steps label="Status" :workflow={recipe} />
+      <Steps label="Status" :pm-workflow={recipe} />
 
   The check writes one Step for each state of the main line
   (`PyroManiac.Workflow.line/3`): the states before the record's state are
@@ -13,7 +13,7 @@ defmodule PyroManiac.Template.Ash.Workflow do
   the state that leads to it, and the line's states after that one hide.
   Each Step's label is the state's label (an enum's `label/1`, else the
   state in words). The template reads the record's state, so every read of
-  the record loads it. The actions stay the template's (`:run` hides the
+  the record loads it. The actions stay the template's (`:pm-run` hides the
   transitions that the state does not allow).
   """
 
@@ -22,7 +22,7 @@ defmodule PyroManiac.Template.Ash.Workflow do
 
   defp err(%{line: l, column: c}, message), do: %{line: l, column: c, message: message}
 
-  @doc "Checks `:workflow={record}` on a Steps."
+  @doc "Checks `:pm-workflow={record}` on a Steps."
   def check(%Directive{value: {:workflow, _resource}}, node, _env), do: {:ok, node}
 
   def check(%Directive{value: %Expr{} = e} = d, %Component{} = node, env) do
@@ -53,7 +53,7 @@ defmodule PyroManiac.Template.Ash.Workflow do
        [
          err(
            d,
-           "`:workflow` takes a record, on a Steps: `<Steps label=\"Status\" :workflow={recipe} />`."
+           "`:pm-workflow` takes a record, on a Steps: `<Steps label=\"Status\" :pm-workflow={recipe} />`."
          )
        ]}
 
@@ -135,14 +135,14 @@ defmodule PyroManiac.Template.Ash.Workflow do
          [
            err(
              d,
-             "`:workflow` fills the steps of a Steps; #{name} has no member with a `value` and a `status`."
+             "`:pm-workflow` fills the steps of a Steps; #{name} has no member with a `value` and a `status`."
            )
          ]}
   end
 
   defp no_steps(d, node, member) do
     if Enum.any?(node.children, &match?(%Component{module: ^member}, &1)),
-      do: {:error, [err(d, "`:workflow` writes the steps; remove the Step children.")]},
+      do: {:error, [err(d, "`:pm-workflow` writes the steps; remove the Step children.")]},
       else: :ok
   end
 
@@ -160,7 +160,7 @@ defmodule PyroManiac.Template.Ash.Workflow do
          [
            err(
              d,
-             "`:workflow` takes a record of a resource: the record of a `:get` (`:workflow={recipe}`)."
+             "`:pm-workflow` takes a record of a resource: the record of a `:pm-get` (`:pm-workflow={recipe}`)."
            )
          ]}
 

@@ -19,36 +19,36 @@ defmodule BreweryWeb.SuppliersPage do
     template ~PYRO"""
     <div>
       <PageHeader title="Suppliers">
-        <:meta><AvatarStack :presence={:page} /></:meta>
+        <:meta><AvatarStack :pm-presence={:page} /></:meta>
         <:actions>
-          <Button :run={create(Supplier)} :open="modal" variant={:solid} :shortcut="new_supplier: N">New supplier</Button>
+          <Button :pm-run={create(Supplier)} :pm-open-in="modal" variant={:solid} :shortcut="new_supplier: N">New supplier</Button>
         </:actions>
       </PageHeader>
-      <FilterBar :as="f" :facets>
-        <:search name="by_name" label="Supplier name" placeholder="Malt" :where="contains(name, {input})" />
-        <:search name="active" label="Active" :where="active == true" />
+      <FilterBar :pm-bind="f" :pm-search-counts>
+        <:search name="by_name" label="Supplier name" placeholder="Malt" :pm-where="contains(name, {input})" />
+        <:search name="active" label="Active" :pm-where="active == true" />
       </FilterBar>
-      <DataTable label="Suppliers" :as="table"
-        :read="suppliers <- Supplier.read where {f} sort {table.sort}, name page 25"
-        :realtime="create prepend, update replace, destroy remove">
-        <:col :field={:name} :let={s} label="Supplier" :show="always">
-          <Link :to="SupplierPage(id: {s.id})" :open="modal">{s.name}</Link>
-          <AvatarStack :presence={s} />
+      <DataTable label="Suppliers" :pm-bind="table"
+        :pm-read="suppliers <- Supplier.read where {f} sort {table.sort}, name page 25"
+        :pm-realtime="create prepend, update replace, destroy remove">
+        <:col :pm-column={:name} :let={s} label="Supplier" :pm-visibility="always">
+          <Link :pm-to="SupplierPage(id: {s.id})" :pm-open-in="modal">{s.name}</Link>
+          <AvatarStack :pm-presence={s} />
         </:col>
-        <:col :field={:code} />
-        <:col :field={:country} />
-        <:col :field={:rating} :let={s}>
+        <:col :pm-column={:code} />
+        <:col :pm-column={:country} />
+        <:col :pm-column={:rating} :let={s}>
           <span :if={s.rating != nil}>{s.rating} / 5</span>
         </:col>
-        <:col :field={:ingredient_count} label="Ingredients" />
-        <:col :field={:contact_email} label="Email" :show="optional" />
-        <:col :field={:phone} :show="optional" />
-        <:col :field={:active} :let={s} :show="optional">
+        <:col :pm-column={:ingredient_count} label="Ingredients" />
+        <:col :pm-column={:contact_email} label="Email" :pm-visibility="optional" />
+        <:col :pm-column={:phone} :pm-visibility="optional" />
+        <:col :pm-column={:active} :let={s} :pm-visibility="optional">
           <Badge variant={if s.active, do: :success, else: :neutral}>{if s.active, do: "Active", else: "Inactive"}</Badge>
         </:col>
         <:row_actions :let={s}>
           <Menu label={"Actions for " <> s.name} icon_only size={:sm}>
-            <MenuItem value="edit" icon="edit" :run={update(s)} :open="modal">Edit</MenuItem>
+            <MenuItem value="edit" icon="edit" :pm-run={update(s)} :pm-open-in="modal">Edit</MenuItem>
           </Menu>
         </:row_actions>
       </DataTable>

@@ -57,6 +57,22 @@ defmodule Pyro.Studio.MCP.Tools do
      ]}
   end
 
+  @doc """
+  The directives, handlers and functions that a template can write
+  (`Pyro.Studio.Directives`), those whose name starts with `prefix` when
+  given.
+  """
+  def list_directives(args \\ %{}) do
+    prefix = args[:prefix] || ""
+
+    entries =
+      for e <- Pyro.Studio.Directives.all(), String.starts_with?(e.name, prefix) do
+        e |> Map.update!(:kind, &Atom.to_string/1) |> Map.reject(fn {_k, v} -> is_nil(v) end)
+      end
+
+    {:ok, [{:json, %{directives: entries}}]}
+  end
+
   @doc "The DSL source and an IR summary of one component."
   def get_component(args) do
     with {:ok, c} <- fetch_component(args[:component]) do

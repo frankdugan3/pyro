@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+#MISE description="Report every outdated Hex and npm package of every project, direct and transitive"
+#
+# `mix hex.outdated --all --json` and `npm outdated --all --json` of each
+# project (`.projects.sh`), as one table: the project, the package, the
+# version installed (locked), the latest, whether the requirements allow it,
+# and what requires the package. Exits non-zero only when a report failed.
+set -uo pipefail
+source "$(dirname "$0")/.projects.sh"
+
+rows=$(mktemp)
+errors=$(mktemp)
+trap 'rm -f "$rows" "$errors"' EXIT
+failed=()
+
+# A report that is not the JSON it should be: the last lines of its errors.
+fail() {
+  failed+=("$1")
+  failed+=("$(tail -n 3 "$errors" | while IFS= read -r line; do echo "    $line"; done)")
+}
+
+for dir in "${mix_projects[@]}"; do
+  echo "Checking hex: $dir" >&2
+  # Exit 1 means "something is outdated"; the JSON says what.
+  json=$(cd "$dir" && mix hex.outdated --all --json 2>"$errors")
+  if ! jq -e 'type == "array"' >/dev/null 2>&1 <<<"$json"; then
+    fail "hex: $dir"
+    continue
+  fi
+  jq -c --arg project "$dir" '
+    .[] | select(.outdated) | {
+      kind: "hex",
+      project: $project,
+      package,
+      current: .lock_version,
+      latest: .latest_version,
+      status: (if all(.requirements[]; .up_to_date) then "update possible" else "requirement blocks" end),
+      via: ([.requirements[].source] | unique | join(", "))
+    }' <<<"$json" >>"$rows"
+done
+
+for dir in "${npm_projects[@]}"; do
+  echo "Checking npm: $dir" >&2
+  # An object of packages; a package that several dependents hold at
+  # different versions has an array of entries. An entry without `current`
+  # is an optional peer that is not installed (vite's `terser`), not outdated.
+  json=$(npm --prefix "$dir" outdated --all --json 2>"$errors")
+  if ! jq -e 'type == "object" and (has("error") | not)' >/dev/null 2>&1 <<<"$json"; then
+    fail "npm: $dir"
+    continue
+  fi
+  jq -c --arg project "$dir" '
+    to_entries[]
+    | .key as $package
+    | [.value | if type == "array" then .[] else . end | select(.current != null)]
+    | select(length > 0)
+    | group_by([.current, .wanted, .latest])[]
+    | {
+        kind: "npm",
+        project: $project,
+        package: $package,
+        current: .[0].current,
+        latest: .[0].latest,
+        status: (if .[0].wanted != .[0].current then "update possible" else "requirement blocks" end),
+        via: ([.[].dependent // empty] | unique | join(", "))
+      }' <<<"$json" >>"$rows"
+done
+
+echo >&2
+if [[ -s $rows ]]; then
+  jq -rs 'sort_by(.kind, .project, .package)[] | [.kind, .project, .package, .current, .latest, .status, (.via | select(. != "") // "-")] | @tsv' "$rows" |
+    column --table --separator $'\t' --output-separator '  ' \
+      --table-columns KIND,PROJECT,PACKAGE,CURRENT,LATEST,STATUS,VIA
+  echo
+  jq -rs '
+    group_by(.kind, .project)[]
+    | "\(.[0].kind) \(.[0].project): \(length) outdated, \(map(select(.status == "update possible")) | length) can update within the requirements"' "$rows"
+else
+  echo "Nothing is outdated."
+fi
+
+if ((${#failed[@]})); then
+  echo
+  echo "These reports failed:"
+  printf '  %s\n%s\n' "${failed[@]}"
+  exit 1
+fi

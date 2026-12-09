@@ -1,5 +1,5 @@
 // The comments on a record, its activity and the user's notifications:
-// the runtime of `:comments`, `:activity` and `:notifications`
+// the runtime of `:pm-comments`, `:pm-activity` and `:pm-notifications`
 // (PyroManiac.Template.Ash.Collab). Each reads through the RPC functions of
 // its resource with `createRead`, follows its resource on the component's
 // channel (a change reads again; the policies of the read apply), and runs
@@ -216,7 +216,7 @@ function commentFiles(value: unknown, a: CommentAttachments): NonNullable<Commen
 }
 
 /**
- * `:comments`: the thread of a record, the people to mention (read on the
+ * `:pm-comments`: the thread of a record, the people to mention (read on the
  * server for each `@` query of the composer), and the handlers of the
  * composer.
  */
@@ -471,7 +471,7 @@ export function commentEvents(
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** `:comments` on a Timeline: the comments of a record as events. */
+/** `:pm-comments` on a Timeline: the comments of a record as events. */
 export function createCommentEvents(options: CommentEventsOptions) {
   const m = messages();
 
@@ -497,10 +497,10 @@ export function createCommentEvents(options: CommentEventsOptions) {
   };
 }
 
-/** A tracked field of a versioned resource: its label, and how its values show (`text(value)`). */
+/** A tracked field of a versioned resource: its label, and how its values show (`pm_text(value)`). */
 export interface ActivityField {
   label: string;
-  /** The kind of `text(value)` (`enum`, `date`, `unit`, ...); `ref` names the field without its value (a `belongs_to` key). */
+  /** The kind of `pm_text(value)` (`enum`, `date`, `unit`, ...); `ref` names the field without its value (a `belongs_to` key). */
   kind: string;
   labels: string[];
 }
@@ -746,7 +746,7 @@ export function activityEvents(
   return [...events, ...fileEvents, ...commentEvents(comments, m.m)].sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** `:activity` on a Timeline: the versions (AshPaperTrail), the files (AshStorage) and the comments of a record as events. */
+/** `:pm-activity` on a Timeline: the versions (AshPaperTrail), the files (AshStorage) and the comments of a record as events. */
 export function createActivity(options: ActivityOptions) {
   const pyro = usePyro();
   const m = pyro ? messagesOf((msgid, values) => pyro.t(msgid, values)) : englishMessages;
@@ -897,7 +897,7 @@ export function notificationUrl(
   return typeof url === 'string' && url.startsWith('/') ? url : null;
 }
 
-/** `:notifications`: the user's unread notifications, newest first. */
+/** `:pm-notifications`: the user's unread notifications, newest first. */
 export function createNotifications(options: NotificationsOptions) {
   const pyro = usePyro();
   const m = messages();

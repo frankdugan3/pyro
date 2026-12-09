@@ -34,7 +34,7 @@ defmodule PyroManiac.GettextTest do
       msgids: msgids
     } do
       # `PyroManiac.Fixtures.AppBatchActions`: text content of buttons, a
-      # text prop (`label`, `text?: true`) and a question (`:confirm`).
+      # text prop (`label`, `text?: true`) and a question (`:pm-confirm`).
       assert "Back" in msgids
       assert "Dump" in msgids
       assert "Brew date" in msgids

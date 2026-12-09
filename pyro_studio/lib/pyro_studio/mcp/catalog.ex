@@ -322,6 +322,22 @@ defmodule Pyro.Studio.MCP.Catalog do
       }
     },
     %{
+      name: "list_directives",
+      description:
+        "Lists the directives that a ~PYRO template can write: Pyro's own (:if, :for, :part...) and those of the\ntemplate extensions of the app, as written with their prefix (:pm-read), with their handlers (pm_run(...))\nand functions (pm_text(...)). Each has its doc, where it goes, its extension, and the module that documents it.\nUse it to complete or check a directive's name.",
+      fun: :list_directives,
+      input_schema: %{
+        "$schema" => "https://json-schema.org/draft/2020-12/schema",
+        "properties" => %{
+          "prefix" => %{
+            "description" => "Only the names that start with this text (\":pm-r\", \"pm_\")",
+            "type" => "string"
+          }
+        },
+        "type" => "object"
+      }
+    },
+    %{
       name: "list_components",
       description:
         "Lists every Pyro component with its tag, module, source file, compile status and story names.",

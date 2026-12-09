@@ -11,7 +11,7 @@ defmodule PyroManiac.FormFragment do
           form_fragment Batch, actions: [:create, :update], as: :form
 
           template ~PYRO\"\"\"
-          <TextInput :field={:batch_number} />
+          <TextInput :pm-field={:batch_number} />
           <Section :if={form.stage != :planned} title="Measures">...</Section>
           \"\"\"
         end
@@ -19,12 +19,12 @@ defmodule PyroManiac.FormFragment do
 
   The component gets the required prop `as` (default `form`): the form's
   current values (`PyroManiac.Template.Ash.Actions.form_type/2`), which
-  its template reads (`form.stage`) and whose inputs `:field` fills. A
-  `:form` passes its values to each form fragment inside it; `:run` with
-  `:form-fragment={MyAppWeb.BatchFields}` renders it in the action's form.
+  its template reads (`form.stage`) and whose inputs `:pm-field` fills. A
+  `:pm-form` passes its values to each form fragment inside it; `:pm-run` with
+  `:pm-run-form={MyAppWeb.BatchFields}` renders it in the action's form.
 
   The values hold the inputs that every one of `actions` takes, so a
-  `:field` that one of them does not take is an error that names it. A
+  `:pm-field` that one of them does not take is an error that names it. A
   Steps in the template is the steps of the form around it.
   """
 
@@ -36,7 +36,7 @@ defmodule PyroManiac.FormFragment do
       name: :form_fragment,
       describe: """
       Makes the component a form fragment of actions of a resource: it gets
-      the prop `as` (the form's values), and `:field` fills its inputs.
+      the prop `as` (the form's values), and `:pm-field` fills its inputs.
       """,
       examples: ["form_fragment Batch, actions: [:create, :update], as: :form"],
       target: __MODULE__,

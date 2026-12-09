@@ -2,7 +2,7 @@ defmodule Brewery.Production.BatchVersionMixin do
   @moduledoc """
   What the version resource of a batch (`Brewery.Production.Batch.Version`,
   AshPaperTrail) adds: the surface that a batch's activity reads
-  through RPC (`:activity`), and its TypeScript name.
+  through RPC (`:pm-activity`), and its TypeScript name.
   """
 
   @doc false

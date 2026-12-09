@@ -642,15 +642,103 @@ defmodule Pyro.Template.Parser do
 
   # A directive of an extension, parsed by its syntax.
   defp ext_directive(%Attr{name: name} = a, nil, d, plain, state) do
+    case Extension.renamed(state.extensions, name) do
+      nil -> unknown_directive(a, d, plain, state)
+      message -> {d, plain, error_at(state, a, message)}
+    end
+  end
+
+  defp ext_directive(%Attr{} = a, {ext, spec}, d, plain, state),
+    do: known_directive(a, {ext, spec}, d, plain, state)
+
+  @core_directives ~w(:if :else :for :key :let :part :concept :tag :keep :sr-only :no-format)
+
+  # An unknown directive: the directives there are, then the closest names
+  # of Pyro's and of the template's extensions ("Did you mean").
+  defp unknown_directive(%Attr{name: name} = a, d, plain, state) do
+    suggestions = closest_directives(name, state.extensions)
+
     {d, plain,
      error_at(
        state,
        a,
-       "`#{name}` is not a Pyro attribute. They are `:if`, `:else`, `:for`, `:key`, `:let`, `:part`, `:concept`, `:tag`, `:keep`, `:sr-only`, `:no-format` and `:on-<event>`#{extension_names(state.extensions)}."
+       "`#{name}` is not a Pyro attribute. They are `:if`, `:else`, `:for`, `:key`, `:let`, `:part`, `:concept`, `:tag`, `:keep`, `:sr-only`, `:no-format` and `:on-<event>`#{extension_names(state.extensions)}." <>
+         did_you_mean(suggestions)
      )}
   end
 
-  defp ext_directive(%Attr{} = a, {ext, spec}, d, plain, state) do
+  # Names compare without their prefixes, which every directive of an
+  # extension shares: `:pm-olumn` finds `:pm-column` (not `:pm-run`), and a
+  # name without its prefix finds it too (`:colum`, `:read` for `:pm-read`).
+  defp closest_directives(":" <> written, extensions) do
+    known =
+      Enum.map(@core_directives, &{&1, String.trim_leading(&1, ":")}) ++
+        Extension.attr_names(extensions)
+
+    prefixes =
+      for {":" <> attr, bare} <- known,
+          attr != bare,
+          uniq: true,
+          do: String.replace_suffix(attr, bare, "")
+
+    bare =
+      Enum.find_value(
+        prefixes,
+        written,
+        &(String.starts_with?(written, &1) && String.replace_prefix(written, &1, ""))
+      )
+
+    # Close: a few edits away (one for a short name, a swap of two letters
+    # is one), or alike by Jaro, which forgives more in a long name.
+    known
+    |> Enum.map(fn {name, b} -> {name, edits(bare, b), String.jaro_distance(bare, b)} end)
+    |> Enum.filter(fn {_, edits, jaro} ->
+      edits <= max(1, div(String.length(bare), 4)) or jaro >= 0.8
+    end)
+    |> Enum.sort_by(fn {name, edits, jaro} -> {edits, -jaro, name} end)
+    |> Enum.take(3)
+    |> Enum.map(&elem(&1, 0))
+  end
+
+  # The edits between two names: a letter added, removed, changed, or two
+  # neighbours swapped (the optimal string alignment distance).
+  defp edits(a, b) do
+    a = String.graphemes(a)
+    b = String.graphemes(b)
+    width = length(b)
+
+    {last, _} =
+      a
+      |> Enum.with_index(1)
+      |> Enum.reduce({Enum.to_list(0..width), nil}, fn {ca, i}, {prev, prev2} ->
+        row =
+          b
+          |> Enum.with_index(1)
+          |> Enum.reduce([i], fn {cb, j}, [left | _] = acc ->
+            cost = if ca == cb, do: 0, else: 1
+            best = Enum.min([left + 1, Enum.at(prev, j) + 1, Enum.at(prev, j - 1) + cost])
+
+            best =
+              if prev2 && i > 1 && j > 1 && ca == Enum.at(b, j - 2) && Enum.at(a, i - 2) == cb,
+                do: min(best, Enum.at(prev2, j - 2) + 1),
+                else: best
+
+            [best | acc]
+          end)
+          |> Enum.reverse()
+
+        {row, prev}
+      end)
+
+    List.last(last)
+  end
+
+  defp did_you_mean([]), do: ""
+
+  defp did_you_mean(names),
+    do: "\n\n  Did you mean:\n" <> Enum.map_join(names, "\n", &"    * `#{&1}`")
+
+  defp known_directive(%Attr{} = a, {ext, spec}, d, plain, state) do
     at = %{line: a.line, column: a.column}
     directive = %Directive{name: spec.name, extension: ext, line: a.line, column: a.column}
 
@@ -704,6 +792,7 @@ defmodule Pyro.Template.Parser do
   defp ext_value(syntax, %Attr{value: {:string, text}} = a, directive, state) do
     ctx = %{
       name: directive.name,
+      attr: Extension.attr_name(directive),
       text: text,
       file: state.file,
       line: a.value_line,
@@ -748,15 +837,14 @@ defmodule Pyro.Template.Parser do
 
     {ok, bad} =
       Enum.split_with(ext, fn %Directive{} = dir ->
-        {_, spec} = Extension.lookup([dir.extension], Atom.to_string(dir.name))
-        kind in spec.on
+        kind in Extension.spec(dir.extension, dir.name).on
       end)
 
     state =
       Enum.reduce(bad, state, fn dir, state ->
-        {_, spec} = Extension.lookup([dir.extension], Atom.to_string(dir.name))
+        spec = Extension.spec(dir.extension, dir.name)
         where = Enum.map_join(spec.on, " or ", &kind_name/1)
-        error_at(state, dir, "`:#{dir.name}` goes on #{where}.")
+        error_at(state, dir, "`#{Extension.attr_name(dir)}` goes on #{where}.")
       end)
 
     {if(kind, do: %{node | ext: ok}, else: node), state}

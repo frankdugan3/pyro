@@ -1,11 +1,11 @@
 defmodule PyroManiac.Fixtures.Stack do
   @moduledoc false
-  # Users as one image: `:presence` fills its collection and its label.
+  # Users as one image: `:pm-presence` fills its collection and its label.
   use Pyro.Component, design: "test/support/template/design.json"
 
   component :fixture_stack do
     description "Users."
-    guide("A component with a collection of users, for the tests of `:presence`.")
+    guide("A component with a collection of users, for the tests of `:pm-presence`.")
 
     prop(:label, :string, text?: true, required?: true, doc: "The users, named.")
 
@@ -24,12 +24,12 @@ end
 
 defmodule PyroManiac.Fixtures.Shell do
   @moduledoc false
-  # A shell: `:navigation` fills its `nav` slot.
+  # A shell: `:pm-navigation` fills its `nav` slot.
   use Pyro.Component, design: "test/support/template/design.json"
 
   component :fixture_shell do
     description "A shell."
-    guide("A component with a `nav` slot, for the tests of `:navigation`.")
+    guide("A component with a `nav` slot, for the tests of `:pm-navigation`.")
 
     slot(:nav, doc: "The menu.")
     slot(:inner_block, doc: "The page.")
@@ -42,12 +42,12 @@ end
 
 defmodule PyroManiac.Fixtures.PhoneShell do
   @moduledoc false
-  # A shell with a phone menu: `:navigation` keeps `menu_open`.
+  # A shell with a phone menu: `:pm-navigation` keeps `menu_open`.
   use Pyro.Component, design: "test/support/template/design.json"
 
   component :fixture_phone_shell do
     description "A shell with a phone menu."
-    guide("A component with a `nav` slot and `menu_open`, for the tests of `:navigation`.")
+    guide("A component with a `nav` slot and `menu_open`, for the tests of `:pm-navigation`.")
 
     prop(:menu_open, :boolean, default: false, doc: "The menu shows.")
     slot(:nav, doc: "The menu.")

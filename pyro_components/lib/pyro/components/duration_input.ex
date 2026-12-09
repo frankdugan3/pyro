@@ -53,7 +53,15 @@ defmodule Pyro.Components.DurationInput do
       doc: "The user changed the number or the unit: the amount (none when empty) and the unit."
 
     form_field name: :name, errors: :errors
-    field on: :amount, frame: Pyro.Components.Field
+
+    field :amount do
+      frame Pyro.Components.Field
+      view Pyro.Components.Value
+
+      display do
+        if amount == nil, do: nil, else: Integer.to_string(amount) <> " " <> msg(unit_key(unit))
+      end
+    end
 
     helper :iso do
       arg :amount, :integer

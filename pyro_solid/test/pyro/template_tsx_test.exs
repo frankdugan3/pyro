@@ -94,6 +94,9 @@ defmodule Pyro.Emitter.Solid.TemplateTsxTest do
     use Pyro.Template.Extension
 
     @impl true
+    def prefix, do: "tr"
+
+    @impl true
     def directives, do: []
 
     @impl true
@@ -126,16 +129,16 @@ defmodule Pyro.Emitter.Solid.TemplateTsxTest do
 
   # The directives of a template extension (`Pyro.Test.Extension`, in
   # pyro's test support): the binding `count` is an accessor, read before
-  # its declaration; `:as` and `:keymap` add setup lines and an import
-  # (merged with Solid's), and `:keymap` an attribute.
+  # its declaration; `:t-as` and `:t-keymap` add setup lines and an import
+  # (merged with Solid's), and `:t-keymap` an attribute.
   test "a template with the directives of an extension" do
     opts = [props: [noun: :string], extensions: [Pyro.Test.Extension]]
 
     {:ok, nodes} =
       Parser.parse(
         ~S"""
-        <p :if={count > 0} :keymap="Enter -> count + 1  # Next {noun}">{count}</p>
-        <Badge label="x" :as="count" />
+        <p :if={count > 0} :t-keymap="Enter -> count + 1  # Next {noun}">{count}</p>
+        <Badge label="x" :t-as="count" />
         """,
         extensions: [Pyro.Test.Extension]
       )

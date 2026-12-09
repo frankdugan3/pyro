@@ -22,7 +22,9 @@ defmodule Pyro.Studio.Highlight.PyroTest do
   test "a component file highlights its template, its CSS and its Elixir" do
     {:ok, html} = Highlight.html(@source, "demo.ex")
 
-    assert html =~ ~s(<span class="l-keyword-directive">:if</span>)
+    assert html =~
+             ~r/<span class="l-keyword-directive" title="Renders the node only while[^"]*">:if<\/span>/
+
     assert html =~ ~s(<span class="l-tag">span</span>)
     assert html =~ ~s(<span class="l-tag-attribute">class</span>)
     assert html =~ ~s(<span class="l-variable">label</span>)

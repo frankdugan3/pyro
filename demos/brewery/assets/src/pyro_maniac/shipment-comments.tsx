@@ -30,7 +30,7 @@ export function ShipmentComments(props: ShipmentCommentsProps): JSX.Element {
     resource: "Brewery.Production.Comment",
     parent: "shipmentId",
     rpc: {"delete":"commentDelete","create":"createComment","thread":"commentThread","edit":"commentEdit","people":"commentPeople"},
-    attachments: {"id":"id","input":"filesBlobIds","name":"filename","size":"byteSize","type":"contentType","field":"files","url":"url","attachment":"files","blob":"blob"},
+    attachments: {"id":"id","input":"filesBlobIds","name":"filename","size":"byteSize","type":"contentType","field":"files","url":"url","blob":"blob","attachment":"files"},
     channel: "BreweryWeb.ShipmentComments",
     record: () => shipment.id,
   });

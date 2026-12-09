@@ -1,4 +1,4 @@
-// The board and the time axis of a read (`:lanes`, `:range`): the rows of
+// The board and the time axis of a read (`:pm-lanes`, `:pm-visible-range`): the rows of
 // a read grouped into the lanes of a board with the moves that wait for the
 // server, and the days that a calendar, a Gantt chart or a timeline shows.
 //
@@ -215,13 +215,13 @@ export function itemsOf(rows: Record<string, unknown>[], options: RangeOptions, 
 
 const groupKeyOf = (value: unknown): string => (value === null || value === undefined ? '' : String(value));
 
-/** The rows of a grouped list (a DataTable's `:group`), each with its `group` (`''`: none). */
+/** The rows of a grouped list (a DataTable's `:pm-group`), each with its `group` (`''`: none). */
 export function groupedRows(rows: Record<string, unknown>[], group: GroupOptions): Record<string, unknown>[] {
   return rows.map((row) => ({ ...row, group: groupKeyOf(row[group.field]) }));
 }
 
 /**
- * The groups of a time axis's items (`:group`): an enum's values in order,
+ * The groups of a time axis's items (`:pm-group`): an enum's values in order,
  * or the related records of the rows in the order they first come, named
  * by their label; and the groups that the user closed.
  */
@@ -743,10 +743,10 @@ export function movedTree(rows: Row[], moves: TreeMove[], parent: string): Row[]
 }
 
 /**
- * The items of a tree (a TreeView's `:read` of a resource with
+ * The items of a tree (a TreeView's `:pm-read` of a resource with
  * `PyroManiac.Ordering`'s `parent`): the rows in the order of their rank,
  * each with its parent's id, `expandable` when it has children, and
- * `expanded` until the user closes it. With `move` (`:reorder`), a move
+ * `expanded` until the user closes it. With `move` (`:pm-reorder`), a move
  * shows at once and runs the ordering's move action; the tree reads again
  * after it, or goes back with a toast on an error.
  */

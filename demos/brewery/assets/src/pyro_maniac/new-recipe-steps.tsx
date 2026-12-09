@@ -35,6 +35,7 @@ export function NewRecipeSteps(props: NewRecipeStepsProps): JSX.Element {
           value={pyroField(props.form, "text", "name")}
           errors={pyroField(props.form, "errors", "name")}
           onInput={pyroField(props.form, "set", "name")}
+          view={pyroField(props.form, "view", "")}
         />
       </Show>
       <Show when={stepsL15C5.current === "basics"}>
@@ -45,6 +46,7 @@ export function NewRecipeSteps(props: NewRecipeStepsProps): JSX.Element {
           errors={pyroField(props.form, "errors", "style")}
           options={pyroField(props.form, "options", "style")}
           onChange={pyroField(props.form, "set", "style")}
+          view={pyroField(props.form, "view", "")}
         />
       </Show>
       <Show when={stepsL15C5.current === "basics"}>
@@ -54,6 +56,7 @@ export function NewRecipeSteps(props: NewRecipeStepsProps): JSX.Element {
           value={pyroField(props.form, "text", "description")}
           errors={pyroField(props.form, "errors", "description")}
           onInput={pyroField(props.form, "set", "description")}
+          view={pyroField(props.form, "view", "")}
         />
       </Show>
       <Show when={stepsL15C5.current === "targets"}>
@@ -65,6 +68,7 @@ export function NewRecipeSteps(props: NewRecipeStepsProps): JSX.Element {
             value={pyroField(props.form, "text", "targetOg")}
             errors={pyroField(props.form, "errors", "targetOg")}
             onInput={pyroField(props.form, "set", "targetOg")}
+            view={pyroField(props.form, "view", "")}
           />
           {" "}
           <TextInput
@@ -74,6 +78,7 @@ export function NewRecipeSteps(props: NewRecipeStepsProps): JSX.Element {
             value={pyroField(props.form, "text", "targetFg")}
             errors={pyroField(props.form, "errors", "targetFg")}
             onInput={pyroField(props.form, "set", "targetFg")}
+            view={pyroField(props.form, "view", "")}
           />
         </Row>
       </Show>
@@ -86,6 +91,7 @@ export function NewRecipeSteps(props: NewRecipeStepsProps): JSX.Element {
             value={pyroField(props.form, "text", "targetAbv")}
             errors={pyroField(props.form, "errors", "targetAbv")}
             onInput={pyroField(props.form, "set", "targetAbv")}
+            view={pyroField(props.form, "view", "")}
           />
           {" "}
           <TextInput
@@ -95,6 +101,7 @@ export function NewRecipeSteps(props: NewRecipeStepsProps): JSX.Element {
             value={pyroField(props.form, "text", "ibu")}
             errors={pyroField(props.form, "errors", "ibu")}
             onInput={pyroField(props.form, "set", "ibu")}
+            view={pyroField(props.form, "view", "")}
           />
           {" "}
           <TextInput
@@ -104,6 +111,7 @@ export function NewRecipeSteps(props: NewRecipeStepsProps): JSX.Element {
             value={pyroField(props.form, "text", "srm")}
             errors={pyroField(props.form, "errors", "srm")}
             onInput={pyroField(props.form, "set", "srm")}
+            view={pyroField(props.form, "view", "")}
           />
         </Row>
       </Show>
@@ -115,6 +123,7 @@ export function NewRecipeSteps(props: NewRecipeStepsProps): JSX.Element {
           value={pyroField(props.form, "text", "batchSizeL")}
           errors={pyroField(props.form, "errors", "batchSizeL")}
           onInput={pyroField(props.form, "set", "batchSizeL")}
+          view={pyroField(props.form, "view", "")}
         />
       </Show>
       <Show when={stepsL15C5.current === "tasting"}>
@@ -124,6 +133,7 @@ export function NewRecipeSteps(props: NewRecipeStepsProps): JSX.Element {
           value={pyroField(props.form, "text", "tastingNotes")}
           errors={pyroField(props.form, "errors", "tastingNotes")}
           onInput={pyroField(props.form, "set", "tastingNotes")}
+          view={pyroField(props.form, "view", "")}
         />
       </Show>
       <Show when={stepsL15C5.current === "review"}>

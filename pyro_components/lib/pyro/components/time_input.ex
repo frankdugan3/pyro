@@ -56,7 +56,7 @@ defmodule Pyro.Components.TimeInput do
     form_field name: :name, value: :value, errors: :errors
 
     picker :picker
-    field on: :control, frame: Pyro.Components.Field
+    field :control, frame: Pyro.Components.Field, view: Pyro.Components.Value
 
     template ~PYRO"""
     <div>

@@ -1,11 +1,11 @@
 defmodule BreweryWeb.Browser.RealtimeBrowserTest do
   @moduledoc """
   The views that follow the server in headless Chromium, over the demo
-  data (`:realtime`): a batch made on the server shows on the calendar, the
+  data (`:pm-realtime`): a batch made on the server shows on the calendar, the
   schedule (a Gantt chart) and the timeline, and at the end of its lane on
   the board (`create append`); a category made and renamed on the server
   shows in the tree; a recipe deleted while it is open leaves its page (a
-  `:get` with `destroy remove`); and a reading of a tank's probe sends no
+  `:pm-get` with `destroy remove`); and a reading of a tank's probe sends no
   notification (`except` of the tank's `realtime`), where a change of the
   tank shows at once. The board of the batches: a lane of more cards than
   it loads (`per_lane`) loads the next ones, and a lane at its limit

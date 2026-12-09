@@ -20,37 +20,37 @@ defmodule BreweryWeb.StaffPage do
     template ~PYRO"""
     <div>
       <PageHeader title="Staff">
-        <:meta><AvatarStack :presence={:page} /></:meta>
+        <:meta><AvatarStack :pm-presence={:page} /></:meta>
         <:actions>
-          <Button :run={create(Staff)} :open="modal" variant={:solid} :shortcut="new_member: N">New member</Button>
+          <Button :pm-run={create(Staff)} :pm-open-in="modal" variant={:solid} :shortcut="new_member: N">New member</Button>
         </:actions>
       </PageHeader>
-      <FilterBar :as="f" :facets>
-        <:search name="by_name" label="Name" placeholder="Ana" :where="contains(name, {input})" />
-        <:search name="brewers" label="Brewers" :where="role == :brewer" />
-        <:search name="active" label="Active" :where="active == true" />
+      <FilterBar :pm-bind="f" :pm-search-counts>
+        <:search name="by_name" label="Name" placeholder="Ana" :pm-where="contains(name, {input})" />
+        <:search name="brewers" label="Brewers" :pm-where="role == :brewer" />
+        <:search name="active" label="Active" :pm-where="active == true" />
       </FilterBar>
-      <DataTable label="Staff" :as="table"
-        :read="team <- Staff.team where {f} sort {table.sort}, name page 25"
-        :realtime="create prepend, update replace">
-        <:col :field={:name} :let={person} label="Name" :show="always">
-          <Link :to="StaffMemberPage(id: {person.id})" :open="modal">{person.name}</Link>
-          <AvatarStack :presence={person} />
+      <DataTable label="Staff" :pm-bind="table"
+        :pm-read="team <- Staff.team where {f} sort {table.sort}, name page 25"
+        :pm-realtime="create prepend, update replace">
+        <:col :pm-column={:name} :let={person} label="Name" :pm-visibility="always">
+          <Link :pm-to="StaffMemberPage(id: {person.id})" :pm-open-in="modal">{person.name}</Link>
+          <AvatarStack :pm-presence={person} />
         </:col>
-        <:col :field={:role} label="Job" />
-        <:col :field={:email} />
-        <:col :field={:phone} />
-        <:col :field={:hired_on} label="Hired" />
-        <:col :field={:batch_count} label="Batches" />
-        <:col :field={:active} :let={person} :show="optional">
+        <:col :pm-column={:role} label="Job" />
+        <:col :pm-column={:email} />
+        <:col :pm-column={:phone} />
+        <:col :pm-column={:hired_on} label="Hired" />
+        <:col :pm-column={:batch_count} label="Batches" />
+        <:col :pm-column={:active} :let={person} :pm-visibility="optional">
           <Badge variant={if person.active, do: :success, else: :neutral}>{if person.active, do: "Active", else: "Left"}</Badge>
         </:col>
         <:row_actions :let={person}>
           <Menu label={"Actions for " <> person.name} icon_only size={:sm}>
-            <MenuItem value="edit" icon="edit" :run={update(person)} :open="modal">Edit</MenuItem>
+            <MenuItem value="edit" icon="edit" :pm-run={update(person)} :pm-open-in="modal">Edit</MenuItem>
             <MenuSeparator />
-            <MenuItem value="deactivate" icon="log-out" danger :run={deactivate(person)}
-              :confirm="Deactivate this member? They brew no new batches.">Deactivate</MenuItem>
+            <MenuItem value="deactivate" icon="log-out" danger :pm-run={deactivate(person)}
+              :pm-confirm="Deactivate this member? They brew no new batches.">Deactivate</MenuItem>
           </Menu>
         </:row_actions>
       </DataTable>

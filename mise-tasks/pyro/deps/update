@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+#MISE description="Update the Hex and npm packages of every project within their requirements, then report what is still outdated"
+#
+# `mix deps.update --all` and `npm update` in each project (`.projects.sh`),
+# then `pyro:deps:outdated`: what is left needs a change of a requirement. A
+# failed update does not stop the others; the task then exits non-zero.
+set -uo pipefail
+source "$(dirname "$0")/.projects.sh"
+
+failed=()
+
+for dir in "${mix_projects[@]}"; do
+  echo "${bold}== mix deps.update --all: $dir${reset}"
+  (cd "$dir" && mix deps.update --all) || failed+=("mix: $dir")
+  echo
+done
+
+for dir in "${npm_projects[@]}"; do
+  echo "${bold}== npm update: $dir${reset}"
+  npm --prefix "$dir" update || failed+=("npm: $dir")
+  echo
+done
+
+echo "${bold}== Still outdated${reset}"
+"$root/mise-tasks/pyro/deps/outdated"
+status=$?
+
+if ((${#failed[@]})); then
+  echo
+  echo "These updates failed:"
+  printf '  %s\n' "${failed[@]}"
+  exit 1
+fi
+exit $status

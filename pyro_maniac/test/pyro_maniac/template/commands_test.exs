@@ -1,7 +1,7 @@
 defmodule PyroManiac.Template.CommandsTest do
   # An app `:shortcut` against the built-in commands of PyroManiac on its
   # page (`PyroManiac.Template.Ash.Commands`): record Previous and Next of
-  # a layer, a form's Save, and the views of a `:url` switcher.
+  # a layer, a form's Save, and the views of a `:pm-bind` switcher.
   use ExUnit.Case, async: true
 
   alias Pyro.Template.{Parser, Types}
@@ -33,17 +33,17 @@ defmodule PyroManiac.Template.CommandsTest do
   defp shortcut(keys), do: ~s|<#{@button} :shortcut="mine: #{keys}">Mine</#{@button}>|
 
   @switch ~S"""
-  <PyroManiac.Fixtures.Switch label="Views" :url="tab">
+  <PyroManiac.Fixtures.Switch label="Views" :pm-bind="tab">
     <PyroManiac.Fixtures.Tab value="one">One</PyroManiac.Fixtures.Tab>
     <PyroManiac.Fixtures.Tab value="two">Two</PyroManiac.Fixtures.Tab>
   </PyroManiac.Fixtures.Switch>
   """
 
-  @rows ~s|<#{@table} :read="bs <- Brew.Batch.read limit 5"><:row :let={b}><PyroManiac.Fixtures.Link :to="PyroManiac.Fixtures.BatchPage(id: {b.id})" :open="drawer">{b.batch_number}</PyroManiac.Fixtures.Link></:row></#{@table}>|
+  @rows ~s|<#{@table} :pm-read="bs <- Brew.Batch.read limit 5"><:row :let={b}><PyroManiac.Fixtures.Link :pm-to="PyroManiac.Fixtures.BatchPage(id: {b.id})" :pm-open-in="drawer">{b.batch_number}</PyroManiac.Fixtures.Link></:row></#{@table}>|
 
-  @get ~S|<div :get="batch <- Brew.Batch.read where id == {id}">{batch.batch_number}</div>|
+  @get ~S|<div :pm-get="batch <- Brew.Batch.read where id == {id}">{batch.batch_number}</div>|
 
-  @form ~s|<#{@button} :run={create(Brew.Batch)}>New</#{@button}>|
+  @form ~s|<#{@button} :pm-run={create(Brew.Batch)}>New</#{@button}>|
 
   test "the commands have the ids and keys of the runtime" do
     assert Enum.map(Commands.names(), &{Commands.command(&1).id, Commands.command(&1).keys}) ==
@@ -57,9 +57,9 @@ defmodule PyroManiac.Template.CommandsTest do
   end
 
   describe "a shortcut with the keys of a built-in command on the page" do
-    test "the views of a `:url` switcher" do
+    test "the views of a `:pm-bind` switcher" do
       assert messages(@switch <> shortcut("V")) == [
-               "`:shortcut=\"mine: V\"` takes V, which the built-in command `PyroManiac:view_next` (Next view, V) has on this page: the `:url` view switcher. Give the shortcut other keys."
+               "`:shortcut=\"mine: V\"` takes V, which the built-in command `PyroManiac:view_next` (Next view, V) has on this page: the `:pm-bind` view switcher. Give the shortcut other keys."
              ]
 
       assert [message] = messages(@switch <> shortcut("Shift+V"))
@@ -68,7 +68,7 @@ defmodule PyroManiac.Template.CommandsTest do
 
     test "record Previous and Next of a layer opened from a read's rows" do
       assert messages(@rows <> shortcut("J")) == [
-               "`:shortcut=\"mine: J\"` takes J, which the built-in command `PyroManiac:record_next` (Next record, J) has on this page: the record navigation of the layer that this `:to` opens. Give the shortcut other keys."
+               "`:shortcut=\"mine: J\"` takes J, which the built-in command `PyroManiac:record_next` (Next record, J) has on this page: the record navigation of the layer that this `:pm-to` opens. Give the shortcut other keys."
              ]
     end
 
@@ -79,7 +79,7 @@ defmodule PyroManiac.Template.CommandsTest do
 
     test "the Save of a form, Mod+S against Ctrl+S" do
       assert messages(@form <> shortcut("Ctrl+S")) == [
-               "`:shortcut=\"mine: Ctrl+S\"` takes Ctrl+S, which the built-in command `PyroManiac:save` (Save, Mod+S) has on this page: the Save of the form that `:run` opens. Give the shortcut other keys."
+               "`:shortcut=\"mine: Ctrl+S\"` takes Ctrl+S, which the built-in command `PyroManiac:save` (Save, Mod+S) has on this page: the Save of the form that `:pm-run` opens. Give the shortcut other keys."
              ]
 
       assert [_] = messages(@form <> shortcut("Mod+S"))
@@ -100,7 +100,7 @@ defmodule PyroManiac.Template.CommandsTest do
 
       # A link to a page, not a layer, has no record navigation.
       link =
-        ~s|<#{@table} :read="bs <- Brew.Batch.read limit 5"><:row :let={b}><PyroManiac.Fixtures.Link :to="PyroManiac.Fixtures.BatchPage(id: {b.id})">{b.batch_number}</PyroManiac.Fixtures.Link></:row></#{@table}>|
+        ~s|<#{@table} :pm-read="bs <- Brew.Batch.read limit 5"><:row :let={b}><PyroManiac.Fixtures.Link :pm-to="PyroManiac.Fixtures.BatchPage(id: {b.id})">{b.batch_number}</PyroManiac.Fixtures.Link></:row></#{@table}>|
 
       assert messages(link <> shortcut("J")) == []
     end

@@ -2,7 +2,7 @@ defmodule BreweryWeb.Browser.TreeDragBrowserTest do
   @moduledoc """
   The tree of the ingredient categories in headless Chromium, moved by the
   pointer: a category's row dragged onto the middle of another category's
-  line goes inside it (`:reorder` on a TreeView), and stays there after a
+  line goes inside it (`:pm-reorder` on a TreeView), and stays there after a
   reload.
 
       mise run browsers

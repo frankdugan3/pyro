@@ -2,7 +2,7 @@ defmodule BreweryWeb.Browser.FormsBrowserTest do
   @moduledoc """
   The forms of step 4 in headless Chromium, over the demo data: a form in
   steps (in a dialog, and on a page with its own Save), a managed
-  argument's rows (`:inputs`), an input shown by the parent's value, and a
+  argument's rows (`:pm-each-input`), an input shown by the parent's value, and a
   clone.
 
       mise run browsers
@@ -96,7 +96,7 @@ defmodule BreweryWeb.Browser.FormsBrowserTest do
     eventually(fn -> Recipe |> Ash.Query.filter(name == "Page Step Ale") |> one() end)
   end
 
-  test "New batch: the brewer's options are the active staff (`:read` on the Combobox)", %{
+  test "New batch: the brewer's options are the active staff (`:pm-options` on the Combobox)", %{
     conn: conn
   } do
     admin =

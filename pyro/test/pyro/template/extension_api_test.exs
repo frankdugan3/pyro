@@ -3,17 +3,20 @@ defmodule Pyro.Template.ExtensionApiTest.Ext do
   # An extension for the parts of the API that `Pyro.Test.Extension` does
   # not use:
   #
-  #   * `:fill` on a component fails, but fills `text` so that Pyro adds no
+  #   * `:api-fill` on a component fails, but fills `text` so that Pyro adds no
   #     error of its own (`{:error, errors, node}`);
-  #   * `:mark` on a slot entry names the entry's component (`env.parent`);
-  #   * `:named` binds, in the whole template, the short name of the module
+  #   * `:api-mark` on a slot entry names the entry's component (`env.parent`);
+  #   * `:api-named` binds, in the whole template, the short name of the module
   #     of its node (`prepare/2` gets the nodes);
-  #   * `:hide` wraps its node in an `If` when it lowers;
-  #   * `:mod={...}` keeps its expression, whose aliases the parser expanded;
-  #   * `:ask="..."` is a text (`text: true`);
-  #   * `ping(...)` in an `:on-*` is claimed (`handlers/0`): it reaches
-  #     `check` as a directive with its event.
+  #   * `:api-hide` wraps its node in an `If` when it lowers;
+  #   * `:api-mod={...}` keeps its expression, whose aliases the parser expanded;
+  #   * `:api-ask="..."` is a text (`text: true`);
+  #   * `api_ping(...)` in an `:on-*` is claimed (`handlers/0`): it reaches
+  #     `check` as a directive with its event, its call `ping(...)`.
   use Pyro.Template.Extension
+
+  @impl true
+  def prefix, do: "api"
 
   alias Pyro.Template.{Component, Expr, If}
 
@@ -50,7 +53,7 @@ defmodule Pyro.Template.ExtensionApiTest.Ext do
       column: d.column
     }
 
-    {:error, [%{line: d.line, column: d.column, message: "`:fill` failed."}],
+    {:error, [%{line: d.line, column: d.column, message: "`:api-fill` failed."}],
      %{node | attrs: node.attrs ++ [attr]}}
   end
 
@@ -66,6 +69,13 @@ defmodule Pyro.Template.ExtensionApiTest.Ext do
 
   @impl true
   def handlers, do: [ping: [doc: "Pings."], emit: [doc: "Never claimed."]]
+
+  @impl true
+  def renamed,
+    do: [
+      {":fill", "`:fill` is now `:api-fill`."},
+      {"pong", "`pong(...)` is now `api_ping(...)`."}
+    ]
 
   @impl true
   def lower(:solid, %Directive{name: :hide}, node, _ctx) do
@@ -90,26 +100,26 @@ defmodule Pyro.Template.ExtensionApiTest do
   end
 
   test "a check that fails with its node: Pyro checks that node, with no errors of its own" do
-    {_nodes, errors} = check(~S(<Pyro.Exemplars.Leaf :fill />))
-    assert Enum.map(errors, & &1.message) == ["`:fill` failed."]
+    {_nodes, errors} = check(~S(<Pyro.Exemplars.Leaf :api-fill />))
+    assert Enum.map(errors, & &1.message) == ["`:api-fill` failed."]
   end
 
   test "the check of a slot entry gets the entry's component as `env.parent`" do
     {_nodes, errors} =
       check(
-        ~S(<Pyro.Exemplars.Entries><:col id="a" label="A" :mark>x</:col></Pyro.Exemplars.Entries>)
+        ~S(<Pyro.Exemplars.Entries><:col id="a" label="A" :api-mark>x</:col></Pyro.Exemplars.Entries>)
       )
 
     assert Enum.map(errors, & &1.message) == ["in Pyro.Exemplars.Entries"]
   end
 
   test "prepare gets each directive with its node" do
-    assert {_nodes, []} = check(~S(<Pyro.Exemplars.Leaf :named text={leaf} />))
+    assert {_nodes, []} = check(~S(<Pyro.Exemplars.Leaf :api-named text={leaf} />))
     assert {_nodes, [_]} = check(~S(<Pyro.Exemplars.Leaf text={leaf} />))
   end
 
   test "a lowering may wrap its node, whose children it still lowers" do
-    {:ok, nodes} = Parser.parse(~S(<div :hide><p :hide>x</p></div>), extensions: @ext)
+    {:ok, nodes} = Parser.parse(~S(<div :api-hide><p :api-hide>x</p></div>), extensions: @ext)
 
     assert {[%If{then: %Element{tag: "div", children: [%If{then: %Element{tag: "p"}}]}}], _} =
              Extension.lower(nodes, :solid, %{})
@@ -118,13 +128,14 @@ defmodule Pyro.Template.ExtensionApiTest do
   test "an extension claims the `:on-*` handlers of its calls, as directives" do
     # `emit` stays Pyro's: its error is Pyro's own.
     {[%Element{on: on, ext: [d]}], [%{message: "`emit(:x)` names no declared event." <> _}]} =
-      check(~S[<button :on-click={ping(1)} :on-focus={emit(:x)}>x</button>])
+      check(~S[<button :on-click={api_ping(1)} :on-focus={emit(:x)}>x</button>])
 
     assert [{"focus", _}] = on
-    assert %Directive{name: :"on-click", handler: "click", raw: "ping(1)"} = d
+    assert %Directive{name: :"on-click", handler: "click", raw: "api_ping(1)"} = d
+    assert {:ping, _, [1]} = d.value.quoted
     assert d.extension == Pyro.Template.ExtensionApiTest.Ext
 
-    {_nodes, errors} = check(~S[<button :on-fail={ping(2)}>x</button>])
+    {_nodes, errors} = check(~S[<button :on-fail={api_ping(2)}>x</button>])
     assert Enum.map(errors, & &1.message) == ["claimed on-fail"]
   end
 
@@ -132,7 +143,7 @@ defmodule Pyro.Template.ExtensionApiTest do
     {:ok, nodes} =
       Parser.parse(
         ~S"""
-        <div title="Tip" class="wide" :ask="Move  it on?">
+        <div title="Tip" class="wide" :api-ask="Move  it on?">
           Hello
           <Pyro.Exemplars.Leaf text="A leaf" size={:sm} />
           <Pyro.Exemplars.Entries><:col id="a" label="Name">x</:col></Pyro.Exemplars.Entries>
@@ -148,9 +159,91 @@ defmodule Pyro.Template.ExtensionApiTest do
     alias Pyro.Exemplars.Leaf, warn: false
 
     {:ok, [%Element{ext: [%Directive{value: %Expr{quoted: quoted}, raw: raw}]}]} =
-      Parser.parse(~S[<div :mod={f(Leaf)} />], extensions: @ext, env: __ENV__)
+      Parser.parse(~S[<div :api-mod={f(Leaf)} />], extensions: @ext, env: __ENV__)
 
     assert raw == "f(Leaf)"
     assert {:f, _, [Pyro.Exemplars.Leaf]} = quoted
+  end
+
+  describe "the prefix" do
+    defmodule NoPrefix do
+      @moduledoc false
+      use Pyro.Template.Extension
+      @impl true
+      def directives, do: [x: [syntax: :flag]]
+    end
+
+    defmodule BadPrefix do
+      @moduledoc false
+      use Pyro.Template.Extension
+      @impl true
+      def prefix, do: "Pm-1"
+      @impl true
+      def directives, do: [x: [syntax: :flag]]
+    end
+
+    defmodule SamePrefix do
+      @moduledoc false
+      use Pyro.Template.Extension
+      @impl true
+      def prefix, do: "api"
+      @impl true
+      def directives, do: [x: [syntax: :flag]]
+    end
+
+    test "a directive is written with its extension's prefix, and keeps its bare name" do
+      {:ok, [%Element{ext: [d]}]} = Parser.parse(~S(<div :api-hide />), extensions: @ext)
+      assert %Directive{name: :hide} = d
+      assert Extension.attr_name(d) == ":api-hide"
+      assert %{name: :hide, attr: "api-hide"} = Extension.spec(hd(@ext), :hide)
+
+      assert {:error, [%{message: message}]} =
+               Parser.parse(~S(<div :hide />), extensions: @ext)
+
+      assert message =~ "`:hide` is not a Pyro attribute."
+      # The bare name finds the prefixed one.
+      assert message =~ "Did you mean:\n    * `:api-hide`"
+    end
+
+    test "Pyro's own directives built on the API have no prefix" do
+      assert {Pyro.Keys.Extension, %{name: :keys, attr: "keys"}} =
+               Extension.lookup(@ext, "keys")
+    end
+
+    test "an extension without a prefix, or with a bad one, is an error" do
+      assert_raise ArgumentError, ~r/has no `prefix\/0`/, fn ->
+        Parser.parse(~S(<b :x>y</b>), extensions: [NoPrefix])
+      end
+
+      assert_raise ArgumentError, ~r/a prefix is lower-case letters/, fn ->
+        Parser.parse(~S(<b :x>y</b>), extensions: [BadPrefix])
+      end
+    end
+
+    test "two extensions with one prefix are an error" do
+      assert_raise ArgumentError, ~r/have the same prefix, "api"/, fn ->
+        Parser.parse(~S(<b :api-x>y</b>), extensions: @ext ++ [SamePrefix])
+      end
+    end
+
+    test "an old name that the extension renamed says what it became" do
+      assert {:error, [%{message: "`:fill` is now `:api-fill`."}]} =
+               Parser.parse(~S(<Pyro.Exemplars.Leaf :fill />), extensions: @ext)
+
+      {_nodes, errors} = check(~S[<button :on-click={pong(1)}>x</button>])
+      assert "`pong(...)` is now `api_ping(...)`." in Enum.map(errors, & &1.message)
+    end
+
+    test "a handler without the prefix is not claimed" do
+      {[%Element{ext: []}], errors} = check(~S[<button :on-click={ping(1)}>x</button>])
+      assert [_ | _] = errors
+    end
+
+    test "the functions of an extension are named with its prefix" do
+      assert Extension.check_functions(hd(@ext), []) == :ok
+
+      assert {:error, why} = Extension.check_functions(hd(@ext), [Pyro.Expr.Functions.Upcase])
+      assert why =~ "are named with its prefix, `api_`: `upcase` (Pyro.Expr.Functions.Upcase)"
+    end
   end
 end

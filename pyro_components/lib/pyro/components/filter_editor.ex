@@ -380,7 +380,7 @@ defmodule Pyro.Components.FilterEditor do
     # no value; the chosen one shows again.
     action :pick do
       arg :key, :string
-      set_value(:search, "")
+      set_value :search, ""
       set :choosing, false
       set :problem, :none
       focus :change, when: key == field
@@ -398,12 +398,12 @@ defmodule Pyro.Components.FilterEditor do
 
     action :change_field do
       set :choosing, true
-      set_value(:search, "")
+      set_value :search, ""
       focus :search
     end
 
     action :clear_search do
-      set_value(:search, "")
+      set_value :search, ""
     end
 
     action :stop_choosing do
@@ -460,7 +460,7 @@ defmodule Pyro.Components.FilterEditor do
       control :search
       reset :selected
       filter :search
-      empty(:no_match)
+      empty :no_match
       choose :pick
     end
 
@@ -468,8 +468,8 @@ defmodule Pyro.Components.FilterEditor do
 
     # A new condition starts at the search of the fields, one with its
     # field at the operator.
-    focus_on_mount(:search, when: field == nil)
-    focus_on_mount(:operator, when: field != nil)
+    focus_on_mount :search, when: field == nil
+    focus_on_mount :operator, when: field != nil
 
     # The value's control always names `missing_value` in its
     # `aria-describedby` (a nested component's attribute cannot read a

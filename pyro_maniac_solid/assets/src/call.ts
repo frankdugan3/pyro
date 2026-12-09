@@ -1,4 +1,4 @@
-// `:call` of the Ash directives (PyroManiac.Template.Ash.Call): the result
+// `:pm-call` of the Ash directives (PyroManiac.Template.Ash.Call): the result
 // of a generic action of the app, bound in the template.
 //
 //   const callL4C9 = createCall({ action: "batchStats", resource: "MyApp.Batch", fields: ["late"] });

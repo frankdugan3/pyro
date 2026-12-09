@@ -292,10 +292,11 @@ defmodule Pyro.Formatter.Template do
 
   # The lines of a directive's value in its custom syntax, or `:raw`.
   defp syntax_lines(%Attr{name: ":" <> dname, value: {:string, text}} = attr, opts) do
-    with {_ext, %{syntax: syntax}} when syntax not in [:expr, :flag] <-
+    with {_ext, %{syntax: syntax} = spec} when syntax not in [:expr, :flag] <-
            Pyro.Template.Extension.lookup(extensions(opts), dname),
          ctx = %{
-           name: String.to_atom(dname),
+           name: spec.name,
+           attr: ":" <> dname,
            text: text,
            file: "nofile",
            line: attr.value_line || 1,

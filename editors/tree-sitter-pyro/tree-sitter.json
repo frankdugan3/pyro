@@ -1,0 +1,16 @@
+{
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
+  "grammars": [
+    {
+      "name": "pyro",
+      "scope": "text.pyro",
+      "file-types": ["pyro"],
+      "injection-regex": "^pyro$"
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "MIT",
+    "description": "~PYRO template grammar for tree-sitter"
+  }
+}

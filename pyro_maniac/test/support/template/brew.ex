@@ -11,12 +11,12 @@ defmodule PyroManiac.Fixtures.Brew.Recipe do
     expose :plan
   end
 
-  resource do
-    plural_name :recipes
-  end
-
   typescript do
     type_name("FixtureRecipe")
+  end
+
+  resource do
+    plural_name :recipes
   end
 
   attributes do
@@ -37,7 +37,7 @@ defmodule PyroManiac.Fixtures.Brew.Recipe do
       pagination offset?: true, countable: true, required?: false
     end
 
-    # A managed argument: the rows of `:inputs`.
+    # A managed argument: the rows of `:pm-each-input`.
     update :plan do
       require_atomic? false
       accept [:name]
@@ -84,12 +84,12 @@ defmodule PyroManiac.Fixtures.Brew.Staff do
     expose :read
   end
 
-  resource do
-    plural_name :staff
-  end
-
   typescript do
     type_name("FixtureStaff")
+  end
+
+  resource do
+    plural_name :staff
   end
 
   attributes do
@@ -146,12 +146,12 @@ defmodule PyroManiac.Fixtures.Brew.Batch do
     conflicts version: :version
   end
 
-  resource do
-    plural_name :batches
-  end
-
   typescript do
     type_name("FixtureBatch")
+  end
+
+  resource do
+    plural_name :batches
   end
 
   attributes do
@@ -216,7 +216,7 @@ defmodule PyroManiac.Fixtures.Brew.Batch do
 
     # The prediction of an update (`PyroManiac.Template.Ash.Prediction`): an
     # argument with an attribute's name, one of another name (which a
-    # template binds to a field, the end of a `:range`), and a fixed value.
+    # template binds to a field, the end of a `:pm-visible-range`), and a fixed value.
     update :reschedule do
       require_atomic? false
       argument :brew_date, :date, public?: true
@@ -256,7 +256,7 @@ defmodule PyroManiac.Fixtures.Brew.Batch do
 
     read :hidden
 
-    # The generic actions of `:call`.
+    # The generic actions of `:pm-call`.
     action :stats, :map do
       constraints fields: [
                     late: [type: :integer, allow_nil?: false],
@@ -301,20 +301,20 @@ defmodule PyroManiac.Fixtures.Brew.QualityTest do
     end
   end
 
-  resource do
-    plural_name :quality_tests
-  end
-
   typescript do
     type_name("FixtureQualityTest")
   end
 
-  # The lab reports: an attachment's files (`:field={:reports}`).
+  # The lab reports: an attachment's files (`:pm-field={:reports}`).
   storage do
     service({AshStorage.Service.Disk, root: "tmp/fixture_attachments"})
     blob_resource(PyroManiac.Fixtures.Brew.Blob)
     attachment_resource(PyroManiac.Fixtures.Brew.Attachment)
     has_many_attached(:reports)
+  end
+
+  resource do
+    plural_name :quality_tests
   end
 
   attributes do
@@ -335,7 +335,7 @@ end
 
 defmodule PyroManiac.Fixtures.Brew.FilterPreset do
   @moduledoc false
-  # The saved filters of `:presets="server ..."`.
+  # The saved filters of `:pm-saved-filters={{:server, ...}}`.
   use Ash.Resource,
     domain: PyroManiac.Fixtures.Brew,
     data_layer: Ash.DataLayer.Ets,
@@ -363,7 +363,7 @@ end
 
 defmodule PyroManiac.Fixtures.Brew.Task do
   @moduledoc false
-  # A board (`PyroManiac.KanBan`) whose read paginates: `:lanes` reads its
+  # A board (`PyroManiac.KanBan`) whose read paginates: `:pm-lanes` reads its
   # lanes page by page.
   use Ash.Resource,
     domain: PyroManiac.Fixtures.Brew,
@@ -412,7 +412,7 @@ end
 defmodule PyroManiac.Fixtures.Brew.Chore do
   @moduledoc false
   # A board of dynamic lanes (a `belongs_to`, the staff) whose read
-  # paginates: `:lanes` reads the companion's lanes and "No lane" page by
+  # paginates: `:pm-lanes` reads the companion's lanes and "No lane" page by
   # page.
   use Ash.Resource,
     domain: PyroManiac.Fixtures.Brew,

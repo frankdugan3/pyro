@@ -253,7 +253,7 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
             >
               {b.batchNumber}
             </Link></> }, { id: "stage", label: pyroManiacT("Stage"), children: (b) => <><Badge variant={b.stageTone}>
-              {fn.text(b.stage, "enum", ["planned", "Planned", "brewing", "Brewing", "fermenting", "Fermenting", "conditioning", "Conditioning", "packaging", "Packaging", "complete", "Complete", "dumped", "Dumped"])}
+              {fn.pmText(b.stage, "enum", ["planned", "Planned", "brewing", "Brewing", "fermenting", "Fermenting", "conditioning", "Conditioning", "packaging", "Packaging", "complete", "Complete", "dumped", "Dumped"])}
             </Badge></> }, { id: "package_date", label: pyroManiacT("Due"), children: (b) => <>{b.packageDate}</> }]}
             />
           </Show>
@@ -283,7 +283,7 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
               label={pyroManiacPresence("BreweryWeb.TodayPage", "Brewery.Production.Batch", b.id).label}
             />
           </Show></> }, { id: "stage", label: pyroManiacT("Stage"), children: (b) => <><Badge variant={b.stageTone}>
-            {fn.text(b.stage, "enum", ["planned", "Planned", "brewing", "Brewing", "fermenting", "Fermenting", "conditioning", "Conditioning", "packaging", "Packaging", "complete", "Complete", "dumped", "Dumped"])}
+            {fn.pmText(b.stage, "enum", ["planned", "Planned", "brewing", "Brewing", "fermenting", "Fermenting", "conditioning", "Conditioning", "packaging", "Packaging", "complete", "Complete", "dumped", "Dumped"])}
           </Badge></> }]}
           />
         </DashboardTile>
@@ -311,7 +311,7 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
               users={pyroManiacPresence("BreweryWeb.TodayPage", "Brewery.Production.Batch", t.batch.id).users}
               label={pyroManiacPresence("BreweryWeb.TodayPage", "Brewery.Production.Batch", t.batch.id).label}
             />
-          </Show></> }, { id: "kind", label: pyroManiacT("Test"), children: (t) => <>{fn.text(t.kind, "enum", ["gravity", "Gravity", "ph", "pH", "abv", "ABV", "sensory", "Sensory", "micro", "Microbiology"])}</> }, { id: "passed", label: pyroManiacT("Result"), children: (t) => <><Badge variant={t.passed ? "success" : "danger"}>{t.passed ? "Passed" : "Failed"}</Badge></> }]}
+          </Show></> }, { id: "kind", label: pyroManiacT("Test"), children: (t) => <>{fn.pmText(t.kind, "enum", ["gravity", "Gravity", "ph", "pH", "abv", "ABV", "sensory", "Sensory", "micro", "Microbiology"])}</> }, { id: "passed", label: pyroManiacT("Result"), children: (t) => <><Badge variant={t.passed ? "success" : "danger"}>{t.passed ? "Passed" : "Failed"}</Badge></> }]}
           />
         </DashboardTile>
         {" "}

@@ -83,7 +83,7 @@ defmodule Brewery.Production.Batch do
     type_name "Batch"
   end
 
-  # The batch's versions: who changed what (BatchPage's `:activity`). A version is read by who may read the batch.
+  # The batch's versions: who changed what (BatchPage's `:pm-activity`). A version is read by who may read the batch.
   paper_trail do
     change_tracking_mode :changes_only
     store_action_name? true

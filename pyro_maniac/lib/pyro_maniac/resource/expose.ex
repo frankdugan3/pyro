@@ -171,7 +171,7 @@ defmodule PyroManiac.Resource.Expose do
       ],
       import?: [
         doc:
-          "A page can import records with the action from a CSV file (`:run={import(create, read)}`). Create actions only. Refer to [Import](#module-import).",
+          "A page can import records with the action from a CSV file (`:pm-run={import(create, read)}`). Create actions only. Refer to [Import](#module-import).",
         type: :boolean,
         default: false
       ],
@@ -182,13 +182,13 @@ defmodule PyroManiac.Resource.Expose do
       ],
       aggregate?: [
         doc:
-          "A page can show grouped numbers of the action's records (`:aggregate`, a chart's or a pivot's `:read`, a column's `summary`, a table's `:group`). Read actions only. Refer to [Grouped numbers and export](#module-grouped-numbers-and-export).",
+          "A page can show grouped numbers of the action's records (`:pm-aggregate`, a chart's or a pivot's `:pm-read`, a column's `summary`, a table's `:pm-group`). Read actions only. Refer to [Grouped numbers and export](#module-grouped-numbers-and-export).",
         type: :boolean,
         default: false
       ],
       export?: [
         doc:
-          "A page can export the action's records as a file (`:run={export(read, :csv)}`). Read actions only. Refer to [Grouped numbers and export](#module-grouped-numbers-and-export).",
+          "A page can export the action's records as a file (`:pm-run={export(read, :csv)}`). Read actions only. Refer to [Grouped numbers and export](#module-grouped-numbers-and-export).",
         type: :boolean,
         default: false
       ]

@@ -826,6 +826,14 @@
   }
 }
 
+/* Pyro.Exemplars.FieldValue */
+@layer pyro.components {
+  @scope (.pyro-ex-field-value) to (:scope :is([class^="pyro-"], [class*=" pyro-"]) > *) {
+    :scope { box-sizing: border-box; }
+    :scope[hidden] { display: none; }
+  }
+}
+
 /* Pyro.Exemplars.FieldInput */
 @layer pyro.components {
   @scope (.pyro-ex-field-input) to (:scope :is([class^="pyro-"], [class*=" pyro-"]):not(.pyro-ex-field-frame) > *) {

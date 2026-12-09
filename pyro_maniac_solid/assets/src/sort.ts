@@ -1,6 +1,6 @@
-// The sort of a SortMenu with `:as` (PyroManiac.Template.Ash.Lists): the
+// The sort of a SortMenu with `:pm-bind` (PyroManiac.Template.Ash.Lists): the
 // sort fields in order, each with a direction, kept in the URL under the
-// `:as` name (`?s=-brew_date,batch_number`), the sort input of the reads
+// `:pm-bind` name (`?s=-brew_date,batch_number`), the sort input of the reads
 // that take it (`sort {s}`).
 //
 //   const s = createSortValue({ key: "s", fields: [{ key: "brew_date", client: "brewDate", label: "Brew date" }] });
@@ -19,7 +19,7 @@ export interface SortField {
 }
 
 export interface SortOptions {
-  /** The key in the URL: the `:as` name (`s=-brew_date`). */
+  /** The key in the URL: the `:pm-bind` name (`s=-brew_date`). */
   key: string;
   /** The fields that the reads may sort by (their `expose`), in order. */
   fields: SortField[];

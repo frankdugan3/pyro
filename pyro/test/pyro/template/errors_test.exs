@@ -1052,7 +1052,7 @@ defmodule Pyro.Template.ErrorsTest do
         error(
           @errors <>
             ~S'''
-                field on: :control, frame: Pyro.Exemplars.Leaf
+                field :control, frame: Pyro.Exemplars.Leaf
                 template ~PYRO'<div><input :part="control" /></div>'
             '''
         )
@@ -1066,7 +1066,7 @@ defmodule Pyro.Template.ErrorsTest do
         error(
           @errors <>
             ~S'''
-                field on: :control, frame: Pyro.Exemplars.FieldFrame
+                field :control, frame: Pyro.Exemplars.FieldFrame
                 template ~PYRO'<div><input :part="control" id="x" /></div>'
             '''
         )
@@ -1080,7 +1080,7 @@ defmodule Pyro.Template.ErrorsTest do
         error(
           @errors <>
             ~S'''
-                field on: :input, frame: Pyro.Exemplars.FieldFrame
+                field :input, frame: Pyro.Exemplars.FieldFrame
                 template ~PYRO'<div><input :part="control" /></div>'
             '''
         )
@@ -1092,7 +1092,7 @@ defmodule Pyro.Template.ErrorsTest do
     test "needs the errors" do
       e =
         error(~S'''
-            field on: :control, frame: Pyro.Exemplars.FieldFrame
+            field :control, frame: Pyro.Exemplars.FieldFrame
             template ~PYRO'<div><input :part="control" /></div>'
         ''')
 
@@ -1105,7 +1105,7 @@ defmodule Pyro.Template.ErrorsTest do
         error(
           @errors <>
             ~S'''
-                field on: :control, frame: Pyro.Exemplars.FieldFrame, also: [:unit]
+                field :control, frame: Pyro.Exemplars.FieldFrame, also: [:unit]
                 fragment :unit, ~PYRO'<span :part="unit">l</span>'
                 template ~PYRO'<div><input :part="control" /><.unit /></div>'
             '''
@@ -1120,12 +1120,62 @@ defmodule Pyro.Template.ErrorsTest do
         error(
           @errors <>
             ~S'''
-                field on: :control, frame: Pyro.Exemplars.FieldFrame, group: true, also: [:unit]
+                field :control, frame: Pyro.Exemplars.FieldFrame, group: true, also: [:unit]
                 template ~PYRO'<div><input :part="control" /><span :part="unit">l</span></div>'
             '''
         )
 
       assert e.message =~ "takes no `also:`"
+    end
+
+    @tag dsl_error: :invalid_field
+    test "shows a value in view mode only with view" do
+      e =
+        error(
+          @errors <>
+            ~S'''
+                field :control do
+                  frame Pyro.Exemplars.FieldFrame
+
+                  display do
+                    label
+                  end
+                end
+
+                template ~PYRO'<div><input :part="control" /></div>'
+            '''
+        )
+
+      assert e.message =~ "takes `display` and `masked` only with `view`"
+    end
+
+    @tag dsl_error: :invalid_field
+    test "needs a string value or a display in view mode" do
+      e =
+        error(
+          @errors <>
+            ~S'''
+                field :control, frame: Pyro.Exemplars.FieldFrame, view: Pyro.Exemplars.FieldValue
+                template ~PYRO'<div><input :part="control" /></div>'
+            '''
+        )
+
+      assert e.message =~ "has no string `value`"
+    end
+
+    @tag dsl_error: :invalid_field
+    test "shows the value with a component that takes a label and a value" do
+      e =
+        error(
+          @errors <>
+            ~S'''
+                prop :value, :string, doc: "The value."
+                field :control, frame: Pyro.Exemplars.FieldFrame, view: Pyro.Exemplars.FieldFrame
+                template ~PYRO'<div><input :part="control" /></div>'
+            '''
+        )
+
+      assert e.message =~ "which has no string `value` prop"
     end
   end
 

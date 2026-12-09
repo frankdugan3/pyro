@@ -43,7 +43,7 @@ export function CustomersPage(props: CustomersPageProps): JSX.Element {
     fields: { "name": {"kind":"string","label":"Name","name":"name","required":true}, "kind": {"default":"taproom","kind":"enum","label":"Kind","name":"kind","options":[{"label":"Taproom","value":"taproom"},{"label":"Restaurant","value":"restaurant"},{"label":"Retailer","value":"retailer"},{"label":"Distributor","value":"distributor"}],"required":false}, "city": {"kind":"string","label":"City","name":"city","required":false}, "country": {"kind":"string","label":"Country","name":"country","required":false}, "email": {"kind":"string","label":"Email","name":"email","required":false}, "phone": {"kind":"string","label":"Phone","name":"phone","required":false}, "creditLimit": {"kind":"decimal","label":"Credit limit","name":"credit_limit","required":false}, "active": {"default":true,"kind":"boolean","label":"Active","name":"active","required":false} },
     open: "modal",
   });
-  const facetsL27C26 = createAggregate({
+  const searchCountsL27C31 = createAggregate({
     action: "aggregateReadCustomers",
     resource: "Brewery.Production.Customer",
     measures: () => [{ name: "distributors", kind: "count", filter: f.searchFilter("distributors") ?? null }],
@@ -114,7 +114,7 @@ export function CustomersPage(props: CustomersPageProps): JSX.Element {
         onAdd={f.on().add}
         onChipEdit={f.on().chipEdit}
         editor={<><PyroManiacFilterEditor editor={f.editor()} /></>}
-        search={[{ name: "by_name", label: pyroManiacT("Customer name"), placeholder: pyroManiacT("Taps"), input: true }, { name: "distributors", label: pyroManiacT("Distributors"), count: facetsL27C26.value("distributors") }]}
+        search={[{ name: "by_name", label: pyroManiacT("Customer name"), placeholder: pyroManiacT("Taps"), input: true }, { name: "distributors", label: pyroManiacT("Distributors"), count: searchCountsL27C31.value("distributors") }]}
       >
         {" "}
         {" "}

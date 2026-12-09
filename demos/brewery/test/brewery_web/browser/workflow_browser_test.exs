@@ -1,12 +1,12 @@
 defmodule BreweryWeb.Browser.WorkflowBrowserTest do
   @moduledoc """
   Workflows, swimlanes and trees in headless Chromium, over the demo data:
-  a recipe's state machine (`:workflow` on Steps; `:run` shows only the
+  a recipe's state machine (`:pm-workflow` on Steps; `:pm-run` shows only the
   transitions of the state), a shipment's approval (AshWorkflow), the
-  cellar's board in a row for each assignee (`:rows`: a task moved into
+  cellar's board in a row for each assignee (`:pm-swimlanes`: a task moved into
   another assignee's row is theirs; Add row adds the row of a person
   without tasks), and the tree of the ingredient
-  categories (`:reorder` on a TreeView: a category moved into another one
+  categories (`:pm-reorder` on a TreeView: a category moved into another one
   stays there after a reload).
 
       mise run browsers

@@ -20,61 +20,61 @@ defmodule BreweryWeb.RecipePage do
     authorize_with(Recipe)
 
     template ~PYRO"""
-    <div :get="recipe <- Recipe.read where id == {param(:id)}" :realtime="update replace, destroy remove">
+    <div :pm-get="recipe <- Recipe.read where id == {param(:id)}" :pm-realtime="update replace, destroy remove">
       <PageHeader title={recipe.name}>
         <:description>{recipe.description}</:description>
         <:meta>
-          <AvatarStack :presence={recipe} />
+          <AvatarStack :pm-presence={recipe} />
         </:meta>
         <:actions>
-          <Button :run={activate(recipe)}>Activate</Button>
-          <Button :run={retire(recipe)}
-            :confirm={if recipe.batch_count > 0, do: "The recipe has batches. Retire it? The batches stay."}>Retire</Button>
-          <Button :run={revise(recipe)} :shortcut="revise: R">Revise</Button>
+          <Button :pm-run={activate(recipe)}>Activate</Button>
+          <Button :pm-run={retire(recipe)}
+            :pm-confirm={if recipe.batch_count > 0, do: "The recipe has batches. Retire it? The batches stay."}>Retire</Button>
+          <Button :pm-run={revise(recipe)} :shortcut="revise: R">Revise</Button>
         </:actions>
       </PageHeader>
-      <Steps label="Status" :workflow={recipe} />
-      <Tabs label="The recipe" :url="tab">
+      <Steps label="Status" :pm-workflow={recipe} />
+      <Tabs label="The recipe" :pm-bind="tab">
         <Tab value="batches">Batches</Tab>
         <Tab value="ingredients">Ingredients</Tab>
         <Tab value="tasting">Tasting</Tab>
         <Tab value="activity">Activity</Tab>
         <:panel>
           <div :if={tab == "ingredients"}>
-            <DataTable label="Ingredients of the recipe" :realtime="reload"
-              :read="ingredients <- {recipe}.recipe_ingredients sort position"
-              :on-move={run(move(detail(:id)), target_id: detail(:target), placement: detail(:position))}>
+            <DataTable label="Ingredients of the recipe" :pm-realtime="reload"
+              :pm-read="ingredients <- {recipe}.recipe_ingredients sort position"
+              :on-move={pm_run(move(detail(:id)), target_id: detail(:target), placement: detail(:position))}>
               <:col id="ingredient" label="Ingredient" :let={i}>{i.ingredient.name}</:col>
-              <:col :field={:quantity} :let={i}>{text(i.quantity)} {text(i.unit)}</:col>
-              <:col :field={:addition} />
-              <:col :field={:minute} label="Minute" />
+              <:col :pm-column={:quantity} :let={i}>{pm_text(i.quantity)} {pm_text(i.unit)}</:col>
+              <:col :pm-column={:addition} />
+              <:col :pm-column={:minute} label="Minute" />
             </DataTable>
           </div>
           <div :if={tab == "batches"}>
-            <DataTable label="Batches of the recipe" :as="batch_table"
-              :read="batches <- {recipe}.batches sort -brew_date limit 5">
-              <:col :field={:batch_number} label="Batch" :let={b}>
-                <Link :to="BatchPage(id: {b.id})" :open="modal">{b.batch_number}</Link>
+            <DataTable label="Batches of the recipe" :pm-bind="batch_table"
+              :pm-read="batches <- {recipe}.batches sort -brew_date limit 5">
+              <:col :pm-column={:batch_number} label="Batch" :let={b}>
+                <Link :pm-to="BatchPage(id: {b.id})" :pm-open-in="modal">{b.batch_number}</Link>
               </:col>
-              <:col :field={:stage} :let={b}>
+              <:col :pm-column={:stage} :let={b}>
                 <StageProgress batch={b} />
               </:col>
-              <:col :field={:brew_date} label="Brew day" />
-              <:col :field={:volume} />
+              <:col :pm-column={:brew_date} label="Brew day" />
+              <:col :pm-column={:volume} />
               <:expansion :let={b}>
-                <ul data-part="latest-tests" :read="tests <- {b}.quality_tests sort -tested_at limit 3">
+                <ul data-part="latest-tests" :pm-read="tests <- {b}.quality_tests sort -tested_at limit 3">
                   <li :for={t <- tests}>{t.summary}</li>
                 </ul>
               </:expansion>
             </DataTable>
-            <Link :to="BatchesPage with f.recipe_id == {recipe.id}">All {recipe.batch_count} batches</Link>
+            <Link :pm-to="BatchesPage with f.recipe_id == {recipe.id}">All {recipe.batch_count} batches</Link>
           </div>
           <div :if={tab == "tasting"}>
             <p :if={recipe.tasting_notes != nil}>{recipe.tasting_notes}</p>
             <EmptyState :if={recipe.tasting_notes == nil} title="No tasting notes yet" />
           </div>
           <div :if={tab == "activity"}>
-            <Timeline label="Activity" :activity={recipe} />
+            <Timeline label="Activity" :pm-activity={recipe} />
           </div>
         </:panel>
       </Tabs>

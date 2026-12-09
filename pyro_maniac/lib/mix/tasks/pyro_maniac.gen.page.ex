@@ -13,7 +13,7 @@ if Code.ensure_loaded?(Igniter) do
       * the list (`<Web>.<Plural>Page`, route `/<plural>`): a `FilterBar`
         over the fields that the read exposes in `filter`, and a
         `DataTable` of the read, sorted by the `default_label`, with a
-        `:field` column for each attribute and `belongs_to`; the label
+        `:pm-column` column for each attribute and `belongs_to`; the label
         links to the record page, which opens in a modal over the list;
         New opens the create form;
       * the record (`<Web>.<Singular>Page`, route `/<plural>/:id`): its
@@ -207,17 +207,17 @@ if Code.ensure_loaded?(Igniter) do
       create =
         if p.create,
           do: [
-            ~s|<Button :run={create(#{p.alias})} :open="modal" variant={:solid}>New #{String.downcase(humanize(p.singular))}</Button>|
+            ~s|<Button :pm-run={create(#{p.alias})} :pm-open-in="modal" variant={:solid}>New #{String.downcase(humanize(p.singular))}</Button>|
           ],
           else: []
 
       columns =
         Enum.map(p.fields, fn
           {name, _kind} when name == p.label ->
-            ~s|<:col :field={:#{name}} :let={#{row}}><Link :to="#{short(p.record)}(id: {#{row}.id})" :open="modal">{#{row}.#{name}}</Link></:col>|
+            ~s|<:col :pm-column={:#{name}} :let={#{row}}><Link :pm-to="#{short(p.record)}(id: {#{row}.id})" :pm-open-in="modal">{#{row}.#{name}}</Link></:col>|
 
           {name, _kind} ->
-            ~s|<:col :field={:#{name}} />|
+            ~s|<:col :pm-column={:#{name}} />|
         end)
 
       """
@@ -241,8 +241,8 @@ if Code.ensure_loaded?(Igniter) do
       #{indent(create, 8)}
             </:actions>
           </PageHeader>
-          <FilterBar :as="f" />
-          <DataTable label=#{inspect(title)} :read="#{var} <- #{p.alias}.#{p.read} where {f}#{sort} page 25">
+          <FilterBar :pm-bind="f" />
+          <DataTable label=#{inspect(title)} :pm-read="#{var} <- #{p.alias}.#{p.read} where {f}#{sort} page 25">
       #{indent(columns, 6)}
           </DataTable>
         </div>
@@ -257,10 +257,14 @@ if Code.ensure_loaded?(Igniter) do
 
       actions =
         if(p.update,
-          do: [~s|<Button :run={update(#{var})} :open="modal" variant={:solid}>Edit</Button>|],
+          do: [
+            ~s|<Button :pm-run={update(#{var})} :pm-open-in="modal" variant={:solid}>Edit</Button>|
+          ],
           else: []
         ) ++
-          [~s|<Button :to="#{short(p.list)}">All #{String.downcase(humanize(p.plural))}</Button>|]
+          [
+            ~s|<Button :pm-to="#{short(p.list)}">All #{String.downcase(humanize(p.plural))}</Button>|
+          ]
 
       values =
         for {name, kind} <- p.fields do
@@ -281,7 +285,7 @@ if Code.ensure_loaded?(Igniter) do
         authorize_with(#{p.alias})
 
         template ~PYRO\"\"\"
-        <div :get="#{var} <- #{p.alias}.#{p.read} where id == {param(:id)}">
+        <div :pm-get="#{var} <- #{p.alias}.#{p.read} where id == {param(:id)}">
           <PageHeader title={#{var}.#{p.label}}>
             <:actions>
       #{indent(actions, 8)}

@@ -48,9 +48,10 @@ defmodule Pyro.Template.Syntax do
 
   ## The context
 
-  `ctx` of `c:parse/2` is `%{name: name, text: text, file: file, line:
-  line, column: column, indentation: indentation, env: env}`: the
-  directive's name, the whole value's text, the position of its first
+  `ctx` of `c:parse/2` is `%{name: name, attr: attr, text: text, file:
+  file, line: line, column: column, indentation: indentation, env: env}`:
+  the directive's bare name (`:read`), its name as written, for errors
+  (`":pm-read"`), the whole value's text, the position of its first
   character, and the `Macro.Env` of the template's module (nil in the
   formatter and the highlighter). `position/2` gives the file position of
   any offset in the text, `expr/3` parses a Pyro expression in place, for

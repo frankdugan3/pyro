@@ -81,7 +81,8 @@ defmodule Brewery.Production.StorageBlob do
       # record (an expired export) in a job: the blob is marked, this purges it.
       trigger :purge_blob do
         action :purge_blob
-        where expr(pending_purge == true)
+        read_action :read_blobs
+        where expr(state == :purging)
         scheduler_cron("* * * * *")
         max_attempts(3)
         queue(:storage)
@@ -153,7 +154,7 @@ defmodule Brewery.Production.StorageAttachment do
 
   attributes do
     uuid_primary_key :id
-    # When a file was attached: `:activity` shows it.
+    # When a file was attached: `:pm-activity` shows it.
     create_timestamp :inserted_at, public?: true
   end
 end

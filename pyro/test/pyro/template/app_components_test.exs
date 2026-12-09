@@ -120,7 +120,7 @@ defmodule Pyro.Template.AppComponentsTest do
     end
 
     # `Pyro.TestApp.BatchList` passes `SlotArgs`'s items through an
-    # extension's directive (`:source={batches}`, which `check` turns into
+    # extension's directive (`:app-source={batches}`, which `check` turns into
     # `items={batches}`), and reads `b.recipe` through `BatchRow`.
     test "also through an attribute that an extension adds" do
       ir = Pyro.Component.Info.ir(Pyro.TestApp.BatchList)

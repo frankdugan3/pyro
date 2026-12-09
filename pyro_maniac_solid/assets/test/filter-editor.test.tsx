@@ -1,4 +1,4 @@
-// The conditions of a FilterBar with `:as` (`filter_editor.tsx`), rendered
+// The conditions of a FilterBar with `:pm-bind` (`filter_editor.tsx`), rendered
 // as the lowering writes them: the chips are the bar's FilterChips, and
 // `PyroManiacFilterEditor` in its `extra` slot opens the app's Popover with
 // its FilterEditor from Filter and from a chip.

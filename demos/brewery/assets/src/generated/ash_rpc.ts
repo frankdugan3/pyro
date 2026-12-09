@@ -7213,7 +7213,7 @@ export async function validateDestroyRecipe(
 
 
 export type RecipePurgePhotosInput = {
-  blobId?: string | null;
+  blobId?: UUID | null;
   all?: boolean | null;
 };
 

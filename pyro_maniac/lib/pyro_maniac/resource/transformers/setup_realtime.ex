@@ -17,11 +17,30 @@ defmodule PyroManiac.Resource.Transformers.SetupRealtime do
       dsl = Transformer.persist(dsl, :pyro_maniac_realtime?, true)
 
       case Transformer.get_option(dsl, @section, :mode, :validate) do
-        :auto -> {:ok, setup(dsl)}
+        :auto -> with :ok <- notifier(dsl), do: {:ok, setup(dsl)}
         _ -> {:ok, dsl}
       end
     else
       {:ok, Transformer.persist(dsl, :pyro_maniac_realtime?, false)}
+    end
+  end
+
+  # The resource names the notifier itself (`notifiers:` also makes it an
+  # extension, for the `pub_sub` section that `:auto` fills).
+  defp notifier(dsl) do
+    if Ash.Notifier.PubSub in Transformer.get_persisted(dsl, :notifiers, []) do
+      :ok
+    else
+      {:error,
+       PyroManiac.Dsl.Error.build(
+         module: Transformer.get_persisted(dsl, :module),
+         location:
+           Transformer.get_opt_anno(dsl, @section, :mode) ||
+             Transformer.get_section_anno(dsl, @section),
+         path: @section,
+         why: "the resource has a `realtime` section, but it does not use `Ash.Notifier.PubSub`",
+         fix: "add `notifiers: [Ash.Notifier.PubSub]` to `use Ash.Resource`"
+       )}
     end
   end
 

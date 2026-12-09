@@ -1589,7 +1589,8 @@ defmodule Pyro.Template.Types do
              [
                err(
                  e,
-                 "`#{action}()` names no action. Add `action #{inspect(action)} do ... end`."
+                 renamed_call(env, action) ||
+                   "`#{action}()` names no action. Add `action #{inspect(action)} do ... end`."
                )
                | errors
              ]}
@@ -1645,13 +1646,20 @@ defmodule Pyro.Template.Types do
     end
   end
 
+  # The error of a handler or a function that an extension renamed
+  # (`c:Pyro.Template.Extension.renamed/0`), or nil.
+  defp renamed_call(env, name),
+    do: Pyro.Template.Extension.renamed(Map.get(env, :extensions, []), Atom.to_string(name))
+
   # The values of a call of an action, typed against its `arg`s.
   defp action_call(action, given, meta, env, facts) do
     wants = Map.get(Map.get(env, :action_args, %{}), action)
 
     cond do
       action not in Map.get(env, :actions, []) ->
-        {:error, "`#{action}(...)` names no action. Add `action #{inspect(action)} do ... end`."}
+        {:error,
+         renamed_call(env, action) ||
+           "`#{action}(...)` names no action. Add `action #{inspect(action)} do ... end`."}
 
       length(wants) != length(given) ->
         {:error,
@@ -3120,7 +3128,10 @@ defmodule Pyro.Template.Types do
   defp t({fun, meta, args}, env, facts) when is_atom(fun) and is_list(args) do
     with :error <- Map.fetch(Map.get(env, :helpers, %{}), fun),
          :error <- Map.fetch(functions(env), fun) do
-      not_in_expr(fun, args, meta)
+      case Pyro.Template.Extension.renamed(Map.get(env, :extensions, []), Atom.to_string(fun)) do
+        nil -> not_in_expr(fun, args, meta)
+        message -> fail(message, meta)
+      end
     else
       {:ok, {params, returns}} -> helper_call(fun, params, returns, args, meta, env, facts)
       {:ok, %Pyro.Expr.Function{} = spec} -> function_call(spec, args, meta, env, facts)

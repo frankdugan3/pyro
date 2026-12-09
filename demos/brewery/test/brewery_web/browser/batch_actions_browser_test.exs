@@ -3,11 +3,11 @@ defmodule BreweryWeb.Browser.BatchActionsBrowserTest do
   More of the batches in headless Chromium, over the demo data: the
   header counts the batches that the filter finds (the read's `count`);
   the selected batches move on together (`bulk(advance, ...)`); a
-  batch's danger zone shows only to a user who may dump it (`:can`), and
+  batch's danger zone shows only to a user who may dump it (`:pm-if-can`), and
   its Dump asks first, then opens the action's form, which dumps the
-  batch; leaving that form with unsaved notes asks first (`:draft={:guard}`);
-  the Quality tab is read ahead (`:eager`); and the quality tests' saved
-  filters stay in the browser (`:presets="client"`).
+  batch; leaving that form with unsaved notes asks first (`:pm-draft="guard"`);
+  the Quality tab is read ahead (`:pm-preload`); and the quality tests' saved
+  filters stay in the browser (`:pm-saved-filters="client"`).
 
       mise run test:browser-assets
       mise run test:browser -- test/brewery_web/browser/batch_actions_browser_test.exs

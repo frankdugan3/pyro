@@ -52,7 +52,7 @@ defmodule Pyro.Components.Textarea do
     event :input, detail: [value: :string], doc: "The user changed the text."
 
     form_field name: :name, value: :value, errors: :errors
-    field on: :control, frame: Pyro.Components.Field
+    field :control, frame: Pyro.Components.Field, view: Pyro.Components.Value
 
     template ~PYRO"""
     <div style={"--_textarea-rows: " <> Integer.to_string(rows || 3)}>

@@ -1,11 +1,11 @@
 defmodule PyroManiac.Fixtures.Number do
   @moduledoc false
-  # A number of a measure (`measure :value`), which `:aggregate` fills.
+  # A number of a measure (`measure :value`), which `:pm-aggregate` fills.
   use Pyro.Component, design: "test/support/template/design.json"
 
   component :fixture_number do
     description "A number."
-    guide("A component with a measure, for the tests of `:aggregate`.")
+    guide("A component with a measure, for the tests of `:pm-aggregate`.")
 
     prop(:label, :string, text?: true, required?: true, doc: "The name.")
     prop(:value, :float, doc: "The value.")
@@ -21,12 +21,12 @@ end
 
 defmodule PyroManiac.Fixtures.Bars do
   @moduledoc false
-  # A series of a measure (`measure :data`): a chart's `:read`.
+  # A series of a measure (`measure :data`): a chart's `:pm-read`.
   use Pyro.Component, design: "test/support/template/design.json"
 
   component :fixture_bars do
     description "Bars."
-    guide("A component with a series, for the tests of a chart's `:read`.")
+    guide("A component with a series, for the tests of a chart's `:pm-read`.")
 
     prop(:label, :string, text?: true, required?: true, doc: "The name.")
 
@@ -50,7 +50,7 @@ end
 
 defmodule PyroManiac.Fixtures.Pivot do
   @moduledoc false
-  # A measure by rows and columns (`measure :cells`): a pivot's `:read`.
+  # A measure by rows and columns (`measure :cells`): a pivot's `:pm-read`.
   use Pyro.Component, design: "test/support/template/design.json"
 
   @header {:map, [id: :string, label: :string]}
@@ -58,7 +58,10 @@ defmodule PyroManiac.Fixtures.Pivot do
 
   component :fixture_pivot do
     description "A pivot."
-    guide("A component with rows and columns of a measure, for the tests of a pivot's `:read`.")
+
+    guide(
+      "A component with rows and columns of a measure, for the tests of a pivot's `:pm-read`."
+    )
 
     prop(:label, :string, text?: true, required?: true, doc: "The name.")
     prop(:row_headers, {:list, @header}, default: [], doc: "The rows.")
@@ -90,7 +93,7 @@ defmodule PyroManiac.Fixtures.GroupTable do
 
   component :fixture_group_table do
     description "A grouped table."
-    guide("A table with summaries and groups, for the tests of `summary` and `:group`.")
+    guide("A table with summaries and groups, for the tests of `summary` and `:pm-group`.")
 
     prop(:label, :string, text?: true, default: "Rows", doc: "The name.")
 
@@ -138,7 +141,7 @@ end
 
 defmodule PyroManiac.Fixtures.Lines do
   @moduledoc false
-  # A chart of series (pivot-shaped, with a `period`): a LineChart's `:read`.
+  # A chart of series (pivot-shaped, with a `period`): a LineChart's `:pm-read`.
   use Pyro.Component, design: "test/support/template/design.json"
 
   @header {:map, [id: :string, label: :string, href: {:optional, :string}]}
@@ -147,7 +150,7 @@ defmodule PyroManiac.Fixtures.Lines do
 
   component :fixture_lines do
     description "Lines."
-    guide("A chart of series over dates, for the tests of a chart's `:read`.")
+    guide("A chart of series over dates, for the tests of a chart's `:pm-read`.")
 
     prop(:label, :string, text?: true, required?: true, doc: "The name.")
     prop(:row_headers, {:list, @header}, default: [], doc: "The dates.")

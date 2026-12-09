@@ -49,7 +49,9 @@ defmodule PyroManiac.Solid.Channel do
   the view topic of the page
   (`PyroManiac.SubscriptionManager.view_presence_topic/1` of the key), and on
   the edit topic of a resource and an action while the client edits
-  (`"edit:start"` with `resource`, `action`, `ids`, and for a move `drop`,
+  (`"edit:start"` with `resource`, `action`, `ids`, for a Card's edit
+  `"lock" => true` (the reply gives `"since"`, when the edit started in the
+  server's time; the presence carries it), and for a move `drop`,
   its drop target: for a card of a board `%{"lane", "target", "position",
   "row"}` (`row` with swimlanes), for a lane `%{"target", "position"}`,
   for an item of a calendar or a Gantt chart `%{"start", "end"}`:
@@ -59,14 +61,14 @@ defmodule PyroManiac.Solid.Channel do
   drops the entries of a closed socket). It pushes `"presence"`:
   `%{"topic" => topic, "users" => [%{"id", "name", "initials", "ids",
   "drop"}]}`, for the view topic and for the edit topics of the resources.
-  The view topic holds the users on the page (`:presence={:page}`): when
+  The view topic holds the users on the page (`:pm-presence={:page}`): when
   the key names a page whose read the actor may not run
   (`PyroManiac.Navigation.Authorization.authorized?/2`), the channel
   neither tracks the actor there nor shows who is.
 
   The record topic of each resource
   (`PyroManiac.SubscriptionManager.record_presence_topic/1`) holds the
-  users who are on records of it (a record view open, `:presence` in a
+  users who are on records of it (a record view open, `:pm-presence` in a
   template): `"view:start"` with `resource` and `ids` (every record of the
   resource that the client is on now; each start replaces the last) and
   `"view:stop"` with `resource`. A list of the resource shows who is on
@@ -101,7 +103,7 @@ defmodule PyroManiac.Solid.Channel do
     end
 
     {:ok, %{"resources" => Enum.map(resources, &Json.atom/1)},
-     assign(socket, key: key, resources: resources)}
+     assign(socket, key: key, resources: resources, since: %{})}
   end
 
   def join(_topic, _payload, _socket), do: {:error, %{reason: "unknown topic"}}
@@ -177,8 +179,9 @@ defmodule PyroManiac.Solid.Channel do
 
   @doc """
   The `"change"` payload of a notification: the resource, the type of the
-  action, the id of the record, and the fields of a board
-  (`kanban_fields/2`).
+  action, the id of the record, who made the change (`"actor"`: its id,
+  name and initials, as `identity/1` gives them, or nil), and the fields
+  of a board (`kanban_fields/2`).
   """
 
   def change(
@@ -188,11 +191,22 @@ defmodule PyroManiac.Solid.Channel do
       %{
         "resource" => Json.atom(resource),
         "type" => action && Atom.to_string(action.type),
-        "id" => if(is_struct(data), do: id(data))
+        "id" => if(is_struct(data), do: id(data)),
+        "actor" => actor(notification.actor)
       },
       kanban_fields(resource, notification)
     )
   end
+
+  # Who made a change, for the notice of a Card that edits the record.
+  defp actor(%{id: id} = actor) when not is_nil(id) do
+    %{name: name, initials: initials} = identity(actor)
+    %{"id" => to_string(id), "name" => name, "initials" => initials}
+  rescue
+    _ -> nil
+  end
+
+  defp actor(_actor), do: nil
 
   @doc """
   The position of the record of a notification on the board of a resource
@@ -246,18 +260,22 @@ defmodule PyroManiac.Solid.Channel do
          true <- presence() != nil do
       ids = payload |> Map.get("ids", []) |> List.wrap() |> Enum.map(&to_string/1)
 
+      since = since(socket, topic, payload["lock"])
+
       meta =
         socket.assigns[:actor]
         |> identity()
         |> Map.put(:ids, ids)
         |> Map.put(:drop, drop(payload["drop"]))
+        |> Map.put(:since, since)
 
       case presence().update(self(), topic, key, meta) do
         {:ok, _} -> :ok
         {:error, _} -> presence().track(self(), topic, key, meta)
       end
 
-      {:reply, :ok, socket}
+      socket = if since, do: assign(socket, :since, Map.put(socket.assigns.since, topic, since)), else: socket
+      {:reply, {:ok, %{"since" => since}}, socket}
     else
       _ -> {:reply, {:error, %{reason: "unknown resource or action"}}, socket}
     end
@@ -297,6 +315,12 @@ defmodule PyroManiac.Solid.Channel do
          true <- presence() != nil do
       presence().untrack(self(), topic, key)
     end
+
+    socket =
+      case edit_topic(socket, resource, action) do
+        {:ok, topic} -> assign(socket, :since, Map.delete(socket.assigns.since, topic))
+        :error -> socket
+      end
 
     {:reply, :ok, socket}
   end
@@ -341,7 +365,8 @@ defmodule PyroManiac.Solid.Channel do
           "name" => Map.get(meta, :name),
           "initials" => Map.get(meta, :initials),
           "ids" => metas |> Enum.flat_map(&Map.get(&1, :ids, [])) |> Enum.uniq(),
-          "drop" => Enum.find_value(metas, &Map.get(&1, :drop))
+          "drop" => Enum.find_value(metas, &Map.get(&1, :drop)),
+          "since" => Enum.find_value(metas, &Map.get(&1, :since))
         }
       end)
 
@@ -349,6 +374,16 @@ defmodule PyroManiac.Solid.Channel do
   end
 
   defp presence, do: Application.get_env(:pyro_maniac_solid, :presence)
+
+  # When a Card's edit started (`"lock" => true`), in the server's time
+  # (milliseconds): of two who overlap, the first keeps editing, whatever the
+  # clocks of their browsers say. A soft lock; another start of the same edit
+  # keeps its time. nil for a board's moves.
+  defp since(socket, topic, true) do
+    Map.get(socket.assigns.since, topic) || System.system_time(:millisecond)
+  end
+
+  defp since(_socket, _topic, _lock), do: nil
 
   # The users on a page are shown to whoever may open it: a key that names a
   # page (a loaded module) asks its read; another key is not a page.

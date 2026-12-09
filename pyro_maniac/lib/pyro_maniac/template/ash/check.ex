@@ -1,6 +1,6 @@
 defmodule PyroManiac.Template.Ash.Check do
   @moduledoc """
-  Types the queries of `:read` and `:get` and the links of `:to`
+  Types the queries of `:pm-read` and `:pm-get` and the links of `:pm-to`
   (`PyroManiac.Template.Ash`) against the resources and their surface.
 
   A checked query has `resolved`: `%{resource:, action:, rpc:, record:,
@@ -71,7 +71,7 @@ defmodule PyroManiac.Template.Ash.Check do
       [
         err(
           s.at,
-          "A `:get` reads one record: its `where` sets the primary key or an identity of #{Schema.short(ctx.resource)} with `==` (#{keys}): `batch <- #{action} where id == {...}`."
+          "A `:pm-get` reads one record: its `where` sets the primary key or an identity of #{Schema.short(ctx.resource)} with `==` (#{keys}): `batch <- #{action} where id == {...}`."
         )
       ]
     end
@@ -94,7 +94,7 @@ defmodule PyroManiac.Template.Ash.Check do
   defp key_path?(_ctx, _names), do: false
 
   @doc """
-  Checks the generic action of `:call`: an exposed action of type `:action`
+  Checks the generic action of `:pm-call`: an exposed action of type `:action`
   with an RPC action, and its arguments. Returns `{:ok, query}` with
   `resolved`: `%{resource:, action:, rpc:, returns:, constraints:, input:,
   waits:}`, or `{:error, errors}`.
@@ -132,7 +132,7 @@ defmodule PyroManiac.Template.Ash.Check do
          [
            err(
              s.at,
-             "`#{name}` of #{Schema.short(resource)} returns nothing; `:call` binds its result."
+             "`#{name}` of #{Schema.short(resource)} returns nothing; `:pm-call` binds its result."
            )
          ]}
 
@@ -141,7 +141,7 @@ defmodule PyroManiac.Template.Ash.Check do
          [
            err(
              s.at,
-             "`#{name}` of #{Schema.short(resource)} is a #{type} action; `:call` runs a generic action (`action :#{name}, :map`)."
+             "`#{name}` of #{Schema.short(resource)} is a #{type} action; `:pm-call` runs a generic action (`action :#{name}, :map`)."
            )
          ]}
     end
@@ -176,7 +176,7 @@ defmodule PyroManiac.Template.Ash.Check do
        [
          err(
            s.at,
-           "`:get` reads one record of a read action: `batch <- Batch.read where id == {id}`. A record's to-one relationship is a field: `{b.recipe}`."
+           "`:pm-get` reads one record of a read action: `batch <- Batch.read where id == {id}`. A record's to-one relationship is a field: `{b.recipe}`."
          )
        ]}
 
@@ -460,7 +460,7 @@ defmodule PyroManiac.Template.Ash.Check do
   @doc """
   Types a condition of the `where` syntax against `resource` and the
   `expose` of each of `actions` (the reads that it filters): a search's
-  `:where`. `{input}` holes are `{:input, kind, pos}` values. Returns
+  `:pm-where`. `{input}` holes are `{:input, kind, pos}` values. Returns
   `{:ok, condition}` or `{:error, errors}`.
   """
   def condition(condition, resource, actions, env) do
@@ -896,7 +896,7 @@ defmodule PyroManiac.Template.Ash.Check do
 
   @doc """
   Checks a link's `with` (`[{as, {:eq | :in, path, value}}]`) against the
-  template of its compiled target `module`: each `as` is the `:as` name of
+  template of its compiled target `module`: each `as` is the `:pm-bind` name of
   a FilterBar there, and each field one that the reads which take the
   filter may filter by (`expose`). The values are typed in `env`; with a
   nil `env` (a target checked at the lowering) only the names and the
@@ -940,7 +940,7 @@ defmodule PyroManiac.Template.Ash.Check do
         [
           err(
             path.at,
-            "`#{as}` of #{written} is #{as_kind(kind)}; a link's `with` sets the filter of a FilterBar (its `:as` name)."
+            "`#{as}` of #{written} is #{as_kind(kind)}; a link's `with` sets the filter of a FilterBar (its `:pm-bind` name)."
           )
         ]
     end
@@ -954,11 +954,11 @@ defmodule PyroManiac.Template.Ash.Check do
   end
 
   defp as_list(names) when map_size(names) == 0,
-    do: "has no component with `:as`, so a link's `with` has nothing to set"
+    do: "has no component with `:pm-bind`, so a link's `with` has nothing to set"
 
   defp as_list(names),
     do:
-      "names its components' values with `:as`: " <>
+      "names its components' values with `:pm-bind`: " <>
         Enum.map_join(Enum.sort(Map.keys(names)), ", ", &"`#{&1}`")
 
   defp as_kind(:page), do: "a page (a Pagination)"
@@ -1076,7 +1076,7 @@ defmodule PyroManiac.Template.Ash.Check do
     end)
   end
 
-  @with_form "`f.field == {value}` or `f.field in [...]` (`f` the `:as` name of the target's component), joined by `and`"
+  @with_form "`f.field == {value}` or `f.field in [...]` (`f` the `:pm-bind` name of the target's component), joined by `and`"
 
   defp with_error({:cmp, _, %{names: [_, _, _ | _] = names}, _}), do: path_error(names)
   defp with_error({:in, %{names: [_, _, _ | _] = names}, _, _}), do: path_error(names)

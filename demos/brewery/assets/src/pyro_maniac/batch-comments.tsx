@@ -30,7 +30,7 @@ export function BatchComments(props: BatchCommentsProps): JSX.Element {
     resource: "Brewery.Production.Comment",
     parent: "batchId",
     rpc: {"delete":"commentDelete","create":"createComment","thread":"commentThread","edit":"commentEdit","people":"commentPeople"},
-    attachments: {"id":"id","input":"filesBlobIds","name":"filename","size":"byteSize","type":"contentType","field":"files","url":"url","attachment":"files","blob":"blob"},
+    attachments: {"id":"id","input":"filesBlobIds","name":"filename","size":"byteSize","type":"contentType","field":"files","url":"url","blob":"blob","attachment":"files"},
     channel: "BreweryWeb.BatchComments",
     record: () => batch.id,
   });

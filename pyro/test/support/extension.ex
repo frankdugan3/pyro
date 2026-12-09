@@ -3,17 +3,20 @@ defmodule Pyro.Test.Extension do
   # A template extension for the tests of `Pyro.Template.Extension`, and
   # the exemplar `Pyro.Exemplars.WithExtension`:
   #
-  #   * `:greet={name}` on a nested component fills its `text` prop with
+  #   * `:t-greet={name}` on a nested component fills its `text` prop with
   #     `"Hello, " <> name` (a node rewritten by `check`);
-  #   * `:as="count"` declares the template-wide binding `count`, an
+  #   * `:t-as="count"` declares the template-wide binding `count`, an
   #     integer signal in Solid (setup, an import and an accessor);
-  #   * `:keymap="..."` on an element is a custom syntax
+  #   * `:t-keymap="..."` on an element is a custom syntax
   #     (`Pyro.Test.Extension.KeymapSyntax`), lowered in Solid to a table
   #     and the element's `aria-keyshortcuts`;
-  #   * `:loud` is a flag that binds `level` for the element's subtree.
+  #   * `:t-loud` is a flag that binds `level` for the element's subtree.
   #
-  # Only `:greet` lowers to LiveView.
+  # Only `:t-greet` lowers to LiveView.
   use Pyro.Template.Extension
+
+  @impl true
+  def prefix, do: "t"
 
   alias Pyro.Template.{Component, Element}
 
@@ -51,7 +54,7 @@ defmodule Pyro.Test.Extension do
   @impl true
   def check(%Directive{name: :greet, value: %Expr{} = e}, %Component{} = node, env) do
     with :ok <- unset(node, "text", e),
-         {:ok, _typed} <- string(e, env, "`:greet` takes a string") do
+         {:ok, _typed} <- string(e, env, "`:t-greet` takes a string") do
       meta = [line: e.line, column: e.column]
       value = %{e | quoted: {:<>, meta, ["Hello, ", e.quoted]}, typed: nil}
       attr = %Attr{name: "text", value: value, line: e.line, column: e.column}
@@ -84,7 +87,7 @@ defmodule Pyro.Test.Extension do
 
   defp unset(node, name, e) do
     if Enum.any?(node.attrs, &(&1.name == name)),
-      do: {:error, error(e, "`:greet` fills `#{name}`; remove `#{name}=...`.")},
+      do: {:error, error(e, "`:t-greet` fills `#{name}`; remove `#{name}=...`.")},
       else: :ok
   end
 
@@ -181,7 +184,7 @@ end
 
 defmodule Pyro.Test.Extension.NameSyntax do
   @moduledoc false
-  # `:as="count"`: one snake_case name.
+  # `:t-as="count"`: one snake_case name.
   use Pyro.Template.Syntax
 
   @impl true
@@ -198,7 +201,7 @@ defmodule Pyro.Test.Extension.NameSyntax do
     end
   end
 
-  def parse(_parts, ctx), do: {:error, "`:as` takes one name.", Syntax.position(ctx, 0)}
+  def parse(_parts, ctx), do: {:error, "`:t-as` takes one name.", Syntax.position(ctx, 0)}
 
   @impl true
   def format(name, _opts), do: [Atom.to_string(name)]
@@ -214,7 +217,7 @@ end
 
 defmodule Pyro.Test.Extension.KeymapSyntax do
   @moduledoc false
-  # `:keymap="..."`: one binding per line, `Keys -> action  # help`. The
+  # `:t-keymap="..."`: one binding per line, `Keys -> action  # help`. The
   # action is a Pyro expression in place; the help is text with `{...}`
   # holes.
   use Pyro.Template.Syntax

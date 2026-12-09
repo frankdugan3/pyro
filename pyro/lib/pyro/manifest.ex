@@ -20,7 +20,7 @@ defmodule Pyro.Manifest do
   component `{"name", "module", "live", "solid", "root_class",
   "native_root", "description", "props", "slots", "events",
   "pushed_events", "open_map", "collections", "keys", "list_values",
-  "navigation", "lanes", "ranges", "measures"}`. `"keys"` lists every key
+  "navigation", "lanes", "ranges", "measures", "editable"}`. `"keys"` lists every key
   that the component takes while the focus is in it, `{"keys", "help",
   "component"}` (`Pyro.IR.Component`'s `keys`), which the check of the
   commands reads (`Pyro.Keys.Extension`). Each prop has its `"reads"`: the field
@@ -153,9 +153,40 @@ defmodule Pyro.Manifest do
             "presence" => presence_json(r.presence)
           }
         ),
-      "measures" => for(m <- c.measures, do: %{"name" => name(m.name), "by" => name(m.by)})
+      "measures" => for(m <- c.measures, do: %{"name" => name(m.name), "by" => name(m.by)}),
+      "editable" => editable_json(c.editable)
     }
   end
+
+  @editable_keys [:name, :edit, :save, :cancel, :busy, :errors, :notice, :reload]
+  @edit_presence_keys [:prop, :editors, :start, :stop]
+
+  defp editable_json(nil), do: nil
+
+  defp editable_json(e) do
+    @editable_keys
+    |> Map.new(&{Atom.to_string(&1), name(Map.fetch!(e, &1))})
+    |> Map.put(
+      "presence",
+      e.presence && Map.new(@edit_presence_keys, &{Atom.to_string(&1), name(e.presence[&1])})
+    )
+  end
+
+  defp editable(%{} = e) do
+    fields = Map.new(@editable_keys, &{&1, atom(e[Atom.to_string(&1)])})
+
+    struct(
+      IR.Editable,
+      Map.put(
+        fields,
+        :presence,
+        e["presence"] &&
+          Map.new(@edit_presence_keys, &{&1, atom(e["presence"][Atom.to_string(&1)])})
+      )
+    )
+  end
+
+  defp editable(_), do: nil
 
   defp list_value_json(l) do
     %{
@@ -337,7 +368,8 @@ defmodule Pyro.Manifest do
           }
         ),
       measures:
-        for(m <- c["measures"] || [], do: %IR.Measure{name: atom(m["name"]), by: atom(m["by"])})
+        for(m <- c["measures"] || [], do: %IR.Measure{name: atom(m["name"]), by: atom(m["by"])}),
+      editable: editable(c["editable"])
     }
   end
 

@@ -1,8 +1,8 @@
-// The saved filters of a FilterBar with `:as` and `:presets`
+// The saved filters of a FilterBar with `:pm-bind` and `:pm-saved-filters`
 // (PyroManiac.Template.Ash.Lists):
 //
-//   :presets="client"                          in the browser, under the component's module and `:as` name
-//   :presets="server MyApp.FilterPreset"       records of a `PyroManiac.FilterPresets` resource, by RPC
+//   :pm-saved-filters="client"                      in the browser, under the component's module and `:pm-bind` name
+//   :pm-saved-filters={{:server, MyApp.FilterPreset}} records of a `PyroManiac.FilterPresets` resource, by RPC
 //
 // On the server, the presets of the list are the records of the preset
 // resource's `for_page` read whose `page` is the same key; each user sees
@@ -41,7 +41,7 @@ export interface PresetsRpc {
 export interface PresetsOptions {
   /** `client` (the browser) or `server` (the preset resource). */
   mode?: 'client' | 'server';
-  /** The key of the list: the component's module and the `:as` name (`BreweryWeb.BatchesPage:f`). */
+  /** The key of the list: the component's module and the `:pm-bind` name (`BreweryWeb.BatchesPage:f`). */
   store?: string;
   /** Server presets: the RPC functions, and the preset resource (`"MyApp.FilterPreset"`). */
   rpc?: PresetsRpc;

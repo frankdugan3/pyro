@@ -1,0 +1,4 @@
+# `tree-sitter generate` output; nvim-treesitter generates it on install.
+src/
+parser.so
+*.so

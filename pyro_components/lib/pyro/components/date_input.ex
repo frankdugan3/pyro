@@ -59,7 +59,15 @@ defmodule Pyro.Components.DateInput do
     form_field name: :name, value: :value, errors: :errors
 
     picker :picker
-    field on: :control, frame: Pyro.Components.Field
+
+    field :control do
+      frame Pyro.Components.Field
+      view Pyro.Components.Value
+
+      display do
+        if value == nil or value == "", do: nil, else: format(value, :date, style: :medium)
+      end
+    end
 
     template ~PYRO"""
     <div>
@@ -179,6 +187,11 @@ defmodule Pyro.Components.DateInput do
         locale "de"
         props label: "Brautag", name: "at", value: "2026-11-22"
         part :picker
+      end
+
+      story :view do
+        props label: "Brew day", value: "2026-11-22", view: true
+        no_part :control
       end
     end
 

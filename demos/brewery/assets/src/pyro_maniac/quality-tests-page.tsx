@@ -37,7 +37,7 @@ export function QualityTestsPage(props: QualityTestsPageProps): JSX.Element {
     size: 25,
   });
   followPage("BreweryWeb.QualityTestsPage");
-  const facetsL23C44 = createAggregate({
+  const searchCountsL23C58 = createAggregate({
     action: "aggregateReadQualityTests",
     resource: "Brewery.Production.QualityTest",
     measures: () => [{ name: "failed", kind: "count", filter: f.searchFilter("failed") ?? null }],
@@ -45,7 +45,7 @@ export function QualityTestsPage(props: QualityTestsPageProps): JSX.Element {
     realtime: true,
     channel: "BreweryWeb.QualityTestsPage",
   });
-  const readL27C52 = createRead<{ id: string; kind: "gravity" | "ph" | "abv" | "sensory" | "micro"; testedAt: string; value?: string; unit?: string; passed: boolean; summary?: string; batch: { id: string; batchNumber: string }; label: string }>({
+  const readL27C57 = createRead<{ id: string; kind: "gravity" | "ph" | "abv" | "sensory" | "micro"; testedAt: string; value?: string; unit?: string; passed: boolean; summary?: string; batch: { id: string; batchNumber: string }; label: string }>({
     action: "listQualityTests",
     resource: "Brewery.Production.QualityTest",
     fields: ["id", "summary", { batch: ["id", "batchNumber"] }, "value", "unit", "passed", "kind", "testedAt"],
@@ -56,8 +56,8 @@ export function QualityTestsPage(props: QualityTestsPageProps): JSX.Element {
     realtime: { create: "prepend", update: "replace", destroy: "remove" },
     channel: "BreweryWeb.QualityTestsPage",
   });
-  const readL27C52State = () => readL27C52;
-  followRead(readL27C52, { page: pager, resets: [f, table.sort] });
+  const readL27C57State = () => readL27C57;
+  followRead(readL27C57, { page: pager, resets: [f, table.sort] });
   followPresence("BreweryWeb.QualityTestsPage", "Brewery.Production.Batch");
 
   return (
@@ -91,7 +91,7 @@ export function QualityTestsPage(props: QualityTestsPageProps): JSX.Element {
         onDelete={f.presets.on().delete}
       /></>}
         editor={<><PyroManiacFilterEditor editor={f.editor()} /></>}
-        search={[{ name: "failed", label: pyroManiacT("Failed"), count: facetsL23C44.value("failed") }]}
+        search={[{ name: "failed", label: pyroManiacT("Failed"), count: searchCountsL23C58.value("failed") }]}
       >
         {" "}
         {" "}
@@ -110,7 +110,7 @@ export function QualityTestsPage(props: QualityTestsPageProps): JSX.Element {
       {" "}
       <DataTable
         label={pyroManiacT("Quality tests")}
-        rows={readL27C52.rows}
+        rows={readL27C57.rows}
         hiddenColumns={table.hidden()}
         onColumnsChange={table.on().columns}
         columnOrder={table.order()}

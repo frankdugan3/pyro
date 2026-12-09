@@ -382,6 +382,26 @@ msgctxt "text_input"
 msgid "Show the password"
 msgstr ""
 
+#. The value of a checked checkbox in view mode.
+msgctxt "checkbox"
+msgid "Yes"
+msgstr ""
+
+#. The value of an unchecked checkbox in view mode.
+msgctxt "checkbox"
+msgid "No"
+msgstr ""
+
+#. The value of a checked switch in view mode.
+msgctxt "switch"
+msgid "Yes"
+msgstr ""
+
+#. The value of an unchecked switch in view mode.
+msgctxt "switch"
+msgid "No"
+msgstr ""
+
 #. The choice for true.
 msgctxt "tri_state"
 msgid "Yes"
@@ -2045,6 +2065,36 @@ msgstr ""
 #. Before the name in the button, for assistive technology only.
 msgctxt "account_menu"
 msgid "Account:"
+msgstr ""
+
+#. The button that edits the record.
+msgctxt "card"
+msgid "Edit"
+msgstr ""
+
+#. The button that saves the changes.
+msgctxt "card"
+msgid "Save"
+msgstr ""
+
+#. The button that leaves the changes.
+msgctxt "card"
+msgid "Cancel"
+msgstr ""
+
+#. The button of the notice that shows the record as it is now.
+msgctxt "card"
+msgid "Reload"
+msgstr ""
+
+#. Why Edit is blocked: the name of the other user who edits the record.
+msgctxt "card"
+msgid "%{name} is editing"
+msgstr ""
+
+#. The text beside the avatars of the others who edit.
+msgctxt "card"
+msgid "Editing"
 msgstr ""
 
 #. The hidden prefix of the info status, before its text.

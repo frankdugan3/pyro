@@ -21,7 +21,7 @@ end
 defmodule PyroManiac.Fixtures.Brew.StampedAttachment do
   @moduledoc false
   # The attachments of a tasting, with the time they were attached, which
-  # `:activity` shows.
+  # `:pm-activity` shows.
   use Ash.Resource,
     domain: PyroManiac.Fixtures.Brew,
     data_layer: Ash.DataLayer.Ets,
@@ -44,7 +44,7 @@ end
 
 defmodule PyroManiac.Fixtures.Brew.Tasting do
   @moduledoc false
-  # A tasting with its photos (`:activity` shows who attached them).
+  # A tasting with its photos (`:pm-activity` shows who attached them).
   use Ash.Resource,
     domain: PyroManiac.Fixtures.Brew,
     data_layer: Ash.DataLayer.Ets,

@@ -76,7 +76,7 @@ export function StaffMemberPage(props: StaffMemberPageProps): JSX.Element {
         <PageHeader
           title={member.name}
           meta={<><Badge>
-          {fn.text(member.role, "enum", ["brewer", "Brewer", "cellar", "Cellar", "quality", "Quality", "sales", "Sales", "manager", "Manager"])}
+          {fn.pmText(member.role, "enum", ["brewer", "Brewer", "cellar", "Cellar", "quality", "Quality", "sales", "Sales", "manager", "Manager"])}
         </Badge>
         {" "}
         <Show when={member.active === false}>
@@ -131,7 +131,7 @@ export function StaffMemberPage(props: StaffMemberPageProps): JSX.Element {
       </Show>
       {" "}
       <Show when={getL19C10.found}>
-        <Value label={pyroManiacT("Hired")}>{fn.text(member.hiredOn, "date", [])}</Value>
+        <Value label={pyroManiacT("Hired")}>{fn.pmText(member.hiredOn, "date", [])}</Value>
       </Show>
       {" "}
       <Show when={getL19C10.found}>

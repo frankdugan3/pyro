@@ -16,32 +16,32 @@ defmodule BreweryWeb.StaffMemberPage do
     authorize_with(Staff, :team)
 
     template ~PYRO"""
-    <div :get="member <- Staff.team where id == {param(:id)}" :realtime="update replace">
+    <div :pm-get="member <- Staff.team where id == {param(:id)}" :pm-realtime="update replace">
       <PageHeader title={member.name}>
         <:meta>
-          <Badge>{text(member.role)}</Badge>
+          <Badge>{pm_text(member.role)}</Badge>
           <Badge :if={member.active == false} variant={:neutral}>Left</Badge>
-          <AvatarStack :presence={member} />
+          <AvatarStack :pm-presence={member} />
         </:meta>
         <:actions>
-          <Button :run={update(member)} :open="modal" variant={:solid} :shortcut="edit: E">Edit</Button>
-          <Button :if={member.active} :run={deactivate(member)}
-            :confirm="Deactivate this member? They brew no new batches.">Deactivate</Button>
-          <Button :to="StaffPage">All staff</Button>
+          <Button :pm-run={update(member)} :pm-open-in="modal" variant={:solid} :shortcut="edit: E">Edit</Button>
+          <Button :if={member.active} :pm-run={deactivate(member)}
+            :pm-confirm="Deactivate this member? They brew no new batches.">Deactivate</Button>
+          <Button :pm-to="StaffPage">All staff</Button>
         </:actions>
       </PageHeader>
       <Value label="Email">{member.email}</Value>
       <Value label="Phone">{member.phone}</Value>
-      <Value label="Hired">{text(member.hired_on)}</Value>
+      <Value label="Hired">{pm_text(member.hired_on)}</Value>
       <p :if={member.bio != nil} data-part="bio">{member.bio}</p>
       <Section title="Batches brewed">
-        <DataTable label="Batches brewed" :read="brewed <- {member}.batches sort -brew_date limit 10">
-          <:col :field={:batch_number} label="Batch" :let={b}>
-            <Link :to="BatchPage(id: {b.id})" :open="modal">{b.batch_number}</Link>
+        <DataTable label="Batches brewed" :pm-read="brewed <- {member}.batches sort -brew_date limit 10">
+          <:col :pm-column={:batch_number} label="Batch" :let={b}>
+            <Link :pm-to="BatchPage(id: {b.id})" :pm-open-in="modal">{b.batch_number}</Link>
           </:col>
-          <:col :field={:recipe} />
-          <:col :field={:stage} :let={b}><StageProgress batch={b} /></:col>
-          <:col :field={:brew_date} label="Brew day" />
+          <:col :pm-column={:recipe} />
+          <:col :pm-column={:stage} :let={b}><StageProgress batch={b} /></:col>
+          <:col :pm-column={:brew_date} label="Brew day" />
         </DataTable>
         <EmptyState :if={member.batch_count == 0} title="No batches yet" />
       </Section>

@@ -76,7 +76,8 @@ defmodule Pyro.MixProject do
           "documentation/glossary.md",
           "documentation/errors.md",
           "documentation/framework_adapters.md",
-          "documentation/expr.cheatmd"
+          "documentation/expr.cheatmd",
+          "documentation/template.cheatmd"
         ] ++ Path.wildcard("documentation/dsls/*.md"),
       groups_for_extras: [DSLs: ~r"documentation/dsls/", Reference: ~r"documentation/"],
       groups_for_modules: [

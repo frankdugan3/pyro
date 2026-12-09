@@ -1,4 +1,4 @@
-// What the actor may run (`:run` hides what cannot run, `:can`): the
+// What the actor may run (`:pm-run` hides what cannot run, `:pm-if-can`): the
 // companion's `can`, asked once per resource for the checks that the page
 // renders in one tick, and kept until an action changes the resource.
 

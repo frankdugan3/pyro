@@ -17,9 +17,9 @@ defmodule BreweryWeb.BatchComments do
     authorize_with(Batch)
 
     template ~PYRO"""
-    <div :get="batch <- Batch.read where id == {param(:id)}">
+    <div :pm-get="batch <- Batch.read where id == {param(:id)}">
       <PageHeader title={"Comments on " <> batch.batch_number} />
-      <Comments label={"Comments on " <> batch.batch_number} :comments={{batch, Brewery.Production.Comment}} />
+      <Comments label={"Comments on " <> batch.batch_number} :pm-comments={{batch, Brewery.Production.Comment}} />
     </div>
     """
   end

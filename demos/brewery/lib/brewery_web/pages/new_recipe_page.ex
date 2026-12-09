@@ -17,7 +17,7 @@ defmodule BreweryWeb.NewRecipePage do
     template ~PYRO"""
     <div>
       <PageHeader title="New recipe" />
-      <form :form="create(Recipe)" :draft={:guard}>
+      <form :pm-form={create(Recipe)} :pm-draft="guard">
         <NewRecipeSteps />
         <Button type={:submit} variant={:solid}>Save the recipe</Button>
       </form>
