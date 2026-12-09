@@ -33,6 +33,7 @@ export function ExStyles(props: ExStylesProps): JSX.Element {
       <span data-part="card">
         <span data-part="menu">m</span>
       </span>
+      {" "}
       <div data-part="note" />
     </div>
   );

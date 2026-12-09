@@ -88,10 +88,10 @@ export function DashboardPage(props: DashboardPageProps): JSX.Element {
     page: () => ({ limit: 5 }),
   });
   const readL69C13State = () => readL69C13;
-  const readL77C13 = createRead<{ id: string; batchNumber: string; brewDate?: string; packageDate?: string; label: string }>({
+  const readL77C13 = createRead<{ id: string; batchNumber: string; brewDate?: string; packageDate?: string; version: number; label: string }>({
     action: "listBatches",
     resource: "Brewery.Production.Batch",
-    fields: ["id", "batchNumber", "brewDate", "packageDate"],
+    fields: ["id", "batchNumber", "brewDate", "packageDate", "version"],
     labels: {"$":"batchNumber"},
     list: "BreweryWeb.DashboardPage:brews",
     realtime: { reload: true },
@@ -112,6 +112,7 @@ export function DashboardPage(props: DashboardPageProps): JSX.Element {
         />
       </Show></>}
       />
+      {" "}
       <DashboardGrid size="tile" framed={false} label={pyroManiacT("What needs attention")}>
         <Metric
           label={pyroManiacT("In production")}
@@ -120,6 +121,7 @@ export function DashboardPage(props: DashboardPageProps): JSX.Element {
           value={aggregateL29C11.value("value")}
           loading={aggregateL29C11.busy()}
         />
+        {" "}
         <Metric
           label={pyroManiacT("Late batches")}
           icon="clock"
@@ -131,6 +133,7 @@ export function DashboardPage(props: DashboardPageProps): JSX.Element {
           value={aggregateL33C11.value("value")}
           loading={aggregateL33C11.busy()}
         />
+        {" "}
         <Metric
           label={pyroManiacT("Low stock")}
           icon="package"
@@ -142,6 +145,7 @@ export function DashboardPage(props: DashboardPageProps): JSX.Element {
           value={aggregateL36C11.value("value")}
           loading={aggregateL36C11.busy()}
         />
+        {" "}
         <Metric
           label={pyroManiacT("To approve")}
           icon="check-circle"
@@ -153,6 +157,7 @@ export function DashboardPage(props: DashboardPageProps): JSX.Element {
           loading={aggregateL40C11.busy()}
         />
       </DashboardGrid>
+      {" "}
       <DashboardGrid>
         <DashboardTile title={pyroManiacT("Batches by stage")}>
           <DonutChart
@@ -161,6 +166,7 @@ export function DashboardPage(props: DashboardPageProps): JSX.Element {
             loading={groupedL45C48.busy()}
           />
         </DashboardTile>
+        {" "}
         <DashboardTile title={pyroManiacT("Batches brewed by week")}>
           <LineChart
             label={pyroManiacT("Batches brewed by week")}
@@ -169,8 +175,10 @@ export function DashboardPage(props: DashboardPageProps): JSX.Element {
             cells={groupedL49C53.measureCells(["value"])}
             loading={groupedL49C53.busy()}
             period={"week"}
+            zero={true}
           />
         </DashboardTile>
+        {" "}
         <DashboardTile
           title={pyroManiacT("Latest quality tests")}
           actions={<><Link
@@ -179,6 +187,7 @@ export function DashboardPage(props: DashboardPageProps): JSX.Element {
           {pyroManiacT("View all")}
         </Link></>}
         >
+          {" "}
           <DataTable
             label={pyroManiacT("Latest quality tests")}
             rows={readL55C13.rows}
@@ -187,6 +196,7 @@ export function DashboardPage(props: DashboardPageProps): JSX.Element {
           >
             {t.batch.batchNumber}
           </Link>
+          {" "}
           <Show when={pyroManiacPresent("BreweryWeb.DashboardPage", "Brewery.Production.Batch", t.batch.id)}>
             <AvatarStack
               users={pyroManiacPresence("BreweryWeb.DashboardPage", "Brewery.Production.Batch", t.batch.id).users}
@@ -195,6 +205,7 @@ export function DashboardPage(props: DashboardPageProps): JSX.Element {
           </Show></> }, { id: "kind", label: pyroManiacT("Test"), children: (t) => <>{fn.text(t.kind, "enum", ["gravity", "Gravity", "ph", "pH", "abv", "ABV", "sensory", "Sensory", "micro", "Microbiology"])}</> }, { id: "passed", label: pyroManiacT("Result"), children: (t) => <><Badge variant={t.passed ? "success" : "danger"}>{t.passed ? "Passed" : "Failed"}</Badge></> }]}
           />
         </DashboardTile>
+        {" "}
         <DashboardTile
           title={pyroManiacT("Low in stock")}
           actions={<><Link
@@ -203,12 +214,14 @@ export function DashboardPage(props: DashboardPageProps): JSX.Element {
           {pyroManiacT("View all")}
         </Link></>}
         >
+          {" "}
           <DataTable
             label={pyroManiacT("Ingredients low in stock")}
             rows={readL69C13.rows}
             col={[{ id: "name", label: pyroManiacT("Ingredient"), children: (i) => <>{i.name}</> }, { label: pyroManiacT("Stock"), id: "stock_kg", children: (pyroRow) => <>{presenter.present(pyroRow.stockKg, { type: "decimal" })}</> }, { label: pyroManiacT("Reorder"), id: "reorder_level_kg", children: (pyroRow) => <>{presenter.present(pyroRow.reorderLevelKg, { type: "decimal" })}</> }]}
           />
         </DashboardTile>
+        {" "}
         <DashboardTile title={pyroManiacT("Brew calendar")} span="row">
           <Calendar
             label={pyroManiacT("Brew calendar")}
@@ -224,6 +237,7 @@ export function DashboardPage(props: DashboardPageProps): JSX.Element {
           >
             {b.batchNumber}
           </Link>
+          {" "}
           <Show when={pyroManiacPresent("BreweryWeb.DashboardPage", "Brewery.Production.Batch", b.id)}>
             <AvatarStack
               users={pyroManiacPresence("BreweryWeb.DashboardPage", "Brewery.Production.Batch", b.id).users}

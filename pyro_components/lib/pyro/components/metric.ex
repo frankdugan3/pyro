@@ -22,11 +22,13 @@ defmodule Pyro.Components.Metric do
     link, such as to the filtered list behind the number. The `chart` slot
     shows a small chart at the bottom, such as a sparkline of the last weeks.
 
-    `icon` shows an icon beside the label, in the color of the metric's
-    level. `action` names what to do about the number ("Review", "Reorder"):
-    once the value reaches a threshold, it shows as a badge in the level's
-    color, beside the value. It is not a link of its own: with `href`, the
-    whole metric, badge included, is the one link.
+    `icon` shows an icon that fills a square tile at the end side, at the
+    full height of the metric (up to a limit, past which the tile is
+    centered), in the color of the metric's level. `action` names what to
+    do about the number ("Review", "Reorder"): once the value reaches a
+    threshold, it shows as a badge in the level's color, under the value.
+    It is not a link of its own: with `href`, the whole metric, badge
+    included, is the one link.
     """
 
     prop :label, :string, text?: true, required?: true, doc: "What the number is."
@@ -53,7 +55,7 @@ defmodule Pyro.Components.Metric do
 
     prop :icon, :icon,
       doc:
-        "The name of an icon beside the label, such as `clock` for late batches. It takes the color of the metric's level."
+        "The name of an icon, filling a square tile at the end side at the full height of the metric, such as `clock` for late batches. It takes the color of the metric's level."
 
     prop :action, :string,
       text?: true,
@@ -128,78 +130,81 @@ defmodule Pyro.Components.Metric do
 
     fragment :content,
              ~PYRO"""
-             <span :part="head">
-               <span :part="label" id={id_of(:label)}>{label}</span>
-               <span :if={icon != nil} :part="icon" aria-hidden="true">
-                 <Pyro.Components.Icon name={icon} size={:sm} />
+             <div :part="content">
+               <span :part="head">
+                 <span :part="label" id={id_of(:label)}>{label}</span>
                </span>
-             </span>
-             <span :if={loading} :part="loading">
-               <Pyro.Components.Skeleton shape={:text} rows={1} />
-             </span>
-             <span :else :part="value">
-               <span :if={value != nil and level(value, warning_at, danger_at) != nil} :sr-only>
-                 {if level(value, warning_at, danger_at) == :danger,
-                   do: msg(:danger),
-                   else: msg(:warning)}
+               <span :if={loading} :part="loading">
+                 <Pyro.Components.Skeleton shape={:text} rows={1} />
                </span>
-               <span :if={value != nil} :part="number">{format(value, :number)}</span>
-               <span :if={value != nil and unit != nil} :part="unit">{unit}</span>
-               <span :if={value == nil} :part="empty">
-                 <span aria-hidden="true">—</span>
-                 <span :sr-only>{msg(:empty)}</span>
+               <span :else :part="value">
+                 <span :if={value != nil and level(value, warning_at, danger_at) != nil} :sr-only>
+                   {if level(value, warning_at, danger_at) == :danger,
+                     do: msg(:danger),
+                     else: msg(:warning)}
+                 </span>
+                 <span :if={value != nil} :part="number">{format(value, :number)}</span>
+                 <span :if={value != nil and unit != nil} :part="unit">{unit}</span>
+                 <span :if={value == nil} :part="empty">
+                   <span aria-hidden="true">—</span>
+                   <span :sr-only>{msg(:empty)}</span>
+                 </span>
                </span>
                <span
-                 :if={action != nil and value != nil and level(value, warning_at, danger_at) != nil}
+                 :if={not loading and action != nil and value != nil and
+                   level(value, warning_at, danger_at) != nil}
                  :part="action"
                >
                  <span :part="action_label">{action}</span>
                  <Pyro.Components.Icon name="arrow-right" size={:sm} />
                </span>
-             </span>
-             <span
-               :if={not loading and value != nil and previous != nil and previous != 0}
-               :part="trend"
-               data-direction={direction(value, previous)}
-               data-good={((direction(value, previous) == :up and higher_is_better) or
-                             (direction(value, previous) == :down and not higher_is_better)) and ""}
-               data-bad={((direction(value, previous) == :down and higher_is_better) or
-                            (direction(value, previous) == :up and not higher_is_better)) and ""}
-             >
-               <span :part="trend_icon" aria-hidden="true">
-                 <Pyro.Components.Icon
-                   :if={direction(value, previous) == :up}
-                   name="chevron-up"
-                   size={:sm}
-                 />
-                 <Pyro.Components.Icon
-                   :if={direction(value, previous) == :down}
-                   name="chevron-down"
-                   size={:sm}
-                 />
-                 <Pyro.Components.Icon :if={direction(value, previous) == :flat} name="minus" size={:sm} />
+               <span
+                 :if={not loading and value != nil and previous != nil and previous != 0}
+                 :part="trend"
+                 data-direction={direction(value, previous)}
+                 data-good={((direction(value, previous) == :up and higher_is_better) or
+                               (direction(value, previous) == :down and not higher_is_better)) and ""}
+                 data-bad={((direction(value, previous) == :down and higher_is_better) or
+                              (direction(value, previous) == :up and not higher_is_better)) and ""}
+               >
+                 <span :part="trend_icon" aria-hidden="true">
+                   <Pyro.Components.Icon
+                     :if={direction(value, previous) == :up}
+                     name="chevron-up"
+                     size={:sm}
+                   />
+                   <Pyro.Components.Icon
+                     :if={direction(value, previous) == :down}
+                     name="chevron-down"
+                     size={:sm}
+                   />
+                   <Pyro.Components.Icon :if={direction(value, previous) == :flat} name="minus" size={:sm} />
+                 </span>
+                 <span :part="change">
+                   {if direction(value, previous) == :flat,
+                     do: msg(:flat),
+                     else:
+                       if(direction(value, previous) == :up,
+                         do:
+                           msg(:up,
+                             change: format(abs(value - previous) / abs(previous), :number, style: :percent)
+                           ),
+                         else:
+                           msg(:down,
+                             change: format(abs(value - previous) / abs(previous), :number, style: :percent)
+                           )
+                       )}
+                 </span>
+                 <span :part="period">{trend_label || msg(:previous_period)}</span>
                </span>
-               <span :part="change">
-                 {if direction(value, previous) == :flat,
-                   do: msg(:flat),
-                   else:
-                     if(direction(value, previous) == :up,
-                       do:
-                         msg(:up,
-                           change: format(abs(value - previous) / abs(previous), :number, style: :percent)
-                         ),
-                       else:
-                         msg(:down,
-                           change: format(abs(value - previous) / abs(previous), :number, style: :percent)
-                         )
-                     )}
+               <span :if={target != nil} :part="target">
+                 {msg(:target, target: format(target, :number))}
                </span>
-               <span :part="period">{trend_label || msg(:previous_period)}</span>
+               <div :if={slotted?(:chart)} :part="chart"><:slot name="chart" /></div>
+             </div>
+             <span :if={icon != nil} :part="icon" aria-hidden="true">
+               <Pyro.Components.Icon name={icon} size={:fill} />
              </span>
-             <span :if={target != nil} :part="target">
-               {msg(:target, target: format(target, :number))}
-             </span>
-             <div :if={slotted?(:chart)} :part="chart"><:slot name="chart" /></div>
              """
 
     template ~PYRO"""
@@ -219,10 +224,18 @@ defmodule Pyro.Components.Metric do
       min-inline-size: --size(track_term);
     }
 
+    /* The content, and the icon beside it at its full height. A grid, not
+       a flex row: a grid sizes its columns again once it knows the height
+       of the row, so the icon's square tile takes its width from that
+       height. The content keeps a column's width, so the tile cannot
+       squeeze it. Without an icon there is one column and no gap. */
     [part~="body"] {
       --_metric-accent: --color(neutral, muted);
       display: grid;
-      gap: --space(1);
+      grid-template-columns: minmax(min(100%, --size(track_code)), 1fr);
+      grid-auto-columns: auto;
+      grid-auto-flow: column;
+      gap: --space(3);
       block-size: 100%;
       padding: --space(3) --space(4);
       border: solid --border-width(control) --color(neutral, muted);
@@ -256,11 +269,17 @@ defmodule Pyro.Components.Metric do
       --_metric-accent: --color(danger, accent);
     }
 
+    [part~="content"] {
+      display: grid;
+      gap: --space(1);
+      align-content: start;
+      min-inline-size: 0;
+    }
+
     [part~="head"] {
       display: flex;
       gap: --space(2);
       align-items: center;
-      justify-content: space-between;
     }
 
     [part~="label"] {
@@ -269,13 +288,18 @@ defmodule Pyro.Components.Metric do
       font-weight: --font-weight(medium);
     }
 
-    /* The icon, in a tinted square of the level's color. */
+    /* The icon, filling a square tinted tile of the level's color on the
+       end side, at the full height of the metric up to `icon_tile`, and
+       centered beside a taller metric (such as one with a chart). */
     [part~="icon"] {
-      display: inline-grid;
-      flex: none;
-      place-items: center;
-      inline-size: --size(control_sm);
-      block-size: --size(control_sm);
+      display: grid;
+      align-self: center;
+      box-sizing: border-box;
+      block-size: 100%;
+      min-block-size: --size(control);
+      max-block-size: --size(icon_tile);
+      aspect-ratio: 1;
+      padding: --space(3);
       border-radius: --radius(control);
       background-color: --color(neutral, subtle);
       color: --color(neutral, contrast_muted);
@@ -291,14 +315,13 @@ defmodule Pyro.Components.Metric do
       color: --color(danger, contrast);
     }
 
-    /* The call to action: a badge at the end of the value's line. */
+    /* The call to action: a badge on a line of its own, under the value. */
     [part~="action"] {
       display: inline-flex;
       gap: --space(1);
       align-items: center;
-      align-self: center;
+      justify-self: start;
       min-block-size: --size(icon_lg);
-      margin-inline-start: auto;
       padding: 0 --space(2);
       border: solid --border-width(control) --color(warning, accent);
       border-radius: --radius(pill);

@@ -23,6 +23,8 @@ defmodule Pyro.Formatter.Template do
       under it. The formatter knows the extensions of the
       `template_extensions:` option in `.formatter.exs`; the values of
       other directives, and those that do not parse, stay as written.
+    * An element with `:no-format` stays as written, its tag and content,
+      as one with `phx-no-format` does in HEEx.
 
   A template that does not parse is left unchanged.
   """
@@ -57,6 +59,7 @@ defmodule Pyro.Formatter.Template do
           |> String.split("\n")
           |> Enum.map_join("\n", &String.trim_trailing/1)
           |> String.trim()
+          |> put_raw(nodes)
 
         if String.ends_with?(source, "\n"), do: out <> "\n", else: out
 
@@ -150,6 +153,11 @@ defmodule Pyro.Formatter.Template do
 
   defp doc(%Expr{} = e, opts), do: {:inline, group(concat(["{", expr_doc(e, opts), "}"]))}
 
+  # `:no-format`: a placeholder, which `put_raw/2` replaces with the
+  # element as written once the lines are trimmed.
+  defp doc(%Element{raw: raw} = el, _opts) when is_binary(raw),
+    do: {if(inline?(el.tag), do: :inline, else: :block), string(raw_token(el))}
+
   defp doc(%Element{self_closing: true} = el, opts),
     do: {:inline, group(concat(["<#{el.tag}", attrs(el.attrs, " ", opts), "/>"]))}
 
@@ -169,6 +177,15 @@ defmodule Pyro.Formatter.Template do
     doc = group(concat([open, inner, if(inline?, do: empty(), else: break("")), "</#{el.tag}>"]))
 
     if inline?, do: {:inline, doc}, else: {:block, doc}
+  end
+
+  defp raw_token(%Element{line: line, column: column}), do: "\u0001#{line}:#{column}\u0001"
+
+  defp put_raw(out, nodes) do
+    Pyro.Template.reduce(nodes, out, fn
+      %Element{raw: raw} = el, out when is_binary(raw) -> String.replace(out, raw_token(el), raw)
+      _node, out -> out
+    end)
   end
 
   # Whitespace at the start and end of an element's content goes; a newline

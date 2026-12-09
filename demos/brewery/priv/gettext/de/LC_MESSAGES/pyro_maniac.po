@@ -22,9 +22,6 @@ msgstr "%{author} hat dich erwähnt: %{excerpt}"
 msgid "%{count} %{plural}"
 msgstr "%{count} %{plural}"
 
-msgid "%{count} file attached"
-msgstr "%{count} Datei angehängt"
-
 msgid "%{count} files attached"
 msgstr "%{count} Dateien angehängt"
 
@@ -48,9 +45,6 @@ msgstr "%{field} geleert"
 
 msgid "%{from} to %{to}"
 msgstr "%{from} bis %{to}"
-
-msgid "%{label} (group)"
-msgstr "%{label} (Gruppe)"
 
 msgid "%{label} has no Solid implementation."
 msgstr "%{label} hat keine Solid-Implementierung."
@@ -82,8 +76,23 @@ msgstr "%{label}: schreiben oder Vorschau"
 msgid "%{message} (%{count} of %{total} records)"
 msgstr "%{message} (%{count} von %{total} Datensätzen)"
 
+msgid "%{names} are typing…"
+msgstr "%{names} schreiben…"
+
+msgid "%{name} attached"
+msgstr "%{name} angehängt"
+
+msgid "%{name} could not be changed"
+msgstr "%{name} konnte nicht geändert werden"
+
+msgid "%{name} is typing…"
+msgstr "%{name} schreibt…"
+
 msgid "%{name} saved"
 msgstr "%{name} gespeichert"
+
+msgid "%{name} was not uploaded"
+msgstr "%{name} wurde nicht hochgeladen"
 
 msgid "%{ok} of %{total} rows can be imported"
 msgstr "%{ok} von %{total} Zeilen können importiert werden"
@@ -96,6 +105,9 @@ msgstr "%{range} von %{count}"
 
 msgid "%{title} views"
 msgstr "Ansichten von %{title}"
+
+msgid "%{user} attached %{name}"
+msgstr "%{user} hat %{name} angehängt"
 
 msgid "%{user} changed %{changes}"
 msgstr "%{user} hat %{changes} geändert"
@@ -121,41 +133,56 @@ msgstr "%{user} hat %{action} ausgeführt"
 msgid "%{user} ran %{action}: %{changes}"
 msgstr "%{user} hat %{action} ausgeführt: %{changes}"
 
+msgid "A batch that failed is dumped: it cannot be packaged after this."
+msgstr "Ein misslungener Sud wird verworfen: danach kann er nicht mehr abgefüllt werden."
+
 msgid "A batch, its recipe and its quality tests."
-msgstr ""
+msgstr "Ein Sud, sein Rezept und seine Qualitätsprüfungen."
+
+msgid "A customer and its shipments."
+msgstr "Ein Kunde und seine Lieferungen."
+
+msgid "A member of the team and the batches that they brewed."
+msgstr "Ein Mitglied des Teams und die Sude, die es gebraut hat."
 
 msgid "A recipe and its batches."
-msgstr ""
+msgstr "Ein Rezept und seine Sude."
 
 msgid "A recipe, in steps."
 msgstr "Ein Rezept, in Schritten."
 
 msgid "A shipment to a customer, with its lines."
-msgstr ""
+msgstr "Eine Lieferung an einen Kunden, mit ihren Positionen."
 
-msgid "A shipment, its approval and its lines."
-msgstr ""
+msgid "A shipment, its approval, its lines and its notes."
+msgstr "Eine Lieferung, ihre Freigabe, ihre Positionen und ihre Notizen."
+
+msgid "A supplier and the ingredients that it sells."
+msgstr "Ein Lieferant und die Zutaten, die er verkauft."
 
 msgid "A task of the cellar."
 msgstr "Eine Aufgabe des Kellers."
 
+msgid "A vessel of the brewery, its state and its batches."
+msgstr "Ein Tank der Brauerei, sein Zustand und seine Sude."
+
 msgid "ABV"
-msgstr ""
+msgstr "Alkohol"
 
 msgid "Actions for %{label}"
 msgstr "Aktionen für %{label}"
 
 msgid "Activate"
-msgstr ""
+msgstr "Aktivieren"
 
 msgid "Active"
-msgstr ""
+msgstr "Aktiv"
 
 msgid "Active Batch Count"
 msgstr ""
 
 msgid "Activity"
-msgstr ""
+msgstr "Aktivität"
 
 msgid "Actual Abv"
 msgstr ""
@@ -170,19 +197,25 @@ msgid "Add %{label}"
 msgstr "%{label} hinzufügen"
 
 msgid "Add a line"
-msgstr ""
+msgstr "Position hinzufügen"
+
+msgid "Add ingredient"
+msgstr "Zutat hinzufügen"
 
 msgid "Add row"
 msgstr "Zeile hinzufügen"
 
 msgid "Add test"
-msgstr ""
+msgstr "Prüfung hinzufügen"
+
+msgid "Add to %{label}"
+msgstr "Zu %{label} hinzufügen"
 
 msgid "Addition"
-msgstr ""
+msgstr "Zugabe"
 
 msgid "Adjunct"
-msgstr ""
+msgstr "Rohfrucht"
 
 msgid "Advance"
 msgstr "Weiter"
@@ -191,13 +224,16 @@ msgid "Advanced filter"
 msgstr "Erweiterter Filter"
 
 msgid "All"
-msgstr ""
+msgstr "Alle"
 
 msgid "All %{count} selected"
 msgstr "Alle %{count} ausgewählt"
 
 msgid "All batches"
-msgstr ""
+msgstr "Alle Sude"
+
+msgid "All customers"
+msgstr "Alle Kunden"
 
 msgid "All fields"
 msgstr "Alle Felder"
@@ -206,9 +242,21 @@ msgid "All matching selected"
 msgstr "Alle passenden ausgewählt"
 
 msgid "All shipments"
-msgstr ""
+msgstr "Alle Lieferungen"
+
+msgid "All staff"
+msgstr "Alle Mitarbeitenden"
+
+msgid "All suppliers"
+msgstr "Alle Lieferanten"
+
+msgid "All tanks"
+msgstr "Alle Tanks"
 
 msgid "Alpha Acid"
+msgstr ""
+
+msgid "Ana"
 msgstr ""
 
 msgid "Analyzers"
@@ -217,20 +265,23 @@ msgstr ""
 msgid "Apply"
 msgstr "Anwenden"
 
+msgid "Apply mine again"
+msgstr "Meine erneut anwenden"
+
 msgid "Approval"
-msgstr ""
+msgstr "Freigabe"
 
 msgid "Approve"
-msgstr ""
+msgstr "Freigeben"
 
 msgid "Approve the shipment?"
-msgstr ""
+msgstr "Die Lieferung freigeben?"
 
 msgid "Approved"
-msgstr ""
+msgstr "Freigegeben"
 
 msgid "Assignee"
-msgstr ""
+msgstr "Zuständig"
 
 msgid "Assignee Id"
 msgstr ""
@@ -245,7 +296,7 @@ msgid "Author Name"
 msgstr ""
 
 msgid "Available"
-msgstr ""
+msgstr "Verfügbar"
 
 msgid "Available Actions"
 msgstr ""
@@ -260,7 +311,7 @@ msgid "Average pH, 7 days"
 msgstr "Durchschnittlicher pH-Wert, 7 Tage"
 
 msgid "Awaiting approval"
-msgstr ""
+msgstr "Wartet auf Freigabe"
 
 msgid "B-1042"
 msgstr ""
@@ -293,10 +344,13 @@ msgid "Batch number"
 msgstr "Sudnummer"
 
 msgid "Batch size (L)"
-msgstr ""
+msgstr "Sudgröße (L)"
 
 msgid "Batches"
 msgstr "Sude"
+
+msgid "Batches brewed"
+msgstr "Gebraute Sude"
 
 msgid "Batches brewed by week"
 msgstr "Gebraute Sude pro Woche"
@@ -314,10 +368,10 @@ msgid "Batches in production"
 msgstr "Sude in Produktion"
 
 msgid "Batches of the recipe"
-msgstr ""
+msgstr "Sude des Rezepts"
 
 msgid "Bio"
-msgstr ""
+msgstr "Über mich"
 
 msgid "Blob"
 msgstr ""
@@ -335,7 +389,7 @@ msgid "Body Html"
 msgstr ""
 
 msgid "Boil"
-msgstr ""
+msgstr "Kochen"
 
 msgid "Brew Date"
 msgstr ""
@@ -344,37 +398,43 @@ msgid "Brew calendar"
 msgstr "Braukalender"
 
 msgid "Brew date"
-msgstr ""
+msgstr "Brautag"
 
 msgid "Brew day"
-msgstr ""
+msgstr "Brautag"
 
 msgid "Brew days"
 msgstr "Brautage"
 
 msgid "Brew log"
-msgstr ""
+msgstr "Brauprotokoll"
+
+msgid "Brew schedule"
+msgstr "Brauplan"
 
 msgid "Brewed between"
 msgstr "Gebraut zwischen"
 
 msgid "Brewer"
-msgstr ""
+msgstr "Brauer"
 
 msgid "Brewer Id"
 msgstr ""
 
+msgid "Brewers"
+msgstr "Brauer"
+
 msgid "Brewery"
-msgstr ""
+msgstr "Brauerei"
 
 msgid "Brewery, the dashboard"
-msgstr ""
+msgstr "Brauerei, die Übersicht"
 
 msgid "Brewing"
-msgstr ""
+msgstr "Brauen"
 
 msgid "Brite tank"
-msgstr ""
+msgstr "Drucktank"
 
 msgid "By assignee"
 msgstr "Nach Zuständigen"
@@ -394,20 +454,23 @@ msgstr "Kalender"
 msgid "Cancel"
 msgstr "Abbrechen"
 
+msgid "Capacity"
+msgstr "Volumen"
+
 msgid "Capacity L"
 msgstr ""
 
 msgid "Carrier"
-msgstr ""
+msgstr "Versand"
 
 msgid "Case Count"
 msgstr ""
 
 msgid "Cases"
-msgstr ""
+msgstr "Kisten"
 
 msgid "Category"
-msgstr ""
+msgstr "Kategorie"
 
 msgid "Category Id"
 msgstr ""
@@ -437,10 +500,16 @@ msgid "Choose…"
 msgstr "Auswählen…"
 
 msgid "City"
-msgstr ""
+msgstr "Stadt"
+
+msgid "Clean the tank after each batch: Start cleaning takes it out of service."
+msgstr "Reinige den Tank nach jedem Sud: Reinigung starten nimmt ihn außer Betrieb."
+
+msgid "Cleaned"
+msgstr "Gereinigt"
 
 msgid "Cleaning"
-msgstr ""
+msgstr "Reinigung"
 
 msgid "Clear"
 msgstr "Leeren"
@@ -449,10 +518,10 @@ msgid "Clear the filter"
 msgstr "Filter zurücksetzen"
 
 msgid "Clone"
-msgstr ""
+msgstr "Duplizieren"
 
 msgid "Code"
-msgstr ""
+msgstr "Kürzel"
 
 msgid "Columns found: %{columns}"
 msgstr "Gefundene Spalten: %{columns}"
@@ -466,23 +535,29 @@ msgstr "Befehlspalette"
 msgid "Commands"
 msgstr "Befehle"
 
+msgid "Comment"
+msgstr "Kommentar"
+
 msgid "Comment Count"
 msgstr ""
 
+msgid "Comment Id"
+msgstr "Kommentar-ID"
+
 msgid "Comments"
-msgstr ""
+msgstr "Kommentare"
 
 msgid "Complete"
-msgstr ""
+msgstr "Fertig"
 
 msgid "Conditioning"
-msgstr ""
+msgstr "Reifung"
 
 msgid "Confirm"
 msgstr "Bestätigen"
 
 msgid "Contact Email"
-msgstr ""
+msgstr "E-Mail"
 
 msgid "Content Type"
 msgstr ""
@@ -494,19 +569,22 @@ msgid "Count"
 msgstr "Anzahl"
 
 msgid "Country"
-msgstr ""
+msgstr "Land"
 
 msgid "Courier"
-msgstr ""
+msgstr "Kurier"
 
 msgid "Create"
 msgstr "Anlegen"
 
 msgid "Create the shipment"
-msgstr ""
+msgstr "Lieferung anlegen"
 
 msgid "Credit Limit"
-msgstr ""
+msgstr "Kreditlimit"
+
+msgid "Credit limit"
+msgstr "Kreditlimit"
 
 msgid "Current Step"
 msgstr ""
@@ -515,28 +593,49 @@ msgid "Custom filter"
 msgstr "Eigener Filter"
 
 msgid "Customer"
-msgstr ""
+msgstr "Kunde"
 
 msgid "Customer Id"
 msgstr ""
+
+msgid "Customer name"
+msgstr "Kundenname"
+
+msgid "Customers"
+msgstr "Kunden"
+
+msgid "Danger zone"
+msgstr "Gefahrenzone"
 
 msgid "Dashboard"
 msgstr "Übersicht"
 
 msgid "Dates"
-msgstr ""
+msgstr "Termine"
+
+msgid "Day plan"
+msgstr "Tagesplan"
+
+msgid "Day plan of the cellar"
+msgstr "Tagesplan des Kellers"
+
+msgid "Deactivate"
+msgstr "Deaktivieren"
+
+msgid "Deactivate this member? They brew no new batches."
+msgstr "Dieses Mitglied deaktivieren? Es braut keine neuen Sude mehr."
 
 msgid "Decoration"
 msgstr ""
 
 msgid "Delete"
-msgstr ""
+msgstr "Löschen"
+
+msgid "Delete lane"
+msgstr "Spalte löschen"
 
 msgid "Delete the batch? Its quality tests go with it."
-msgstr ""
-
-msgid "Delete the lane"
-msgstr "Spalte löschen"
+msgstr "Den Sud löschen? Seine Qualitätsprüfungen werden mitgelöscht."
 
 msgid "Deleted"
 msgstr "Gelöscht"
@@ -545,16 +644,16 @@ msgid "Deleted At"
 msgstr ""
 
 msgid "Delivered"
-msgstr ""
+msgstr "Zugestellt"
 
 msgid "Delivery Date"
 msgstr ""
 
 msgid "Delivery date"
-msgstr ""
+msgstr "Lieferdatum"
 
 msgid "Description"
-msgstr ""
+msgstr "Beschreibung"
 
 msgid "Destroy"
 msgstr "Löschen"
@@ -569,16 +668,16 @@ msgid "Dismiss"
 msgstr "Schließen"
 
 msgid "Distributor"
-msgstr ""
+msgstr "Großhändler"
+
+msgid "Distributors"
+msgstr "Großhändler"
 
 msgid "Draft"
-msgstr ""
-
-msgid "Drag a handle (or use its keys) to reorder; the menu moves a node into another group. Each move rewrites the source of the navigation."
-msgstr "Ziehe einen Griff (oder nutze seine Tasten), um umzusortieren; das Menü verschiebt einen Eintrag in eine andere Gruppe. Jede Verschiebung schreibt den Quelltext der Navigation neu."
+msgstr "Entwurf"
 
 msgid "Dry hop"
-msgstr ""
+msgstr "Kalthopfung"
 
 msgid "Due"
 msgstr "Fällig"
@@ -590,13 +689,16 @@ msgid "Due days"
 msgstr "Fälligkeitstage"
 
 msgid "Dump"
-msgstr ""
+msgstr "Verwerfen"
+
+msgid "Dump the batch"
+msgstr "Sud verwerfen"
 
 msgid "Dump the batch? It cannot be packaged after this."
-msgstr ""
+msgstr "Den Sud verwerfen? Danach kann er nicht mehr abgefüllt werden."
 
 msgid "Dumped"
-msgstr ""
+msgstr "Verworfen"
 
 msgid "Edit"
 msgstr "Bearbeiten"
@@ -611,16 +713,19 @@ msgid "Editing: %{names}"
 msgstr "Bearbeitet von: %{names}"
 
 msgid "Email"
-msgstr ""
+msgstr "E-Mail"
+
+msgid "Ends At"
+msgstr "Ende"
 
 msgid "Error"
 msgstr ""
 
 msgid "Every batch of the brewery, the newest first."
-msgstr ""
+msgstr "Alle Sude der Brauerei, die neuesten zuerst."
 
 msgid "Every measure and tasting of the batches, the latest first."
-msgstr ""
+msgstr "Alle Messungen und Verkostungen der Sude, die neuesten zuerst."
 
 msgid "Every record of `read` as a file (PyroManiac.Export)."
 msgstr ""
@@ -629,10 +734,10 @@ msgid "Expires At"
 msgstr ""
 
 msgid "Export CSV"
-msgstr ""
+msgstr "CSV exportieren"
 
 msgid "Export Excel"
-msgstr ""
+msgstr "Excel exportieren"
 
 msgid "Export File"
 msgstr ""
@@ -641,7 +746,7 @@ msgid "Export File Id"
 msgstr ""
 
 msgid "FG"
-msgstr ""
+msgstr "Restextrakt"
 
 msgid "Failed"
 msgstr "Nicht bestanden"
@@ -652,17 +757,20 @@ msgstr ""
 msgid "Failed tests"
 msgstr "Nicht bestandene Prüfungen"
 
+msgid "Failed tests by kind"
+msgstr "Nicht bestandene Prüfungen nach Art"
+
 msgid "Failed tests by week"
 msgstr "Nicht bestandene Prüfungen pro Woche"
 
 msgid "Fermentation"
-msgstr ""
+msgstr "Gärung"
 
 msgid "Fermenter"
-msgstr ""
+msgstr "Gärtank"
 
 msgid "Fermenting"
-msgstr ""
+msgstr "Gärung"
 
 msgid "File"
 msgstr ""
@@ -675,6 +783,9 @@ msgstr ""
 
 msgid "Files"
 msgstr "Dateien"
+
+msgid "Files Urls"
+msgstr "URLs der Dateien"
 
 msgid "Filter"
 msgstr ""
@@ -692,7 +803,7 @@ msgid "From State"
 msgstr ""
 
 msgid "Gravity"
-msgstr ""
+msgstr "Stammwürze"
 
 msgid "Gravity Spread"
 msgstr ""
@@ -701,31 +812,34 @@ msgid "Group"
 msgstr "Gruppe"
 
 msgid "Hazy IPA"
-msgstr ""
+msgstr "Hazy IPA"
 
 msgid "Hide the other fields"
 msgstr "Die anderen Felder ausblenden"
 
 msgid "High"
-msgstr ""
+msgstr "Hoch"
 
 msgid "Highest"
 msgstr "Höchster"
 
+msgid "Hired"
+msgstr "Eingestellt"
+
 msgid "Hired On"
-msgstr ""
+msgstr "Eingestellt am"
 
 msgid "History"
 msgstr "Verlauf"
 
 msgid "Hop"
-msgstr ""
+msgstr "Hopfen"
 
 msgid "IBU"
-msgstr ""
+msgstr "IBU"
 
 msgid "IPA"
-msgstr ""
+msgstr "IPA"
 
 msgid "Ibu"
 msgstr ""
@@ -737,7 +851,7 @@ msgid "Import %{count} rows"
 msgstr "%{count} Zeilen importieren"
 
 msgid "Import CSV"
-msgstr ""
+msgstr "CSV importieren"
 
 msgid "Imports records with `create` (PyroManiac.Import)."
 msgstr ""
@@ -746,16 +860,16 @@ msgid "In production"
 msgstr "In Produktion"
 
 msgid "In progress"
-msgstr ""
+msgstr "In Arbeit"
 
 msgid "In transit"
 msgstr "Unterwegs"
 
 msgid "In use"
-msgstr ""
+msgstr "In Betrieb"
 
 msgid "Ingredient"
-msgstr ""
+msgstr "Zutat"
 
 msgid "Ingredient Count"
 msgstr ""
@@ -764,16 +878,19 @@ msgid "Ingredient Id"
 msgstr ""
 
 msgid "Ingredient categories"
-msgstr ""
+msgstr "Zutatenkategorien"
 
 msgid "Ingredients"
-msgstr ""
+msgstr "Zutaten"
 
 msgid "Ingredients low in stock"
 msgstr "Zutaten mit knappem Bestand"
 
 msgid "Ingredients of the recipe"
 msgstr "Zutaten des Rezepts"
+
+msgid "Ingredients of the supplier"
+msgstr "Zutaten des Lieferanten"
 
 msgid "Inputs"
 msgstr ""
@@ -783,6 +900,12 @@ msgstr ""
 
 msgid "Interactive?"
 msgstr ""
+
+msgid "Inventory"
+msgstr "Lager"
+
+msgid "Job"
+msgstr "Aufgabe"
 
 msgid "Kanban Priority"
 msgstr ""
@@ -794,10 +917,10 @@ msgid "Keg Count"
 msgstr ""
 
 msgid "Kegs"
-msgstr ""
+msgstr "Fässer"
 
 msgid "Kettle"
-msgstr ""
+msgstr "Würzepfanne"
 
 msgid "Key"
 msgstr ""
@@ -806,19 +929,22 @@ msgid "Kind"
 msgstr "Art"
 
 msgid "L"
-msgstr ""
+msgstr "L"
 
 msgid "Label"
 msgstr ""
 
 msgid "Lager"
-msgstr ""
+msgstr "Lager"
 
 msgid "Last Brewed On"
 msgstr ""
 
 msgid "Last Cleaned On"
 msgstr ""
+
+msgid "Last cleaned"
+msgstr "Zuletzt gereinigt"
 
 msgid "Late"
 msgstr "Verspätet"
@@ -832,8 +958,14 @@ msgstr ""
 msgid "Latest quality tests"
 msgstr "Neueste Qualitätsprüfungen"
 
+msgid "Latest shipments"
+msgstr "Letzte Lieferungen"
+
+msgid "Left"
+msgstr "Ausgeschieden"
+
 msgid "Lines"
-msgstr ""
+msgstr "Positionen"
 
 msgid "Load more"
 msgstr "Mehr laden"
@@ -842,13 +974,16 @@ msgid "Loading the preview"
 msgstr "Vorschau wird geladen"
 
 msgid "Location"
-msgstr ""
+msgstr "Standort"
+
+msgid "Lot"
+msgstr "Charge"
 
 msgid "Lot Number"
-msgstr ""
+msgstr "Chargennummer"
 
 msgid "Low"
-msgstr ""
+msgstr "Niedrig"
 
 msgid "Low Stock?"
 msgstr ""
@@ -866,25 +1001,28 @@ msgid "Lowest, average and highest pH by week"
 msgstr "Niedrigster, durchschnittlicher und höchster pH-Wert pro Woche"
 
 msgid "Maintenance"
-msgstr ""
+msgstr "Wartung"
 
 msgid "Malt"
-msgstr ""
+msgstr "Malz"
 
 msgid "Manager"
-msgstr ""
+msgstr "Leitung"
+
+msgid "Mark available"
+msgstr "Als verfügbar markieren"
 
 msgid "Mark the shipment as delivered?"
-msgstr ""
+msgstr "Die Lieferung als zugestellt markieren?"
 
 msgid "Mash"
-msgstr ""
+msgstr "Maischen"
 
 msgid "Mash tun"
-msgstr ""
+msgstr "Maischbottich"
 
 msgid "Measures"
-msgstr ""
+msgstr "Messwerte"
 
 msgid "Mentioned People"
 msgstr ""
@@ -896,10 +1034,10 @@ msgid "Metadata"
 msgstr ""
 
 msgid "Microbiology"
-msgstr ""
+msgstr "Mikrobiologie"
 
 msgid "Minute"
-msgstr ""
+msgstr "Minute"
 
 msgid "Move %{label}"
 msgstr "%{label} verschieben"
@@ -907,44 +1045,47 @@ msgstr "%{label} verschieben"
 msgid "Move Card"
 msgstr "Karte verschieben"
 
-msgid "Move into %{group}"
-msgstr "In %{group} verschieben"
-
-msgid "Move out of %{group}"
-msgstr "Aus %{group} herausnehmen"
-
 msgid "Move the batch to its next stage?"
-msgstr ""
+msgstr "Den Sud in die nächste Phase bringen?"
 
 msgid "Move the selected batches to their next stage?"
-msgstr ""
+msgstr "Die ausgewählten Sude in ihre nächste Phase bringen?"
 
 msgid "Moving"
 msgstr "Verschiebt"
 
 msgid "Name"
-msgstr ""
+msgstr "Name"
 
 msgid "Navigation"
 msgstr "Navigation"
 
-msgid "Navigation editor"
-msgstr "Navigationseditor"
-
 msgid "New batch"
-msgstr ""
+msgstr "Neuer Sud"
 
 msgid "New category"
-msgstr ""
+msgstr "Neue Kategorie"
+
+msgid "New customer"
+msgstr "Neuer Kunde"
 
 msgid "New ingredient"
-msgstr ""
+msgstr "Neue Zutat"
+
+msgid "New member"
+msgstr "Neues Mitglied"
 
 msgid "New recipe"
-msgstr ""
+msgstr "Neues Rezept"
 
 msgid "New shipment"
-msgstr ""
+msgstr "Neue Lieferung"
+
+msgid "New supplier"
+msgstr "Neuer Lieferant"
+
+msgid "New tank"
+msgstr "Neuer Tank"
 
 msgid "Next"
 msgstr "Weiter"
@@ -953,7 +1094,7 @@ msgid "Next record"
 msgstr "Nächster Datensatz"
 
 msgid "Next stage"
-msgstr ""
+msgstr "Nächste Phase"
 
 msgid "Next view"
 msgstr "Nächste Ansicht"
@@ -976,6 +1117,9 @@ msgstr "Noch keine %{noun}"
 msgid "No Solid implementation"
 msgstr "Keine Solid-Implementierung"
 
+msgid "No batches yet"
+msgstr "Noch keine Sude"
+
 msgid "No component is registered for %{name} (registerAction)."
 msgstr "Für %{name} ist keine Komponente registriert (registerAction)."
 
@@ -989,13 +1133,13 @@ msgid "No results"
 msgstr "Keine Ergebnisse"
 
 msgid "No tasting notes yet"
-msgstr ""
+msgstr "Noch keine Verkostungsnotizen"
 
 msgid "None"
 msgstr ""
 
 msgid "Normal"
-msgstr ""
+msgstr "Normal"
 
 msgid "Not found"
 msgstr "Nicht gefunden"
@@ -1004,16 +1148,16 @@ msgid "Not saved"
 msgstr "Nicht gespeichert"
 
 msgid "Notes"
-msgstr ""
+msgstr "Notizen"
 
 msgid "Nothing changed: %{blocked} of %{total} records blocked it. %{messages}"
 msgstr "Nichts geändert: %{blocked} von %{total} Datensätzen haben es verhindert. %{messages}"
 
 msgid "Number"
-msgstr ""
+msgstr "Nummer"
 
 msgid "OG"
-msgstr ""
+msgstr "Stammwürze"
 
 msgid "Occurred At"
 msgstr ""
@@ -1022,13 +1166,13 @@ msgid "Open page"
 msgstr "Seite öffnen"
 
 msgid "Origin"
-msgstr ""
+msgstr "Herkunft"
 
 msgid "Other"
 msgstr ""
 
 msgid "Our truck"
-msgstr ""
+msgstr "Eigener Lkw"
 
 msgid "Overdue"
 msgstr "Überfällig"
@@ -1046,10 +1190,10 @@ msgid "Package Date"
 msgstr ""
 
 msgid "Package date"
-msgstr ""
+msgstr "Abfülltag"
 
 msgid "Packaging"
-msgstr ""
+msgstr "Abfüllung"
 
 msgid "Page"
 msgstr ""
@@ -1058,7 +1202,7 @@ msgid "Pages"
 msgstr "Seiten"
 
 msgid "Pale ale"
-msgstr ""
+msgstr "Pale Ale"
 
 msgid "Parent"
 msgstr ""
@@ -1082,25 +1226,25 @@ msgid "Pending Variants"
 msgstr ""
 
 msgid "Phone"
-msgstr ""
+msgstr "Telefon"
 
 msgid "Photos"
-msgstr ""
+msgstr "Fotos"
 
 msgid "Photos Urls"
 msgstr ""
 
 msgid "Pickup"
-msgstr ""
+msgstr "Abholung"
 
 msgid "Pilsner"
-msgstr ""
+msgstr "Pils"
 
 msgid "Planned"
-msgstr ""
+msgstr "Geplant"
 
 msgid "Porter"
-msgstr ""
+msgstr "Porter"
 
 msgid "Position"
 msgstr ""
@@ -1115,10 +1259,13 @@ msgid "Previous view"
 msgstr "Vorherige Ansicht"
 
 msgid "Priority"
-msgstr ""
+msgstr "Priorität"
+
+msgid "Production"
+msgstr "Produktion"
 
 msgid "PyroManiac docs"
-msgstr ""
+msgstr "PyroManiac-Dokumentation"
 
 msgid "Quality"
 msgstr "Qualität"
@@ -1127,16 +1274,16 @@ msgid "Quality Tests"
 msgstr ""
 
 msgid "Quality tests"
-msgstr ""
+msgstr "Qualitätsprüfungen"
 
 msgid "Quantity"
-msgstr ""
+msgstr "Menge"
 
 msgid "Rank"
 msgstr ""
 
 msgid "Rating"
-msgstr ""
+msgstr "Bewertung"
 
 msgid "Read Action"
 msgstr ""
@@ -1144,8 +1291,17 @@ msgstr ""
 msgid "Read At"
 msgstr ""
 
+msgid "Ready"
+msgstr "Bereit"
+
+msgid "Receive"
+msgstr "Wareneingang"
+
+msgid "Receive a delivery"
+msgstr "Lieferung einbuchen"
+
 msgid "Recipe"
-msgstr ""
+msgstr "Rezept"
 
 msgid "Recipe Id"
 msgstr ""
@@ -1172,13 +1328,13 @@ msgid "Records of this list changed."
 msgstr "Datensätze dieser Liste haben sich geändert."
 
 msgid "Reject"
-msgstr ""
+msgstr "Ablehnen"
 
 msgid "Reject the shipment?"
-msgstr ""
+msgstr "Die Lieferung ablehnen?"
 
 msgid "Rejected"
-msgstr ""
+msgstr "Abgelehnt"
 
 msgid "Reload"
 msgstr "Neu laden"
@@ -1187,10 +1343,10 @@ msgid "Remove"
 msgstr "Entfernen"
 
 msgid "Remove the line"
-msgstr ""
+msgstr "Position entfernen"
 
 msgid "Remove the line?"
-msgstr ""
+msgstr "Die Position entfernen?"
 
 msgid "Rename"
 msgstr "Umbenennen"
@@ -1202,7 +1358,7 @@ msgid "Reorder Level Kg"
 msgstr ""
 
 msgid "Reorder at (kg)"
-msgstr ""
+msgstr "Nachbestellen ab (kg)"
 
 msgid "Reports"
 msgstr "Berichte"
@@ -1211,28 +1367,31 @@ msgid "Resource"
 msgstr ""
 
 msgid "Restaurant"
-msgstr ""
+msgstr "Restaurant"
 
 msgid "Result"
 msgstr "Ergebnis"
 
 msgid "Retailer"
-msgstr ""
+msgstr "Einzelhandel"
 
 msgid "Retire"
-msgstr ""
+msgstr "Einstellen"
+
+msgid "Retire the selected recipes? Their batches stay."
+msgstr "Die ausgewählten Rezepte einstellen? Ihre Sude bleiben."
 
 msgid "Retired"
-msgstr ""
+msgstr "Eingestellt"
 
 msgid "Review"
-msgstr ""
+msgstr "Prüfen"
 
 msgid "Revise"
-msgstr ""
+msgstr "Überarbeiten"
 
 msgid "Role"
-msgstr ""
+msgstr "Rolle"
 
 msgid "Role:"
 msgstr "Rolle:"
@@ -1253,13 +1412,13 @@ msgid "Runs `update` on a selection in one call (PyroManiac.Bulk.Rpc)."
 msgstr ""
 
 msgid "SRM"
-msgstr ""
+msgstr "SRM"
 
 msgid "Saison"
-msgstr ""
+msgstr "Saison"
 
 msgid "Sales"
-msgstr ""
+msgstr "Vertrieb"
 
 msgid "Save"
 msgstr "Speichern"
@@ -1270,26 +1429,26 @@ msgstr "Meine speichern"
 msgid "Save the recipe"
 msgstr "Rezept speichern"
 
-msgid "Saving the last move"
-msgstr "Die letzte Verschiebung wird gespeichert"
-
 msgid "Schedule"
 msgstr "Zeitplan"
 
 msgid "Search"
-msgstr ""
+msgstr "Suchen"
 
 msgid "Search commands and pages…"
 msgstr "Befehle und Seiten suchen…"
 
 msgid "Search pages and commands…"
-msgstr ""
+msgstr "Seiten und Befehle suchen …"
 
 msgid "Selected batches"
-msgstr ""
+msgstr "Ausgewählte Sude"
+
+msgid "Selected recipes"
+msgstr "Ausgewählte Rezepte"
 
 msgid "Sensory"
-msgstr ""
+msgstr "Sensorik"
 
 msgid "Service Name"
 msgstr ""
@@ -1301,19 +1460,19 @@ msgid "Shared?"
 msgstr ""
 
 msgid "Ship"
-msgstr ""
+msgstr "Versenden"
 
 msgid "Ship Date"
 msgstr ""
 
 msgid "Ship date"
-msgstr ""
+msgstr "Versanddatum"
 
 msgid "Ship the shipment?"
-msgstr ""
+msgstr "Die Lieferung versenden?"
 
 msgid "Shipment"
-msgstr ""
+msgstr "Lieferung"
 
 msgid "Shipment Count"
 msgstr ""
@@ -1322,7 +1481,7 @@ msgid "Shipment Id"
 msgstr ""
 
 msgid "Shipments"
-msgstr ""
+msgstr "Lieferungen"
 
 msgid "Shipments by carrier"
 msgstr "Lieferungen nach Spediteur"
@@ -1333,8 +1492,14 @@ msgstr "Lieferungen pro Monat"
 msgid "Shipments by month and customer"
 msgstr "Lieferungen nach Monat und Kunde"
 
+msgid "Shipments of the customer"
+msgstr "Lieferungen des Kunden"
+
+msgid "Shipments to approve"
+msgstr "Freizugebende Lieferungen"
+
 msgid "Shipped"
-msgstr ""
+msgstr "Versendet"
 
 msgid "Show all fields"
 msgstr "Alle Felder anzeigen"
@@ -1354,6 +1519,9 @@ msgstr "Jemand hat diesen Datensatz geändert, seit du ihn geöffnet hast"
 msgid "Someone deleted this record."
 msgstr "Jemand hat diesen Datensatz gelöscht."
 
+msgid "Someone else changed this record in the meantime"
+msgstr "Jemand anderes hat diesen Datensatz inzwischen geändert"
+
 msgid "Sort"
 msgstr ""
 
@@ -1361,7 +1529,7 @@ msgid "Sort by %{field} to reorder"
 msgstr "Nach %{field} sortieren, um umzusortieren"
 
 msgid "Sour"
-msgstr ""
+msgstr "Sauerbier"
 
 msgid "Source Blob"
 msgstr ""
@@ -1369,8 +1537,14 @@ msgstr ""
 msgid "Srm"
 msgstr ""
 
+msgid "Staff"
+msgstr "Mitarbeitende"
+
+msgid "Staff member"
+msgstr "Mitarbeiter:in"
+
 msgid "Stage"
-msgstr ""
+msgstr "Phase"
 
 msgid "Stage Id"
 msgstr ""
@@ -1385,10 +1559,16 @@ msgid "Start Brewing"
 msgstr "Brauen beginnen"
 
 msgid "Start brewing"
-msgstr ""
+msgstr "Brauen beginnen"
+
+msgid "Start cleaning"
+msgstr "Reinigung starten"
 
 msgid "Start the brew day of this batch today?"
-msgstr ""
+msgstr "Den Brautag dieses Suds heute beginnen?"
+
+msgid "Starts At"
+msgstr "Beginn"
 
 msgid "State"
 msgstr ""
@@ -1397,7 +1577,7 @@ msgid "State Entered At"
 msgstr ""
 
 msgid "Status"
-msgstr ""
+msgstr "Status"
 
 msgid "Status Tone"
 msgstr ""
@@ -1409,7 +1589,7 @@ msgid "Stock"
 msgstr "Bestand"
 
 msgid "Stock (kg)"
-msgstr ""
+msgstr "Bestand (kg)"
 
 msgid "Stock Kg"
 msgstr ""
@@ -1420,41 +1600,59 @@ msgstr ""
 msgid "Stock by kind"
 msgstr "Bestand nach Art"
 
+msgid "Stock kg"
+msgstr "Bestand kg"
+
 msgid "Stout"
-msgstr ""
+msgstr "Stout"
 
 msgid "Style"
-msgstr ""
+msgstr "Bierstil"
 
 msgid "Submit"
-msgstr ""
+msgstr "Einreichen"
 
 msgid "Submit the shipment for approval?"
-msgstr ""
+msgstr "Die Lieferung zur Freigabe einreichen?"
 
 msgid "Summary"
 msgstr ""
 
 msgid "Supplier"
-msgstr ""
+msgstr "Lieferant"
 
 msgid "Supplier Id"
 msgstr ""
 
+msgid "Supplier name"
+msgstr "Lieferantenname"
+
+msgid "Suppliers"
+msgstr "Lieferanten"
+
 msgid "Table"
 msgstr "Tabelle"
 
+msgid "Take the tank out of service to clean it?"
+msgstr "Den Tank zur Reinigung außer Betrieb nehmen?"
+
 msgid "Tank"
-msgstr ""
+msgstr "Tank"
 
 msgid "Tank Id"
 msgstr ""
+
+msgid "Tanks"
+msgstr "Tanks"
 
 msgid "Tanks ready"
 msgstr "Bereite Tanks"
 
 msgid "Taproom"
-msgstr ""
+msgstr "Schankraum"
+
+msgid "Taps"
+msgstr "Zapf"
 
 msgid "Target Abv"
 msgstr ""
@@ -1465,17 +1663,35 @@ msgstr ""
 msgid "Target Og"
 msgstr ""
 
+msgid "Task"
+msgstr "Aufgabe"
+
 msgid "Tasks"
 msgstr ""
 
 msgid "Tasting"
-msgstr ""
+msgstr "Verkostung"
 
 msgid "Tasting Notes"
 msgstr ""
 
 msgid "Tasting notes"
-msgstr ""
+msgstr "Verkostungsnotizen"
+
+msgid "Team"
+msgstr "Team"
+
+msgid "Temperature"
+msgstr "Temperatur"
+
+msgid "Temperature (°C)"
+msgstr "Temperatur (°C)"
+
+msgid "Temperature At"
+msgstr "Temperatur gemessen am"
+
+msgid "Temperature C"
+msgstr "Temperatur °C"
 
 msgid "Test"
 msgstr "Prüfung"
@@ -1484,7 +1700,7 @@ msgid "Test Count"
 msgstr ""
 
 msgid "Tested"
-msgstr ""
+msgstr "Geprüft"
 
 msgid "Tested At"
 msgstr "Geprüft am"
@@ -1522,6 +1738,9 @@ msgstr ""
 msgid "The aggregates of `read` (PyroManiac.Aggregate)."
 msgstr ""
 
+msgid "The aggregates of `team` (PyroManiac.Aggregate)."
+msgstr ""
+
 msgid "The aggregates of `this_month` (PyroManiac.Aggregate)."
 msgstr ""
 
@@ -1529,25 +1748,37 @@ msgid "The aggregates of `this_week` (PyroManiac.Aggregate)."
 msgstr ""
 
 msgid "The batch"
-msgstr ""
+msgstr "Der Sud"
+
+msgid "The batches not packaged on their planned day."
+msgstr "Die Sude, die nicht am geplanten Tag abgefüllt sind."
+
+msgid "The batches on the schedule, from the brew day to the packaging."
+msgstr "Die Sude im Zeitplan, vom Brautag bis zur Abfüllung."
 
 msgid "The beer"
-msgstr ""
+msgstr "Das Bier"
 
 msgid "The beers of the brewery, by name."
-msgstr ""
+msgstr "Die Biere der Brauerei, nach Name."
 
 msgid "The brewery at a glance: what needs attention, the brew calendar, and the latest tests."
 msgstr "Die Brauerei auf einen Blick: was Aufmerksamkeit braucht, der Braukalender und die neuesten Prüfungen."
 
 msgid "The categories of the ingredients, in a tree that the team orders."
-msgstr ""
+msgstr "Die Kategorien der Zutaten, in einem Baum, den das Team ordnet."
 
 msgid "The comment was not saved."
 msgstr "Der Kommentar wurde nicht gespeichert."
 
 msgid "The comments on a batch."
-msgstr ""
+msgstr "Die Kommentare zu einem Sud."
+
+msgid "The comments on a shipment."
+msgstr "Die Kommentare zu einer Lieferung."
+
+msgid "The companies that sell the malts, the hops, the yeasts and the adjuncts."
+msgstr "Die Firmen, die Malz, Hopfen, Hefe und Rohfrucht verkaufen."
 
 msgid "The confirmation of `advance` on a selection in one call (PyroManiac.Bulk.Rpc)."
 msgstr ""
@@ -1568,7 +1799,10 @@ msgid "The import failed"
 msgstr "Der Import ist fehlgeschlagen"
 
 msgid "The ingredients in stock: import them from a CSV file, and export them."
-msgstr ""
+msgstr "Die Zutaten im Lager: aus einer CSV-Datei importieren und exportieren."
+
+msgid "The ingredients under their reorder level."
+msgstr "Die Zutaten unter ihrem Meldebestand."
 
 msgid "The lane was not added"
 msgstr "Die Spalte wurde nicht hinzugefügt"
@@ -1583,19 +1817,19 @@ msgid "The move failed"
 msgstr "Die Verschiebung ist fehlgeschlagen"
 
 msgid "The name and the style of the beer."
-msgstr ""
-
-msgid "The navigation editor is not available"
-msgstr "Der Navigationseditor ist nicht verfügbar"
+msgstr "Der Name und der Stil des Biers."
 
 msgid "The numbers of the day"
 msgstr "Die Zahlen des Tages"
 
 msgid "The numbers of the day, the late batches, the batches in production, and the latest quality tests."
-msgstr ""
+msgstr "Die Zahlen des Tages, die verspäteten Sude, die Sude in Produktion und die letzten Qualitätsprüfungen."
 
 msgid "The orders on their way to the customers."
-msgstr ""
+msgstr "Die Bestellungen auf dem Weg zu den Kunden."
+
+msgid "The people of the brewery: their jobs, how to reach them, and their batches."
+msgstr "Die Menschen der Brauerei: ihre Aufgaben, ihre Kontakte und ihre Sude."
 
 msgid "The preview failed."
 msgstr "Die Vorschau ist fehlgeschlagen."
@@ -1607,7 +1841,7 @@ msgid "The production, the quality, the stock and the shipments in charts."
 msgstr "Die Produktion, die Qualität, der Bestand und die Lieferungen in Diagrammen."
 
 msgid "The recipe"
-msgstr ""
+msgstr "Das Rezept"
 
 msgid "The record could not be read"
 msgstr "Der Datensatz konnte nicht gelesen werden"
@@ -1615,17 +1849,32 @@ msgstr "Der Datensatz konnte nicht gelesen werden"
 msgid "The record does not exist, or you cannot read it."
 msgstr "Der Datensatz existiert nicht, oder du darfst ihn nicht lesen."
 
+msgid "The shipment"
+msgstr "Die Lieferung"
+
+msgid "The shipments that wait for an approval."
+msgstr "Die Lieferungen, die auf eine Freigabe warten."
+
 msgid "The sort was not applied"
 msgstr "Die Sortierung wurde nicht übernommen"
 
+msgid "The taprooms, the restaurants, the shops and the distributors that buy the beer."
+msgstr "Die Schankräume, Restaurants, Läden und Großhändler, die das Bier kaufen."
+
 msgid "The targets"
-msgstr ""
+msgstr "Die Zielwerte"
+
+msgid "The tasks of the cellar by the hour, for each person."
+msgstr "Die Aufgaben des Kellers nach Stunden, für jede Person."
 
 msgid "The tasks of the cellar, by lane and by due day."
 msgstr "Die Aufgaben des Kellers, nach Spalte und nach Fälligkeitstag."
 
 msgid "The upload failed"
 msgstr "Das Hochladen ist fehlgeschlagen"
+
+msgid "The vessels of the brewhouse and the cellar, and their state."
+msgstr "Die Tanks des Sudhauses und des Kellers, und ihr Zustand."
 
 msgid "The view %{label} has no render for PyroManiac.Solid."
 msgstr "Die Ansicht %{label} hat keine Darstellung für PyroManiac.Solid."
@@ -1649,7 +1898,7 @@ msgid "Timeline"
 msgstr "Zeitleiste"
 
 msgid "Title"
-msgstr ""
+msgstr "Titel"
 
 msgid "To State"
 msgstr ""
@@ -1659,9 +1908,6 @@ msgstr "Zur Freigabe"
 
 msgid "Today"
 msgstr "Heute"
-
-msgid "Top level"
-msgstr "Oberste Ebene"
 
 msgid "Total"
 msgstr "Summe"
@@ -1693,11 +1939,14 @@ msgstr "Ungespeicherte Änderungen wiederhergestellt"
 msgid "Update"
 msgstr "Aktualisieren"
 
+msgid "Update existing records"
+msgstr "Bestehende Datensätze aktualisieren"
+
 msgid "Updated At"
 msgstr ""
 
 msgid "Urgent"
-msgstr ""
+msgstr "Dringend"
 
 msgid "Url"
 msgstr ""
@@ -1748,7 +1997,7 @@ msgid "Version Updated At"
 msgstr ""
 
 msgid "View"
-msgstr ""
+msgstr "Ansicht"
 
 msgid "View all"
 msgstr "Alle anzeigen"
@@ -1778,19 +2027,19 @@ msgid "Volume in the tanks"
 msgstr "Volumen in den Tanks"
 
 msgid "Water agent"
-msgstr ""
+msgstr "Wasseraufbereitung"
 
 msgid "What needs attention"
 msgstr "Was Aufmerksamkeit braucht"
 
 msgid "What the brewer aims for."
-msgstr ""
+msgstr "Worauf der Brauer zielt."
 
 msgid "Wheat"
-msgstr ""
+msgstr "Weizen"
 
 msgid "Whirlpool"
-msgstr ""
+msgstr "Whirlpool"
 
 msgid "Wip Limit"
 msgstr ""
@@ -1808,7 +2057,7 @@ msgid "Write"
 msgstr "Schreiben"
 
 msgid "Yeast"
-msgstr ""
+msgstr "Hefe"
 
 msgid "Yes"
 msgstr "Ja"
@@ -1823,10 +2072,10 @@ msgid "You cannot reorder these records"
 msgstr "Du kannst diese Datensätze nicht umsortieren"
 
 msgid "Your export %{label} failed."
-msgstr ""
+msgstr "Dein Export %{label} ist fehlgeschlagen."
 
 msgid "Your export %{label} is ready."
-msgstr ""
+msgstr "Dein Export %{label} ist fertig."
 
 msgid "active"
 msgstr ""
@@ -1841,7 +2090,7 @@ msgid "awaiting approval"
 msgstr ""
 
 msgid "batches"
-msgstr ""
+msgstr "Sude"
 
 msgid "contains"
 msgstr "enthält"
@@ -1871,13 +2120,16 @@ msgid "failed"
 msgstr ""
 
 msgid "g"
-msgstr ""
+msgstr "g"
 
 msgid "has"
 msgstr "hat"
 
 msgid "info"
 msgstr ""
+
+msgid "ingredients"
+msgstr "Zutaten"
 
 msgid "is"
 msgstr "ist"
@@ -1924,20 +2176,23 @@ msgstr "ist am oder vor"
 msgid "is required"
 msgstr "ist erforderlich"
 
+msgid "kegs"
+msgstr "Fässer"
+
 msgid "kg"
-msgstr ""
+msgstr "kg"
 
 msgid "late"
-msgstr ""
+msgstr "verspätet"
 
 msgid "mL"
-msgstr ""
+msgstr "mL"
 
 msgid "neutral"
 msgstr ""
 
 msgid "pH"
-msgstr ""
+msgstr "pH"
 
 msgid "pH by week"
 msgstr "pH-Wert pro Woche"
@@ -1946,10 +2201,10 @@ msgid "pending"
 msgstr ""
 
 msgid "pkg"
-msgstr ""
+msgstr "Pkg."
 
 msgid "ready"
-msgstr ""
+msgstr "bereit"
 
 msgid "records"
 msgstr "Datensätze"
@@ -1959,6 +2214,9 @@ msgstr ""
 
 msgid "retired"
 msgstr ""
+
+msgid "shipments"
+msgstr "Lieferungen"
 
 msgid "shipped"
 msgstr ""
@@ -1970,10 +2228,13 @@ msgid "success"
 msgstr ""
 
 msgid "tests"
-msgstr ""
+msgstr "Prüfungen"
 
 msgid "the form"
 msgstr "das Formular"
+
+msgid "unread"
+msgstr "ungelesen"
 
 msgid "update"
 msgstr ""
@@ -1986,3 +2247,6 @@ msgstr "ggü. den 7 davor"
 
 msgid "warning"
 msgstr ""
+
+msgid "°C"
+msgstr "°C"

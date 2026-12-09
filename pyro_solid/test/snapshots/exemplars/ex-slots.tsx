@@ -34,6 +34,7 @@ export function ExSlots(props: ExSlotsProps): JSX.Element {
       >
         <span data-part="label">{props.label}</span>
       </Show>
+      {" "}
       <span data-part="aside">
         <Show when={props.aside} fallback={
           <em>none</em>
@@ -41,6 +42,7 @@ export function ExSlots(props: ExSlotsProps): JSX.Element {
           {props.aside}
         </Show>
       </span>
+      {" "}
       <Show when={props.footer !== undefined}>
         <footer data-part="footer">{props.footer}</footer>
       </Show>

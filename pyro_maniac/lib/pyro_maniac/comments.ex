@@ -44,6 +44,13 @@ defmodule PyroManiac.Comments do
     apply); a signed-in user comments and searches people; authors edit
     and delete their own.
 
+  With AshStorage and a `has_many_attached` (`files`), a comment has files:
+  the composer uploads them before the comment exists
+  (`PyroManiac.Storage.upload/3`), and `create` takes their blob ids in
+  `files_blob_ids` and attaches them (`PyroManiac.Storage.AttachBlobs`). An
+  app's own `create` must do the same; else it is a compile error with the
+  fix.
+
   With `notifications`, a resource with `PyroManiac.Notifications` that has
   the same commented resources, each mentioned user gets a notification
   (`kind` `"mentioned"`).
@@ -108,6 +115,15 @@ defmodule PyroManiac.Comments do
   @doc "Where a mention links to (`mention_href`), or nil."
   def mention_href(resource),
     do: Spark.Dsl.Extension.get_opt(resource, [:comments], :mention_href, nil)
+
+  @doc """
+  The argument of `create` that takes the uploaded files of an attachment
+  (their blob ids).
+
+      iex> PyroManiac.Comments.blob_ids_argument(:files)
+      :files_blob_ids
+  """
+  def blob_ids_argument(files), do: :"#{files}_blob_ids"
 
   @doc "The notification resource of a comment resource, or nil."
   def notifications(resource),
@@ -183,8 +199,61 @@ defmodule PyroManiac.Comments.Transformers.Setup do
       public?: true,
       description: "The mentioned people that the reader may read: `%{\"id\", \"name\"}`."
     )
-    |> actions(fks)
+    |> actions(fks, files(dsl))
+    |> attaches_files(files(dsl), module)
     |> policies(on)
+  end
+
+  # The files of a comment: the first `has_many_attached` of AshStorage, or nil.
+  defp files(dsl) do
+    if AshStorage in Transformer.get_persisted(dsl, :extensions, []) do
+      Enum.find_value(Transformer.get_entities(dsl, [:storage]), fn
+        %{type: :many, name: name} -> name
+        _ -> nil
+      end)
+    end
+  end
+
+  # The create must attach the files that the composer uploaded before the
+  # comment existed (`PyroManiac.Storage.AttachBlobs`); the one that this
+  # adds does, an app's own must too.
+  defp attaches_files({:ok, dsl}, files, module), do: attaches_files(dsl, files, module)
+  defp attaches_files({:error, _} = error, _files, _module), do: error
+  defp attaches_files(dsl, nil, _module), do: {:ok, dsl}
+
+  defp attaches_files(dsl, files, module) do
+    argument = PyroManiac.Comments.blob_ids_argument(files)
+
+    create =
+      Enum.find(
+        Transformer.get_entities(dsl, [:actions]),
+        &(&1.type == :create and &1.name == :create)
+      )
+
+    attaches? =
+      create != nil and
+        Enum.any?(create.arguments, &(&1.name == argument)) and
+        Enum.any?(create.changes, fn
+          %{change: {PyroManiac.Storage.AttachBlobs, opts}} ->
+            opts[:argument] == argument and opts[:attachment] == files
+
+          _ ->
+            false
+        end)
+
+    if attaches? do
+      {:ok, dsl}
+    else
+      {:error,
+       PyroManiac.Dsl.Error.build(
+         module: module,
+         path: [:actions, :create],
+         why:
+           "The comments of #{inspect(module)} have files (`#{files}`), which the composer uploads before the comment exists, and its `create` does not attach them.",
+         fix:
+           "Add to the `create` action `argument #{inspect(argument)}, {:array, :uuid}, default: []` and `change {PyroManiac.Storage.AttachBlobs, argument: #{inspect(argument)}, attachment: #{inspect(files)}}`, or remove your `create` so that PyroManiac.Comments adds it."
+       )}
+    end
   end
 
   defp parents(dsl, on) do
@@ -193,7 +262,7 @@ defmodule PyroManiac.Comments.Transformers.Setup do
     end)
   end
 
-  defp actions(dsl, fks) do
+  defp actions(dsl, fks, files) do
     {:ok, relate} =
       Builder.build_action_change(
         Ash.Resource.Change.Builtins.relate_actor(:author, allow_nil?: false)
@@ -253,10 +322,14 @@ defmodule PyroManiac.Comments.Transformers.Setup do
           default_limit: 100
         )
     )
-    |> Builder.add_new_action(:create, :create,
-      primary?: true,
-      accept: [:body, :mentions, :parent_id | fks],
-      changes: [one_parent, body, relate, notify]
+    |> Builder.add_new_action(
+      :create,
+      :create,
+      [
+        primary?: true,
+        accept: [:body, :mentions, :parent_id | fks],
+        changes: [one_parent, body, relate | attach_files(files)] ++ [notify]
+      ] ++ file_arguments(files)
     )
     |> Builder.add_new_action(:update, :edit,
       primary?: true,
@@ -286,6 +359,33 @@ defmodule PyroManiac.Comments.Transformers.Setup do
       arguments: [query_argument()],
       run: PyroManiac.Comments.People
     )
+  end
+
+  # The files of a new comment: the ids of the blobs that the composer
+  # uploaded (`PyroManiac.Storage.upload/3`), attached after the create.
+  defp attach_files(nil), do: []
+
+  defp attach_files(files) do
+    {:ok, change} =
+      Builder.build_action_change(
+        {PyroManiac.Storage.AttachBlobs,
+         argument: PyroManiac.Comments.blob_ids_argument(files), attachment: files}
+      )
+
+    [change]
+  end
+
+  defp file_arguments(nil), do: []
+
+  defp file_arguments(files) do
+    {:ok, argument} =
+      Builder.build_action_argument(PyroManiac.Comments.blob_ids_argument(files), {:array, :uuid},
+        default: [],
+        constraints: [max_length: 20],
+        description: "The files that the composer uploaded for the comment (their blob ids)."
+      )
+
+    [arguments: [argument]]
   end
 
   defp query_argument do
@@ -341,8 +441,7 @@ defmodule PyroManiac.Comments.Changes.NotifyMentions do
         before = if changeset.data, do: List.wrap(Map.get(changeset.data, :mentions)), else: []
 
         Ash.Changeset.after_action(changeset, fn _changeset, comment ->
-          notify(notifications, comment, before, context)
-          {:ok, comment}
+          {:ok, comment, notify(notifications, comment, before, context)}
         end)
     end
   end
@@ -365,15 +464,10 @@ defmodule PyroManiac.Comments.Changes.NotifyMentions do
           })
         end
 
-      Ash.bulk_create!(inputs, notifications, :notify,
-        actor: actor,
-        tenant: context.tenant,
-        return_errors?: true,
-        stop_on_error?: true
-      )
+      PyroManiac.Notifications.Notify.create!(inputs, notifications, actor, context)
+    else
+      []
     end
-
-    :ok
   end
 
   defp author_name(comment, context) do

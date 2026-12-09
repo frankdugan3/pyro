@@ -12,6 +12,11 @@
 // the ids of the mentioned people whose `@Name` is still in it, then
 // clears the composer. Up and Down move in the list of people; Enter or
 // Tab picks one; Escape closes the list, else leaves a reply or an edit.
+//
+// With a file button (the caller handles `attach`), the files chosen in
+// its file dialog, dropped on the composer or pasted into the text go out
+// as `attach`. A post takes the ids of the caller's `ready` pending files;
+// while one uploads, it waits and the `waiting` notice shows.
 import type { Context } from "./comments.context";
 
 interface Session {
@@ -56,7 +61,12 @@ function sync(root: HTMLElement, s: Session): void {
   hide(s, part(root, "leave"), s.replyTo === null && s.editing === null);
   hide(s, part(root, "send-post"), s.editing !== null);
   hide(s, part(root, "send-save"), s.editing === null);
+  // An edit takes no files.
+  hide(s, part(root, "files"), s.editing !== null);
+  if (!uploading(s)) hide(s, part(root, "waiting"), true);
 }
+
+const uploading = (s: Session): boolean => s.context.props.pendingFiles.some((f) => f.status === "uploading");
 
 // The HTML bodies: each `body_html` part gets its comment's `body_html`.
 function fillHtml(root: HTMLElement, s: Session): void {
@@ -214,8 +224,14 @@ function submit(root: HTMLElement, s: Session): void {
   const mentions = [...s.mentions].filter(([, name]) => body.includes(`@${name}`)).map(([id]) => id);
   if (s.editing !== null) {
     s.context.emit("edit", { id: s.editing, body, mentions });
+  } else if (uploading(s)) {
+    // The text keeps the focus (and, in LiveView, its value through a patch).
+    hide(s, part(root, "waiting"), false);
+    input.focus();
+    return;
   } else {
-    s.context.emit("post", { body, mentions, reply_to: s.replyTo?.id ?? "" });
+    const files = s.context.props.pendingFiles.filter((f) => f.status === "ready").map((f) => f.id);
+    s.context.emit("post", { body, mentions, reply_to: s.replyTo?.id ?? "", files });
   }
   input.value = "";
   s.mentions.clear();
@@ -262,6 +278,56 @@ export function startEdit(button: HTMLElement, _event: MouseEvent, _context: Con
   }
   sync(root, s);
   input.focus();
+}
+
+// The files of the next post: the caller uploads them.
+function attach(root: HTMLElement, s: Session, files: File[]): void {
+  // Without a file button nobody takes them; an edit takes none.
+  if (files.length === 0 || !part(root, "attach") || s.editing !== null) return;
+  s.context.emit("attach", { files });
+}
+
+export function browse(button: HTMLElement, _event: MouseEvent, _context: Context): void {
+  const found = sessionOf(button);
+  if (found) part<HTMLInputElement>(found[0], "file-input")?.click();
+}
+
+export function chosen(input: HTMLInputElement, _event: Event, _context: Context): void {
+  const found = sessionOf(input);
+  if (!found) return;
+  attach(found[0], found[1], Array.from(input.files ?? []));
+  // The same file may be chosen again.
+  input.value = "";
+  part(found[0], "attach")?.focus();
+}
+
+export function pasted(input: HTMLTextAreaElement, event: ClipboardEvent, _context: Context): void {
+  const found = sessionOf(input);
+  const files = Array.from(event.clipboardData?.files ?? []);
+  if (!found || files.length === 0 || !part(found[0], "attach")) return;
+  event.preventDefault();
+  attach(found[0], found[1], files);
+}
+
+const carriesFiles = (event: DragEvent): boolean => Array.from(event.dataTransfer?.types ?? []).includes("Files");
+
+export function over(composer: HTMLElement, event: DragEvent, { js }: Context): void {
+  if (!carriesFiles(event) || !part(composer, "attach")) return;
+  event.preventDefault();
+  if (!composer.hasAttribute("data-over")) js.setAttribute(composer, "data-over", "");
+}
+
+export function out(composer: HTMLElement, event: DragEvent, { js }: Context): void {
+  if (event.relatedTarget instanceof Node && composer.contains(event.relatedTarget)) return;
+  js.removeAttribute(composer, "data-over");
+}
+
+export function dropped(composer: HTMLElement, event: DragEvent, { js }: Context): void {
+  js.removeAttribute(composer, "data-over");
+  const found = sessionOf(composer);
+  if (!found || !carriesFiles(event) || !part(composer, "attach")) return;
+  event.preventDefault();
+  attach(found[0], found[1], Array.from(event.dataTransfer?.files ?? []));
 }
 
 export function remove(button: HTMLElement, _event: MouseEvent, _context: Context): void {

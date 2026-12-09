@@ -58,6 +58,7 @@ declare module "@pyro/solid/icon" {
     "more": true;
     "more-vertical": true;
     "package": true;
+    "paperclip": true;
     "plus": true;
     "refresh": true;
     "rows-2": true;

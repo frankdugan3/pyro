@@ -21,6 +21,7 @@ export function BatchList(props: BatchListProps): JSX.Element {
   return (
     <div {...rest} class={["brew-batch-list", p.class]}>
       <ExSlotArgs items={p.batches} item={(b) => <><BatchRow batch={b} /></>} />
+      {" "}
       <ExEntries
         rows={p.batches}
         col={[{ id: "name", label: "Name", children: (r) => <>{r.name}</> }, { id: "recipe", label: "Recipe", numeric: true, children: () => <>-</> }]}

@@ -478,7 +478,20 @@ defmodule PyroManiac.AggregateTest do
     assert length(numbers) == 6
   end
 
-  test "an import with `import_upsert` updates the record of a row's identity" do
+  test "an import with `import_upsert` updates the record of a row's identity when asked" do
+    galaxy = Ash.create!(Hop, %{name: "Galaxy", stock: 5, origin: "AUS"})
+
+    # Without `upsert`, an import only creates: the existing record stays.
+    {:ok, %{total: 1}} =
+      Hop
+      |> Ash.ActionInput.for_action(:pyro_maniac_import_create, %{
+        rows: [%{"name" => "Galaxy", "stock" => "12"}],
+        mode: "run"
+      })
+      |> Ash.run_action()
+
+    assert Ash.get!(Hop, galaxy.id).stock == 5
+
     Ash.create!(Hop, %{name: "Citra", stock: 5, origin: "USA"})
 
     rows = [
@@ -488,12 +501,33 @@ defmodule PyroManiac.AggregateTest do
 
     assert {:ok, %{total: 2, ok: 2, errors: []}} =
              Hop
-             |> Ash.ActionInput.for_action(:pyro_maniac_import_create, %{rows: rows, mode: "run"})
+             |> Ash.ActionInput.for_action(:pyro_maniac_import_create, %{
+               rows: rows,
+               mode: "run",
+               upsert: true
+             })
              |> Ash.run_action()
 
     hops = Hop |> Ash.read!() |> Map.new(&{&1.name, {&1.stock, &1.origin}})
     # The row's columns change; the others (`origin`) stay.
-    assert hops == %{"Citra" => {12, "USA"}, "Mosaic" => {3, "USA"}}
+    assert Map.take(hops, ["Citra", "Mosaic"]) == %{
+             "Citra" => {12, "USA"},
+             "Mosaic" => {3, "USA"}
+           }
+  end
+
+  test "the server refuses an upsert that the `expose` does not allow" do
+    assert {:error, error} =
+             Brew
+             |> Ash.ActionInput.for_action(:pyro_maniac_import_create, %{
+               rows: [%{"number" => "B-30", "stage" => "done"}],
+               mode: "run",
+               upsert: true
+             })
+             |> Ash.run_action()
+
+    assert Exception.message(error) =~ "this import only creates records"
+    refute Enum.any?(Ash.read!(Brew), &(&1.number == "B-30"))
   end
 
   # A verifier: its error is a compile warning.
@@ -524,5 +558,35 @@ defmodule PyroManiac.AggregateTest do
       end)
 
     assert output =~ ":nope is not an identity of"
+  end
+
+  # A verifier: its error is a compile warning.
+  test "`input` names a public attribute or argument" do
+    output =
+      ExUnit.CaptureIO.capture_io(:stderr, fn ->
+        defmodule BadInput do
+          @moduledoc false
+          use Ash.Resource,
+            domain: PyroManiac.AggregateTest.Domain,
+            data_layer: Ash.DataLayer.Ets,
+            extensions: [PyroManiac.Resource]
+
+          pyro_maniac do
+            default_label :name
+            input(:nope, :select)
+          end
+
+          attributes do
+            uuid_primary_key :id
+            attribute :name, :string, public?: true
+          end
+
+          actions do
+            defaults [:read, create: [:name]]
+          end
+        end
+      end)
+
+    assert output =~ "`input :nope` names no public attribute or argument"
   end
 end

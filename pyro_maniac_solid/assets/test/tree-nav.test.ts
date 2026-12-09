@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { movedTree } from '../src/views';
-import { countResources } from '../src/nav_counts';
+import { countResources, shownCount } from '../src/nav_counts';
 import type { NavEntry } from '../src/navigation';
 
 const rows = [
@@ -52,6 +52,14 @@ describe('countResources', () => {
     ] as unknown as NavEntry[];
 
     expect(countResources(entries)).toEqual(['App.Batch', 'App.Task']);
+  });
+
+  it('a count of zero shows no badge, unless the item shows a zero (`show_zero?`)', () => {
+    expect(shownCount(3)).toBe(3);
+    expect(shownCount(0)).toBeUndefined();
+    expect(shownCount(0, false)).toBeUndefined();
+    expect(shownCount(0, true)).toBe(0);
+    expect(shownCount(undefined, true)).toBeUndefined();
   });
 });
 

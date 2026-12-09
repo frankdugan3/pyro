@@ -51,7 +51,10 @@ defmodule PyroManiac.AppTest do
 
     # The read of the list loads what the app component of each row reads.
     batches = files[dir <> "app-batches.tsx"]
-    assert batches =~ ~s(fields: ["id", "batchNumber", "stage", { recipe: ["id", "name"] }],)
+
+    assert batches =~
+             ~s(fields: ["id", "batchNumber", "stage", { recipe: ["id", "name"] }, "version"],)
+
     assert batches =~ ~s(<AppStage batch={b} />)
     assert batches =~ ~s(\\"route\\":\\"/batches/:id\\")
 
@@ -70,6 +73,25 @@ defmodule PyroManiac.AppTest do
 
     assert files[dir <> "routes.tsx"] =~
              ~s|  { path: "/batches/:id", component: (props) => <AppBatch id={props.params.id ?? ""} /> },|
+  end
+
+  test "a :field column shows a date-time as a date and an attachment's files as badges" do
+    files = Map.new(Pyro.App.files(UI, [PyroManiac.Fixtures.AppTests]))
+    tests = files["tmp/fixture_app/solid/app-tests.tsx"]
+
+    assert tests =~
+             ~s(fields: ["id", "kind", "testedAt", { reports: ["id", "url", { blob: ["id", "filename", "byteSize", "contentType"] }] }])
+
+    assert tests =~ ~s(import { Time, AttachmentBadge } from "@fixtures-display/solid";)
+    assert tests =~ ~s(<Show when={pyroRow.testedAt}>)
+    assert tests =~ ~s(<Time value={pyroRow.testedAt} display="date" />)
+    assert tests =~ ~s(<For each={pyroRow.reports} keyed={\(pyroFile\) => pyroFile.id}>)
+    assert tests =~ ~s(name={pyroFile\(\).blob.filename})
+    assert tests =~ ~s(size={pyroFile\(\).blob.byteSize})
+    assert tests =~ ~s(contentType={pyroFile\(\).blob.contentType})
+    assert tests =~ ~s(url={pyroFile\(\).url})
+
+    assert tests =~ ~S|presenter.present(pyroRow.kind, { type: "string" })|
   end
 
   describe "errors" do
@@ -119,6 +141,81 @@ defmodule PyroManiac.AppTest do
         end
 
       assert e.message =~ ~s(the route "x" does not start with `/`.)
+    end
+
+    test "an app component may not have helpers, messages, roving focus or modal" do
+      e =
+        assert_raise Spark.Error.DslError, fn ->
+          defmodule WithHelper do
+            use PyroManiac.Fixtures.UI, :component
+
+            component :with_helper do
+              helper :twice do
+                arg :n, :integer
+                returns :integer
+                examples [{[1], 2}]
+
+                body do
+                  n * 2
+                end
+              end
+
+              template ~PYRO"<p>{twice(1)}</p>"
+            end
+          end
+        end
+
+      assert e.message =~ "An app component may not have helpers (`helper`)."
+      assert e.message =~ "make it a component of a library (`Pyro.Library`)"
+
+      e =
+        assert_raise Spark.Error.DslError, fn ->
+          defmodule WithMessages do
+            use PyroManiac.Fixtures.UI, :component
+
+            component :with_messages do
+              messages do
+                message :hi, "Hi"
+              end
+
+              template ~PYRO"<p>{msg(:hi)}</p>"
+            end
+          end
+        end
+
+      assert e.message =~ "An app component may not have `messages`."
+
+      e =
+        assert_raise Spark.Error.DslError, fn ->
+          defmodule WithRoving do
+            use PyroManiac.Fixtures.UI, :component
+
+            component :with_roving do
+              roving :tools do
+                items :tool
+              end
+
+              template ~PYRO|<div><button :part="tool">x</button></div>|
+            end
+          end
+        end
+
+      assert e.message =~ "An app component may not have roving focus (`roving`)."
+
+      e =
+        assert_raise Spark.Error.DslError, fn ->
+          defmodule WithModal do
+            use PyroManiac.Fixtures.UI, :component
+
+            component :with_modal do
+              modal on: :root
+              prop :open, :boolean, default: false
+              template ~PYRO"<dialog>x</dialog>"
+            end
+          end
+        end
+
+      assert e.message =~ "An app component may not be a modal dialog (`modal`)."
     end
   end
 end

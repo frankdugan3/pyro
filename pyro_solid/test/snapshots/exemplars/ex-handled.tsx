@@ -28,9 +28,11 @@ export function ExHandled(props: ExHandledProps): JSX.Element {
   return (
     <div {...rest} class={["pyro-ex-handled", p.class]}>
       <span data-part="label">{p.label}</span>
+      {" "}
       <Show when={p.onUndo !== undefined}>
         <button data-part="undo" type="button" onClick={() => p.onUndo?.()}>Undo</button>
       </Show>
+      {" "}
       <Show when={p.onDismiss !== undefined}>
         <button
           data-part="dismiss"

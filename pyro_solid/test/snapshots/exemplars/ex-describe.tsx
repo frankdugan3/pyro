@@ -35,6 +35,7 @@ export function ExDescribe(props: ExDescribeProps): JSX.Element {
         aria-describedby={p.error !== undefined ? `${id}-name-error` : undefined}
         aria-invalid={p.error !== undefined ? "true" : undefined}
       />
+      {" "}
       <Show when={p.error !== undefined}>
         <p data-part="name-error" id={`${id}-name-error`}>{p.error}</p>
       </Show>
@@ -46,6 +47,7 @@ export function ExDescribe(props: ExDescribeProps): JSX.Element {
               type="text"
               aria-describedby={!(row().error === undefined) ? `${`${id}-row-error`}-${row().id}` : undefined}
             />
+            {" "}
             <p
               data-part="row-error"
               hidden={row().error === undefined}

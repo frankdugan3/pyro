@@ -107,13 +107,21 @@ defmodule Pyro.Component.Dsl.Lanes do
     :cancel_rename,
     :move_lane,
     :lane_menu,
+    :load_more,
     :__spark_metadata__
   ]
 end
 
 defmodule Pyro.Component.Dsl.Range do
   @moduledoc false
-  defstruct [:name, :event, :period, :date, :__spark_metadata__]
+  defstruct [
+    :name,
+    :event,
+    :period,
+    :date,
+    :presence,
+    :__spark_metadata__
+  ]
 end
 
 defmodule Pyro.Component.Dsl.Measure do
@@ -183,7 +191,7 @@ end
 
 defmodule Pyro.Component.Dsl.Controller do
   @moduledoc false
-  defstruct [:path, :__spark_metadata__, props: [], emits: []]
+  defstruct [:path, :__spark_metadata__, props: [], emits: [], format: false]
 end
 
 defmodule Pyro.Component.Dsl.Message do
@@ -245,6 +253,7 @@ defmodule Pyro.Component.Dsl.Presence do
   @moduledoc false
   defstruct [
     :prop,
+    :move,
     :moving,
     :drops,
     :pick_up,

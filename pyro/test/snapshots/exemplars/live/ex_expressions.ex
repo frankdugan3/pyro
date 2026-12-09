@@ -6,6 +6,7 @@ defmodule Pyro.Exemplars.Live.ExExpressions do
   An exemplar of the expression lowering.
   """
   use Phoenix.Component
+  alias Pyro.Exemplars.Live.Functions
 
   attr :first, :string, default: nil, doc: "An optional name."
   attr :last, :string, required: true, doc: "A required name."
@@ -26,6 +27,13 @@ defmodule Pyro.Exemplars.Live.ExExpressions do
       <span :if={!@quiet or !@first} data-part="loud">loud</span>
       <span data-part="done">{length(Enum.filter(@items, & &1.done))}</span>
       <span data-part="choice">{if @mode == "a", do: "first", else: "second"}</span>
+      <span data-part="replaced">{Functions.replace_all(@last, "o", "0")}</span>
+      <span data-part="nested">
+        {if (if !@first, do: @quiet, else: true), do: "named or quiet", else: "plain"}
+      </span>
+      <span data-part="picked">
+        {length(Enum.filter(if(@mode == "b", do: @items, else: []), & &1.done))}
+      </span>
     </p>
     """
   end

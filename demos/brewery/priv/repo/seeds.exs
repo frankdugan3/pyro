@@ -436,25 +436,69 @@ stages =
       ],
       do: create.(CellarStage, %{name: name, decoration: decoration, wip_limit: limit})
 
-for {title, stage, priority, due} <- [
-      {"Dry hop FV-2 with Mosaic", 0, :high, 1},
-      {"Transfer B-2026-031 to BT-1", 1, :urgent, 0},
-      {"Clean and sanitize FV-4", 1, :normal, 0},
-      {"Replace the gasket of KT-1", 2, :high, -2},
-      {"Order more saison yeast", 0, :normal, 3},
-      {"Calibrate the pH meter", 0, :low, 7},
-      {"Carbonate BT-1", 2, :normal, 1},
-      {"Keg B-2026-028", 3, :normal, -1},
-      {"Inventory of the hops", 3, :low, -5}
+# The hours of a task are the wall time of the brewery (Berlin), kept in UTC.
+at = fn day, time ->
+  day
+  |> DateTime.new!(time, "Europe/Berlin", Tz.TimeZoneDatabase)
+  |> DateTime.shift_zone!("Etc/UTC", Tz.TimeZoneDatabase)
+end
+
+for {title, stage, priority, due, hours} <- [
+      {"Dry hop FV-2 with Mosaic", 0, :high, 1, {~T[10:00:00], ~T[10:45:00]}},
+      {"Transfer B-2026-031 to BT-1", 1, :urgent, 0, {~T[15:30:00], ~T[17:00:00]}},
+      {"Clean and sanitize FV-4", 1, :normal, 0, {~T[07:00:00], ~T[08:30:00]}},
+      {"Replace the gasket of KT-1", 2, :high, -2, nil},
+      {"Order more saison yeast", 0, :normal, 3, nil},
+      {"Calibrate the pH meter", 0, :low, 7, {~T[08:00:00], ~T[08:30:00]}},
+      {"Carbonate BT-1", 2, :normal, 1, {~T[13:00:00], ~T[14:30:00]}},
+      {"Keg B-2026-028", 3, :normal, -1, {~T[08:00:00], ~T[12:00:00]}},
+      {"Inventory of the hops", 3, :low, -5, nil}
     ] do
+  {starts, ends} = if hours, do: hours, else: {nil, nil}
+
   create.(CellarTask, %{
     title: title,
     stage_id: Enum.at(stages, stage).id,
     priority: priority,
     due_on: days.(due),
+    starts_at: starts && at.(days.(due), starts),
+    ends_at: ends && at.(days.(due), ends),
     assignee_id: pick.(staff).id,
     tank_id: pick.(tanks).id,
     description: "From the morning meeting."
+  })
+end
+
+# The brew day of the next batch, hour by hour: the brewer mashes in at
+# nine, and the wort is in its fermenter in the afternoon.
+next_brew =
+  batches
+  |> Enum.filter(&(Date.compare(&1.brew_date, today) != :lt))
+  |> Enum.min_by(& &1.brew_date)
+
+mash_tun = Enum.find(tanks, &(&1.kind == :mash_tun))
+kettle = Enum.find(tanks, &(&1.kind == :kettle))
+brewer = Enum.find(staff, &(&1.id == next_brew.brewer_id))
+
+for {title, tank, starts, ends} <- [
+      {"Mill the malt", mash_tun, ~T[08:15:00], ~T[09:00:00]},
+      {"Mash in", mash_tun, ~T[09:00:00], ~T[11:15:00]},
+      {"Lauter and sparge", mash_tun, ~T[11:15:00], ~T[12:30:00]},
+      {"Boil and hop", kettle, ~T[12:30:00], ~T[13:45:00]},
+      {"Whirlpool", kettle, ~T[13:45:00], ~T[14:15:00]},
+      {"Transfer to the fermenter", nil, ~T[14:15:00], ~T[15:00:00]},
+      {"Clean the brewhouse", kettle, ~T[15:00:00], ~T[16:00:00]}
+    ] do
+  create.(CellarTask, %{
+    title: "#{title} (#{next_brew.batch_number})",
+    stage_id: hd(stages).id,
+    priority: :normal,
+    due_on: next_brew.brew_date,
+    starts_at: at.(next_brew.brew_date, starts),
+    ends_at: at.(next_brew.brew_date, ends),
+    assignee_id: (brewer || pick.(staff)).id,
+    tank_id: if(tank, do: tank.id, else: next_brew.tank_id),
+    description: "The brew day of #{next_brew.batch_number}."
   })
 end
 
@@ -516,6 +560,77 @@ for n <- 1..30 do
   Enum.reduce([:submit, :approve, :ship, :deliver], shipment, fn step, shipment ->
     Ash.update!(shipment, %{}, Keyword.put(opts, :action, step))
   end)
+end
+
+# The rest comes last, so that the random values above stay the same.
+
+# The probes of the fermenters and the brite tanks: the last reading of each
+# (a reading sends no notification, `except` of the tank's realtime).
+for tank <- fermenters,
+    do:
+      Ash.update!(
+        tank,
+        %{temperature_c: Decimal.new(if(tank.kind == :brite, do: "2.0", else: "19.5"))},
+        Keyword.put(opts, :action, :record_temperature)
+      )
+
+# A brewer who left: on the team's page, without new batches.
+Staff
+|> Ash.Changeset.for_create(
+  :create,
+  %{
+    name: "Tom Becker",
+    role: :brewer,
+    email: "tom.becker@brewery.test",
+    hired_on: days.(-2600),
+    bio: "Brewed the first lagers of the brewery."
+  },
+  opts
+)
+|> Ash.create!()
+|> Ash.update!(%{}, Keyword.put(opts, :action, :deactivate))
+
+# A supplier that the brewery no longer orders from, with a note.
+create.(Supplier, %{
+  name: "Old Mill Malting",
+  code: "OMILL",
+  country: "Germany",
+  rating: 2,
+  active: false,
+  contact_email: "info@oldmill.example",
+  notes: "Late twice in a row; no new orders since the spring."
+})
+
+Ash.update!(
+  malt_sup,
+  %{notes: "Delivers on Tuesdays. Orders before Friday noon."},
+  opts
+)
+
+# The notes of the team on the shipments that are on their way: the sales
+# team and the manager, with a mention that notifies the driver's planner.
+[sales_user, manager_user] =
+  Enum.map(["sales@brewery.test", "manager@brewery.test"], fn email ->
+    Enum.find(users, &(to_string(&1.email) == email))
+  end)
+
+shipment = fn number ->
+  Shipment |> Ash.Query.filter(number == ^number) |> Ash.read_one!(opts)
+end
+
+for {number, author, body, mentions} <- [
+      {"S-2026-006", sales_user,
+       "The customer asks for the delivery before 10:00: the dock is at the back.", []},
+      {"S-2026-006", manager_user, "Fine by me. Load the kegs last, they go out first.", []},
+      {"S-2026-011", manager_user, "**Hold** this one until the payment is in, @Sam Lindqvist.",
+       [sales_user.id]},
+      {"S-2026-011", sales_user, "The payment is booked; I will submit it today.", []}
+    ] do
+  Ash.create!(
+    Brewery.Production.Comment,
+    %{shipment_id: shipment.(number).id, body: body, mentions: mentions},
+    actor: author
+  )
 end
 
 IO.puts("""

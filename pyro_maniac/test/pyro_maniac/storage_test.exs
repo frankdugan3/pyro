@@ -37,6 +37,52 @@ defmodule PyroManiac.StorageTest do
              Storage.attach(:pyro_maniac, Map.put(params, "attachment", "photos"), @scope)
   end
 
+  test "detach checks the resource, the attachment and the blob" do
+    params = %{"resource" => "Brewery.Recipe"}
+
+    assert {:error, 404, "no resource \"Elixir.Nope\""} =
+             Storage.detach(:pyro_maniac, %{"resource" => "Elixir.Nope"}, @scope)
+
+    assert {:error, 404, "no attachment \"nope\""} =
+             Storage.detach(:pyro_maniac, Map.put(params, "attachment", "nope"), @scope)
+
+    assert {:error, 400, "blob_id is required"} =
+             Storage.detach(:pyro_maniac, Map.put(params, "attachment", "photos"), @scope)
+
+    assert {:error, 400, "id is required"} =
+             Storage.detach(
+               :pyro_maniac,
+               Map.merge(params, %{"attachment" => "photos", "blob_id" => "b1"}),
+               @scope
+             )
+  end
+
+  test "an upload before the record needs an action that attaches the blobs" do
+    params = %{"resource" => "Brewery.Recipe", "attachment" => "photos"}
+
+    assert {:error, 400, "file is required"} = Storage.upload(:pyro_maniac, params, @scope)
+
+    upload = %Plug.Upload{path: "/dev/null", filename: "hops.png", content_type: "image/png"}
+
+    assert {:error, 404, "no action attaches uploaded files to :photos"} =
+             Storage.upload(:pyro_maniac, Map.put(params, "file", upload), @scope)
+
+    assert {:error, 404, "no resource \"Elixir.Nope\""} =
+             Storage.upload(:pyro_maniac, %{"resource" => "Elixir.Nope"}, @scope)
+  end
+
+  test "discard checks the resource, the attachment and the blob" do
+    params = %{"resource" => "Brewery.Recipe", "attachment" => "photos"}
+
+    assert {:error, 404, "no resource \"Elixir.Nope\""} =
+             Storage.discard(:pyro_maniac, %{"resource" => "Elixir.Nope"}, @scope)
+
+    assert {:error, 404, "no attachment \"nope\""} =
+             Storage.discard(:pyro_maniac, Map.put(params, "attachment", "nope"), @scope)
+
+    assert {:error, 400, "blob_id is required"} = Storage.discard(:pyro_maniac, params, @scope)
+  end
+
   test "the plug answers JSON" do
     opts = PyroManiac.Storage.Plug.init(otp_app: :pyro_maniac)
 
@@ -49,5 +95,13 @@ defmodule PyroManiac.StorageTest do
     assert Jason.decode!(conn.resp_body) == %{"error" => "no resource \"Elixir.Nope\""}
 
     assert %{status: 404} = conn(:get, "/attach") |> PyroManiac.Storage.Plug.call(opts)
+
+    assert %{status: 400} =
+             conn(:post, "/detach", %{"resource" => "Brewery.Recipe", "attachment" => "photos"})
+             |> PyroManiac.Storage.Plug.call(opts)
+
+    assert %{status: 400} =
+             conn(:post, "/discard", %{"resource" => "Brewery.Recipe", "attachment" => "photos"})
+             |> PyroManiac.Storage.Plug.call(opts)
   end
 end

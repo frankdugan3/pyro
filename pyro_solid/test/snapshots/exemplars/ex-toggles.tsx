@@ -64,6 +64,7 @@ export function ExToggles(props: ExTogglesProps): JSX.Element {
         aria-expanded="false"
         aria-controls={`${id}-panel`}
       />
+      {" "}
       <div
         data-part="panel"
         id={`${id}-panel`}

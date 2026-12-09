@@ -146,6 +146,27 @@ defmodule PyroManiac.Fixtures.Fold do
   end
 end
 
+defmodule PyroManiac.Fixtures.Pop do
+  @moduledoc false
+  # A popover that a button's `popovertarget` opens, or the caller (`open`).
+  use Pyro.Component, design: "test/support/template/design.json"
+
+  component :fixture_pop do
+    description "A popover."
+    guide("A popover, for the tests of reads that wait for its first open.")
+
+    popover on: :root, open: :open, dismiss: :close
+
+    prop(:open, :boolean, doc: "Whether the panel shows.")
+    slot(:inner_block, doc: "The content.")
+    event(:close, doc: "The panel closed.")
+
+    template(~PYRO"""
+    <div popover="auto"><:slot /></div>
+    """)
+  end
+end
+
 defmodule PyroManiac.Fixtures.ExpandTable do
   @moduledoc false
   # A list with row expansions (a DataTable's `expansion` and `expand`).
@@ -165,9 +186,22 @@ defmodule PyroManiac.Fixtures.ExpandTable do
 
     slot(:expansion, arg: @row, doc: "The details of an open row.")
 
+    prop(:hidden_columns, {:list, :string}, doc: "The hidden columns.")
+
     event(:expand,
       detail: [id: :string, expanded: :boolean],
       doc: "The user opened or closed a row."
+    )
+
+    event(:columns_change,
+      detail: [ids: {:list, :string}, hidden: {:list, :string}],
+      doc: "The user hid or showed a column."
+    )
+
+    list_value(:columns,
+      prop: :hidden_columns,
+      event: :columns_change,
+      doc: "The hidden columns."
     )
 
     template(~PYRO"""
@@ -274,6 +308,13 @@ defmodule PyroManiac.Fixtures.ChipFilter do
     guide("A component with a `list_value :filter`, chips and an editor, for the tests of `:as`.")
 
     prop(:value, @value, doc: "The filter.")
+
+    slot(:search,
+      texts: [:label],
+      entry: [name: :string, label: :string, count: {:optional, :float}],
+      doc: "A search."
+    )
+
     slot(:extra, doc: "More controls.")
     slot(:editor, doc: "The condition editor.")
     slot(:presets, doc: "The presets menu.")
@@ -297,6 +338,7 @@ defmodule PyroManiac.Fixtures.ChipFilter do
     template(~PYRO"""
     <div>
       <ul><:slot name="chip" /></ul>
+      <span :for={s <- search} :part="search"><:slot name="search" entry={s}>{s.label}</:slot></span>
       <:slot name="presets" />
       <:slot name="extra" />
       <:slot name="editor" />
@@ -362,6 +404,7 @@ defmodule PyroManiac.Fixtures.Pager do
     prop(:page, :integer, doc: "The page.")
     prop(:page_count, :integer, doc: "The number of pages.")
     prop(:page_size, :integer, default: 25, doc: "The size.")
+    prop(:page_href, :string, doc: "The URL of a page, with `{page}` for its number.")
 
     event(:page, detail: [page: :integer], doc: "A page.")
     event(:previous, doc: "The page before.")
@@ -377,7 +420,7 @@ defmodule PyroManiac.Fixtures.Pager do
     )
 
     template(~PYRO"""
-    <nav data-page={page} data-count={page_count} data-size={page_size}></nav>
+    <nav data-page={page} data-count={page_count} data-size={page_size} data-href={page_href}></nav>
     """)
   end
 end
@@ -482,6 +525,48 @@ defmodule PyroManiac.Fixtures.Grid do
   end
 end
 
+defmodule PyroManiac.Fixtures.Time do
+  @moduledoc false
+  # A moment: a `:field` column of a date-time shows it as a date.
+  use Pyro.Component, design: "test/support/template/design.json"
+
+  component :time do
+    description "A moment."
+    guide("A component of a date-time, for the default display of `:field`.")
+
+    prop(:value, :string, required?: true, doc: "The moment.")
+
+    prop(:display, {:enum, [:relative, :datetime, :date]},
+      default: :relative,
+      doc: "How it reads."
+    )
+
+    template(~PYRO"""
+    <time datetime={value} data-display={display}>{value}</time>
+    """)
+  end
+end
+
+defmodule PyroManiac.Fixtures.AttachmentBadge do
+  @moduledoc false
+  # A file: a `:field` column of an attachment shows one for each file.
+  use Pyro.Component, design: "test/support/template/design.json"
+
+  component :attachment_badge do
+    description "A file."
+    guide("A component of a file, for the default display of `:field`.")
+
+    prop(:name, :string, required?: true, doc: "The file's name.")
+    prop(:size, :integer, doc: "The size.")
+    prop(:content_type, :string, doc: "The type.")
+    prop(:url, :string, doc: "The address.")
+
+    template(~PYRO"""
+    <a href={url} data-size={size} data-type={content_type}>{name}</a>
+    """)
+  end
+end
+
 defmodule PyroManiac.Fixtures.Input do
   @moduledoc false
   # A text input of a form (`form_field`), which `:field` fills.
@@ -549,7 +634,12 @@ defmodule PyroManiac.Fixtures.Sorter do
   # A sort menu: `:as` binds its sort, a read's `sort {s}` gives its fields.
   use Pyro.Component, design: "test/support/template/design.json"
 
-  @item {:map, [key: :string, direction: {:enum, [:asc, :desc]}]}
+  @item {:map,
+         [
+           key: :string,
+           direction: {:enum, [:asc, :desc]},
+           nils: {:optional, {:enum, [:first, :last]}}
+         ]}
 
   component :fixture_sorter do
     description "A sort menu."
@@ -570,4 +660,17 @@ defmodule PyroManiac.Fixtures.Sorter do
     <ul><li :for={f <- fields} :key={f.key}>{f.label}</li></ul>
     """)
   end
+end
+
+defmodule PyroManiac.Fixtures.Display do
+  @moduledoc false
+  # The components of the default display of `:field` (Time,
+  # AttachmentBadge), a second library of the fixture app.
+  use Pyro.Library,
+    design: "./design.json",
+    components: [PyroManiac.Fixtures.Time, PyroManiac.Fixtures.AttachmentBadge]
+
+  description "The fixture components of the default display."
+  guide "A test library."
+  npm_scope "@fixtures-display"
 end

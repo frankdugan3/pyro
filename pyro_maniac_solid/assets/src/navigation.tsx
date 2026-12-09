@@ -234,7 +234,7 @@ export function PyroManiacNavigation(props: PyroManiacNavigationProps): JSX.Elem
         imageAlt={e.imageAlt}
         decoration={e.decoration as never}
         current={current() === e.name}
-        count={e.count ? counts.counts()[e.name] : undefined}
+        count={e.count ? counts.count(e.name, e.count.showZero) : undefined}
         countLabel={e.count?.label}
         countDecoration={e.count?.decoration}
       >

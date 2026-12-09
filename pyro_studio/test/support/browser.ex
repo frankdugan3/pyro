@@ -192,7 +192,18 @@ defmodule Pyro.Studio.Browser do
   Drags with the real mouse from `{x, y}` to `{x, y}`, in viewport pixels,
   through `steps` moves, so pointer drags pass their start threshold.
   """
-  def drag!(page, {x1, y1}, {x2, y2}, steps \\ 12) do
+  def drag!(page, from, to, steps \\ 12) do
+    page
+    |> hold!(from, to, steps)
+    |> release!(to)
+  end
+
+  @doc """
+  Presses the real mouse at `{x, y}` and moves it to `{x, y}`, in viewport
+  pixels, through `steps` moves, and keeps the button down: `release!/2`
+  ends the drag.
+  """
+  def hold!(page, {x1, y1}, {x2, y2}, steps \\ 12) do
     {:ok, _} = Page.mouse_move(page, x: x1, y: y1, timeout: @timeout)
     {:ok, _} = Page.mouse_down(page, timeout: @timeout)
 
@@ -202,6 +213,12 @@ defmodule Pyro.Studio.Browser do
       {:ok, _} = Page.mouse_move(page, x: x, y: y, timeout: @timeout)
     end
 
+    page
+  end
+
+  @doc "Moves the held mouse to `{x, y}`, in viewport pixels, and releases it."
+  def release!(page, {x, y}) do
+    {:ok, _} = Page.mouse_move(page, x: x, y: y, timeout: @timeout)
     {:ok, _} = Page.mouse_up(page, timeout: @timeout)
     page
   end

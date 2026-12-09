@@ -311,6 +311,26 @@ describe('createTableValue', () => {
     expect(table.value().sort).toBe('-brew_date,batch_number');
   });
 
+  it('keeps the open rows of the expansions in the URL', async () => {
+    const { router } = fakeRouter('?table[open]=b1,b2');
+    const table = createRoot(() => createTableValue({ key: 'table', sort, optional: [], expand: true, router }));
+    flush();
+    expect(table.value().open).toEqual(['b1', 'b2']);
+
+    table.on().expand({ id: 'b1', expanded: false });
+    flush();
+    table.on().expand({ id: 'b3', expanded: true });
+    await settle();
+    expect(table.open.value()).toEqual(['b2', 'b3']);
+    expect(query(router)).toBe('?table[open]=b2,b3');
+
+    table.on().expand({ id: 'b2', expanded: false });
+    flush();
+    table.on().expand({ id: 'b3', expanded: false });
+    await settle();
+    expect(query(router)).toBe('');
+  });
+
   it('keeps the hidden columns in the browser; the optional ones start hidden', () => {
     localStorage.clear();
     const { router } = fakeRouter('');
@@ -455,6 +475,43 @@ describe('createPageValue and followRead', () => {
     await settle();
     expect(query(router)).toBe('?f[q][late]=&pager[size]=50');
     expect(pager.pageCount()).toBe(3);
+  });
+
+  it("gives Pagination a page link that keeps the URL's other values, and follows it through the router", async () => {
+    const { router, navigate } = fakeRouter('?f[stage]=planned&pg=2');
+    // `pg`: the pagers of the tests before still listen for `pager` links.
+    const { pager, dispose } = createRoot((dispose) => ({ pager: createPageValue({ key: 'pg', size: 25, router }), dispose }));
+
+    expect(decodeURIComponent(pager.href())).toBe('/batches?f[stage]=planned&pg={page}');
+
+    pager.on().size({ size: 50 });
+    await settle();
+    expect(decodeURIComponent(pager.href())).toBe('/batches?f[stage]=planned&pg[size]=50&pg={page}');
+
+    const link = document.createElement('a');
+    link.href = pager.href().replace('{page}', '3');
+    document.body.append(link);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    link.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(navigate).toHaveBeenLastCalledWith('/batches?f%5Bstage%5D=planned&pg%5Bsize%5D=50&pg=3');
+    flush();
+    expect(pager.value().page).toBe(3);
+
+    // Another page's link, and a click with a modifier, are the browser's.
+    const other = document.createElement('a');
+    other.href = '/recipes?pg=2';
+    document.body.append(other);
+    const away = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    other.dispatchEvent(away);
+    expect(away.defaultPrevented).toBe(false);
+    const modified = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true });
+    link.dispatchEvent(modified);
+    expect(modified.defaultPrevented).toBe(false);
+
+    dispose();
+    link.remove();
+    other.remove();
   });
 
   it('withoutNulls keeps other values', () => {

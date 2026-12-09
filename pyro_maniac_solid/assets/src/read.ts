@@ -13,15 +13,18 @@
 // A read follows its reactive inputs (filter, sort, page, input): a change
 // reads again, and the last rows stay on the screen meanwhile.
 
-import { createEffect, createMemo, createSignal, getOwner, onCleanup, runWithOwner } from 'solid-js';
+import { createEffect, createMemo, createProjection, createSignal, getOwner, onCleanup, runWithOwner, untrack } from 'solid-js';
+import { useLocale } from '@pyro/solid';
 import { usePyro } from './context';
-import { createQuery } from './query';
+import { createQuery, type Query } from './query';
+import { createStamps, holdRecords, stamp, withChanges } from './optimistic';
 import { errorMessage, type ReadArgs, type ReadPage, type RpcResult } from './rpc';
 import { layerHref, registerList, pagerOf, useLayerDepth, type LayerOpen } from './layers';
 import { followLive } from './live';
+import { laneKeyOf, lanePagesOf, NIL, type LanePage, type LanePages } from './board';
 import type { Change } from './realtime';
 import type { Selection } from './types';
-import { createDays, createGroups, createLanes, createTree, groupedRows, itemsOf, rangeFilter, type TreeMove } from './views';
+import { createDays, zoneDay, createGroups, createItemPresence, createLanes, createTree, groupedRows, itemsOf, rangeFilter, type TreeMove } from './views';
 
 /** The `page` of an AshTypescript read. */
 export interface PageInput {
@@ -94,11 +97,12 @@ export interface ReadOptions {
   /** A tree (a TreeView's read of a resource with a `parent`): its items, and with `move` their moves. */
   tree?: TreeOptions;
   /**
-   * Row expansions (a DataTable's `<:expansion>`): the read keeps which rows
-   * are open, each `expanded` while open; a read in an expansion runs when
-   * its row opens (`eager`: for every row at once, `eachItem`).
+   * Row expansions (a DataTable's `<:expansion>`): the ids of the open rows,
+   * which the table's `:as` value keeps in the URL (`table.open`); each
+   * open row is `expanded`. A read in an expansion runs when its row opens
+   * (`eager`: for every row at once, `eachItem`).
    */
-  expand?: { eager: boolean };
+  expand?: { eager: boolean; open: () => readonly string[] };
 }
 
 /**
@@ -110,7 +114,20 @@ export interface TreeOptions {
   resource: string;
   parent: string;
   rank: string;
-  move: { rpc: string; target: string; placement: string } | null;
+  move: MoveAction | null;
+}
+
+/**
+ * The move action of a tree or a board: its RPC function, the client names
+ * of its arguments, and for an edit conflict the version attribute
+ * (`conflicts version:`) and the read of the record as it is now.
+ */
+export interface MoveAction {
+  rpc: string;
+  target: string;
+  placement: string;
+  version?: string | null;
+  read?: string | null;
 }
 
 /**
@@ -146,7 +163,16 @@ export interface LanesOptions {
   dynamic: boolean;
   /** The static lanes, each with its limit of cards (`null`: none). */
   values: { value: string; label: string; limit?: number | null }[];
-  move: { rpc: string; target: string; placement: string };
+  /**
+   * The cards that a lane reads at first, and on each Load more (`per_lane`
+   * of `PyroManiac.KanBan`): each lane (static, or the companion's and "No
+   * lane") reads its first cards in rank order, with its count when the
+   * action counts (`count`). Without it (and with `rows`), one read of every
+   * card.
+   */
+  perLane?: number;
+  count?: boolean;
+  move: MoveAction;
   /**
    * Swimlanes (`:rows`): the client name of the row field (`field`), its
    * attribute (the companion's `options` of a `belongs_to`), and the rows:
@@ -191,10 +217,18 @@ export interface RangeOptions {
   end: string | null;
   window: boolean;
   item: { start: string; end?: string; title?: string; allDay?: string };
+  /** The fields of `start` and `end` that are date-times: bounded by instants in the page's time zone. */
+  datetimes?: string[];
   /** The first value of the component's period (`month`, `week`). */
   period?: string;
   /** The prop of the component's day (a Calendar's `date`), today at first. */
   date?: string;
+  /**
+   * The drags of other users (`presence`): the action of the component's
+   * move, whose edit topic on the component's channel carries who drags
+   * which item and where it would go.
+   */
+  presence?: { action: string; channel: string };
 }
 
 /** Days, ISO (`2026-11-12`), first and last included. */
@@ -275,6 +309,8 @@ export interface Read<T> {
   readonly lanes: BoardLane<T>[];
   /** The handler of a card's move: moves it at once, and runs the board's move action. */
   onMoveCard(): (move: CardMove) => void;
+  /** The handler of a lane's Load more (`perLane`): reads the next cards of the lane. */
+  onLoadMore(): (detail: { lane: string }) => void;
   /** The swimlanes of the board (`lanes` with `rows`). */
   boardRows(): BoardRow<T>[];
   /** The results of the search for a row to add (`rows` of a `belongs_to`). */
@@ -303,6 +339,18 @@ export interface Read<T> {
   /** The handlers of the user's own move of a lane: picked up, put down. */
   onPickUpLane(): (detail: { id: string }) => void;
   onPutDownLane(): (detail: { id: string }) => void;
+  /** Where the lanes that other users move would drop: before or after a lane. */
+  remoteLaneDrops(): { id: string; target: string; position: 'before' | 'after'; user: { id: string; name: string; initials: string } }[];
+  /** The handler of the drop place of the user's own move of a lane. */
+  onLaneDropTarget(): (detail: { id: string; target?: string | null; position?: string | null }) => void;
+  /** The items of a time axis that other users drag now, each with the user (`range` with `presence`). */
+  movingItems(): { id: string; user: { id: string; name: string; initials: string } }[];
+  /** Where the items that other users drag would go: their new start and end. */
+  itemDrops(): { id: string; start: string; end: string; user: { id: string; name: string; initials: string } }[];
+  /** The handlers of the user's own drag of an item: started, ended, over a new place. */
+  onPickUpItem(): (detail: { id: string }) => void;
+  onPutDownItem(): (detail: { id: string }) => void;
+  onItemDropTarget(): (detail: { id: string; start?: string | null; end?: string | null }) => void;
   /** Lane management: add (when the user may), rename, leave the name, move, a lane's menu. */
   onAddLane(): ((detail: { name: string }) => void) | undefined;
   onRenameLane(): (detail: { lane: string; name: string }) => void;
@@ -329,8 +377,6 @@ export interface Read<T> {
   collapsed(): string[];
   /** The handler of a group's toggle: opens or closes it. */
   onGroupToggle(): (detail: { id: string }) => void;
-  /** The handler of a row's expansion toggle (`expand`): the row is `expanded` while open. */
-  onExpand(): (detail: { id: string; expanded: boolean }) => void;
 }
 
 export interface GetOptions {
@@ -424,6 +470,39 @@ export function onRefresh(resource: string, refetch: () => void): void {
   if (getOwner()) onCleanup(() => set.delete(refetch));
 }
 
+// The popovers that the browser opened at least once, by id.
+const popovers = new Map<string, { opened: () => boolean; open: () => void }>();
+let listening = false;
+
+/**
+ * Whether the popover with `id` (a Popover that a button's
+ * `popovertarget` opens, without `open`) has opened once: its reads wait
+ * for it. The browser's `toggle` event of the popover tells it.
+ */
+export function popoverOpened(id: string): boolean {
+  let entry = popovers.get(id);
+  if (!entry) {
+    // Owned by no computation: it outlives the read that first asks.
+    const [opened, setOpened] = runWithOwner(null, () => createSignal(false));
+    entry = { opened, open: () => setOpened(true) };
+    popovers.set(id, entry);
+  }
+  if (!listening && typeof document !== 'undefined') {
+    listening = true;
+    // `toggle` does not bubble: the document hears it in the capture phase.
+    document.addEventListener(
+      'toggle',
+      (event) => {
+        const target = event.target;
+        if (!(target instanceof HTMLElement) || !target.id) return;
+        if ((event as ToggleEvent).newState === 'open') popovers.get(target.id)?.open();
+      },
+      true,
+    );
+  }
+  return entry.opened();
+}
+
 const messageOf = (error: unknown): string | undefined =>
   error === null || error === undefined ? undefined : error instanceof Error ? error.message : String(error);
 
@@ -431,12 +510,26 @@ const messageOf = (error: unknown): string | undefined =>
 export function createRead<T = Record<string, any>>(options: ReadOptions): Read<T> {
   const calls = callsOf(options.calls);
   const [size, setSize] = createSignal(options.pageSize ?? 0);
-  const days = options.range ? createDays(options.range) : null;
+  // The page's time zone: the days of a date-time range start at its
+  // midnights, and today is the page's day, not the browser's.
+  const zone = options.range ? useLocale().timeZone : undefined;
+  const days = options.range ? createDays(options.range, () => zoneDay(new Date(), zone?.())) : null;
+
+  // A board that reads its lanes page by page (`perLane`, without rows): one
+  // read of each lane. Its lanes are static, or the companion's (dynamic:
+  // the board gives them when they come, and the read waits for them; one
+  // more read for "No lane"). A read again of the same arguments reads as
+  // many cards of each lane as it shows (Load more), the first read `perLane`.
+  const paged = options.lanes?.perLane && !options.lanes.rows ? options.lanes : undefined;
+  const [laneValues, setLaneValues] = createSignal<unknown[] | null>(
+    paged && !paged.dynamic ? paged.values.map((v) => v.value) : null,
+  );
 
   // The arguments as text: a change of a value reads again, the same value
-  // does not. A range read waits for its days.
+  // does not. A range read waits for its days, a board for its lanes.
   const key = createMemo(() => {
     if (options.enabled && !options.enabled()) return null;
+    if (paged && laneValues() === null) return null;
     const wanted = days?.wanted();
     if (days && !wanted) return null;
     const sort = options.sort?.();
@@ -445,32 +538,98 @@ export function createRead<T = Record<string, any>>(options: ReadOptions): Read<
     const filter = options.filter?.();
     return JSON.stringify({
       input: options.input?.(),
-      filter: wanted && options.range ? allOf([filter, rangeFilter(wanted, options.range)]) : filter,
+      filter: wanted && options.range ? allOf([filter, rangeFilter(wanted, options.range, zone?.())]) : filter,
       sort: sort ? sort.split(',') : undefined,
       page,
       ...(wanted ? { days: wanted } : {}),
     });
   });
 
-  const query = createQuery<string, ReadPage<T>>(key, (text) => {
+  const stamps = createStamps();
+  const labelled = (rows: T[]): T[] => {
+    const results = withoutNulls(rows);
+    return options.labels ? (withLabels(results, options.labels) as T[]) : results;
+  };
+  let lastText: string | null = null;
+  let shownPage: () => unknown = () => undefined;
+  const fetched = createQuery<string, ReadPage<T>>(key, (text) => {
     const { days: asked, ...args } = JSON.parse(text) as Omit<ReadArgs, 'fields'> & { days?: DayRange };
-    return run<T>(calls, options.action, { ...args, fields: options.fields }).then((page) => {
-      const results = withoutNulls(page.results);
+    const at = stamp();
+    const before = text === lastText ? lanePagesOf(untrack(shownPage)) : undefined;
+    lastText = text;
+    const read = paged
+      ? readLanes<T>(paged, untrack(laneValues) ?? [], args, before, (laneArgs) =>
+          run<T>(calls, options.action, { ...laneArgs, fields: options.fields }),
+        )
+      : run<T>(calls, options.action, { ...args, fields: options.fields });
+    return read.then((page) => {
       if (asked) days?.setLoaded(asked);
-      return { ...page, results: options.labels ? (withLabels(results, options.labels) as T[]) : results };
+      stamps.loaded(at);
+      return { ...page, results: labelled(page.results) };
     });
   });
+  shownPage = fetched.data;
 
-  if (options.resource) {
+  // Load more of a lane (`perLane`): its next cards, after the last that
+  // it read, added to the read's rows.
+  const [loadingLanes, setLoadingLanes] = createSignal<string[]>([]);
+  const loadLane = (lane: string) => {
+    const text = untrack(key);
+    const page = lanePagesOf(untrack(fetched.data))?.[lane];
+    const value = paged?.dynamic && lane === NIL ? null : untrack(laneValues)?.find((v) => laneKeyOf(v) === lane);
+    if (!paged || text === null || !page?.hasMore || value === undefined || untrack(loadingLanes).includes(lane)) return;
+    const args = JSON.parse(text) as Omit<ReadArgs, 'fields'>;
+    setLoadingLanes((list) => [...list, lane]);
+    const limit = paged.perLane!;
+    void run<T>(calls, options.action, {
+      ...args,
+      filter: allOf([args.filter, laneFilter(paged.field, value)]),
+      page: page.nextPage ? { limit, after: page.nextPage } : { limit, offset: page.ids.length },
+      fields: options.fields,
+    })
+      .then((next) => {
+        if (untrack(key) !== text) return;
+        fetched.mutate((current) => current && withLanePage(current, lane, labelled(next.results), next, paged.rank));
+      })
+      .finally(() => setLoadingLanes((list) => list.filter((key) => key !== lane)));
+  };
+
+  // The rows on the screen: the read's, with the pending changes of the
+  // actions on its resource (`optimistic.ts`).
+  const resource = options.resource;
+  const shown = createMemo(() => {
+    const page = fetched.data();
+    if (!page || !resource) return page;
+    const results = withChanges(resource, page.results);
+    if (results === page.results) return page;
+    const removed = page.results.length - results.length;
+    const originals = new Set<T>(page.results);
+    const relabeled = options.labels ? results.map((row) => (originals.has(row) ? row : (withLabels(row, options.labels) as T))) : results;
+    return { ...page, results: relabeled, count: typeof page.count === 'number' ? page.count - removed : page.count };
+  });
+  const query: Query<ReadPage<T>> = { ...fetched, data: shown };
+
+  if (resource) {
     const refetch = () => query.refetch();
-    const set = reads.get(options.resource) ?? new Set();
-    reads.set(options.resource, set);
+    const set = reads.get(resource) ?? new Set();
+    reads.set(resource, set);
     set.add(refetch);
     if (getOwner()) onCleanup(() => set.delete(refetch));
+
+    holdRecords(resource, {
+      patch: (id, fields, at) => {
+        if (!untrack(fetched.data)?.results.some((row) => idOf(row) === id) || !stamps.newer(id, at)) return;
+        fetched.mutate((page) => page && patchPage(page, id, fields, options.labels));
+      },
+      find: (id) => {
+        const record = untrack(fetched.data)?.results.find((row) => idOf(row) === id) as Record<string, unknown> | undefined;
+        return record && { record, at: stamps.of(id) };
+      },
+    });
   }
 
-  if (options.realtime && options.resource) {
-    followRealtime(options, options.resource, options.realtime, key, query, calls);
+  if (options.realtime && resource) {
+    followRealtime(options, resource, options.realtime, key, fetched, calls, stamps);
   }
 
   const listKey = options.list ? `${getOwner() ? useLayerDepth() : 0}:${options.list}` : undefined;
@@ -482,12 +641,12 @@ export function createRead<T = Record<string, any>>(options: ReadOptions): Read<
       ? createMemo(() => groupedRows((query.data()?.results ?? []) as Record<string, unknown>[], options.group!) as T[])
       : null;
 
-  // The open rows of the expansions: each `expanded` while open.
-  const [expanded, setExpanded] = createSignal<string[]>([]);
+  // The open rows of the expansions (the table's value): each `expanded`.
+  const expand = options.expand;
   const base = (): T[] => (grouped ? grouped() : (query.data()?.results ?? []));
-  const withExpanded = options.expand
+  const withExpanded = expand
     ? createMemo(() => {
-        const open = new Set(expanded());
+        const open = new Set(expand.open());
         const rows = base();
         if (open.size === 0) return rows;
         return rows.map((row) => {
@@ -500,7 +659,7 @@ export function createRead<T = Record<string, any>>(options: ReadOptions): Read<
   const read: Read<T> = {
     key: listKey,
     get rows() {
-      return withExpanded ? withExpanded() : base();
+      return shownRows;
     },
     get count() {
       return query.data()?.count ?? undefined;
@@ -525,10 +684,11 @@ export function createRead<T = Record<string, any>>(options: ReadOptions): Read<
       if (options.pageSize) setSize((n) => n + options.pageSize!);
     },
     get lanes() {
-      return board ? board.lanes() : [];
+      return shownLanes;
     },
     onMoveCard: () => (move) => board?.move(move),
-    boardRows: () => board?.boardRows() ?? [],
+    onLoadMore: () => (detail) => loadLane(detail.lane),
+    boardRows: () => shownBoardRows,
     rowOptions: () => board?.rowOptions() ?? [],
     onRowSearch: () => (detail) => board?.searchRows(detail.text),
     onAddRow: () => (detail) => board?.addRow(detail),
@@ -540,31 +700,62 @@ export function createRead<T = Record<string, any>>(options: ReadOptions): Read<
     movingLanes: () => board?.movingLanes() ?? [],
     onPickUpLane: () => (detail) => board?.pickUpLane(detail),
     onPutDownLane: () => () => board?.putDownLane(),
+    remoteLaneDrops: () => board?.remoteLaneDrops() ?? [],
+    onLaneDropTarget: () => (detail) => board?.laneDropTarget(detail),
+    movingItems: () => itemPresence?.moving() ?? [],
+    itemDrops: () => itemPresence?.drops() ?? [],
+    onPickUpItem: () => (detail) => itemPresence?.pickUp(detail),
+    onPutDownItem: () => () => itemPresence?.putDown(),
+    onItemDropTarget: () => (detail) => itemPresence?.dropTarget(detail),
     onAddLane: () => (board?.canCreate() ? (detail) => board.addLane(detail) : undefined),
     onRenameLane: () => (detail) => board?.renameLane(detail),
     onCancelRename: () => () => board?.cancelRename(),
     onMoveLane: () => (board?.canMoveLanes() ? (detail) => board.moveLane(detail) : undefined),
     onLaneMenu: () => (detail) => board?.laneMenu(detail),
     get items() {
-      if (tree) return tree.items();
-      return options.range ? itemsOf(read.rows as Record<string, unknown>[], options.range, options.group) : [];
+      return shownItems;
     },
     onToggle: () => (detail) => tree?.toggle(detail),
     onMove: () => (move) => tree?.move(move),
     groups: () => grouping?.groups(read.rows as Record<string, unknown>[]) ?? [],
     collapsed: () => grouping?.collapsed() ?? [],
     onGroupToggle: () => (detail) => grouping?.toggle(detail.id),
-    onExpand: () => (detail) =>
-      setExpanded((ids) => (detail.expanded ? [...ids.filter((id) => id !== detail.id), detail.id] : ids.filter((id) => id !== detail.id))),
     range: () => days?.loaded(),
     onRange: () => (asked) => days?.setWanted({ start: asked.start, end: asked.end }),
     view: (name) => days?.view(name),
     onView: (name, key) => (detail) => days?.setView(name, (detail as Record<string, unknown> | undefined)?.[key]),
   };
 
-  const board = options.lanes ? createLanes<T>(options.lanes, query, () => read.loading, calls) : null;
+  // The companion's lanes of a dynamic board that reads page by page: the
+  // first read waits for them; a lane added or gone reads every lane again.
+  const lanesKnown = (values: unknown[]) => {
+    if (!paged?.dynamic) return;
+    const was = untrack(laneValues);
+    setLaneValues(values);
+    const keys = (list: unknown[]) => list.map(laneKeyOf).sort().join('\n');
+    if (was !== null && keys(was) !== keys(values)) fetched.refetch();
+  };
+  const board = options.lanes
+    ? createLanes<T>(options.lanes, query, () => read.loading, calls, { loading: (lane) => loadingLanes().includes(lane), lanes: lanesKnown })
+    : null;
   const grouping = options.group ? createGroups(options.group) : null;
+  const itemPresence = options.range?.presence ? createItemPresence(options.resource, options.range.presence) : null;
   const tree = options.tree ? createTree<T>(options.tree, query, calls) : null;
+
+  // The records on the screen are stores, reconciled by id: a record that
+  // changes (an optimistic change, an action's answer, a realtime change)
+  // keeps its identity and its fields change in place. A component renders
+  // a slot's content once for its record, untracked, and the content reads
+  // the fields where it shows them, so it updates instead of being made
+  // again (a link in it keeps the focus).
+  const shownRows = createProjection<T[]>(() => (withExpanded ? withExpanded() : base()), [], { key: 'id' });
+  const shownItems = createProjection<any[]>(
+    () => (tree ? tree.items() : options.range ? itemsOf(shownRows as Record<string, unknown>[], options.range, options.group) : []),
+    [],
+    { key: 'id' },
+  );
+  const shownLanes = createProjection<BoardLane<T>[]>(() => (board ? board.lanes() : []), [], { key: 'id' });
+  const shownBoardRows = createProjection<BoardRow<T>[]>(() => board?.boardRows() ?? [], [], { key: 'id' });
 
   if (listKey && getOwner()) {
     registerList(listKey, {
@@ -584,6 +775,100 @@ const idOf = (row: unknown): string | undefined => {
 };
 
 /**
+ * A page with the fields of a record that the server gave (an action's
+ * answer): the row with its id takes them; `null` drops it.
+ */
+function patchPage<T>(page: ReadPage<T>, id: string, fields: Record<string, unknown> | null, labels: Labels | undefined): ReadPage<T> {
+  if (fields === null) {
+    const results = page.results.filter((row) => idOf(row) !== id);
+    const removed = page.results.length - results.length;
+    return { ...page, results, count: typeof page.count === 'number' ? page.count - removed : page.count };
+  }
+  const given = withoutNulls(fields);
+  const results = page.results.map((row) => {
+    if (idOf(row) !== id) return row;
+    const next = { ...(row as Record<string, unknown>), ...given };
+    return (labels ? withLabels(next, labels) : next) as T;
+  });
+  return { ...page, results };
+}
+
+const rankText = (row: unknown, rank: string): string | null => {
+  const value = (row as Record<string, unknown> | null | undefined)?.[rank];
+  return value === null || value === undefined ? null : String(value);
+};
+
+/** The filter of a lane's cards: its value, or none ("No lane"). */
+const laneFilter = (field: string, value: unknown): Record<string, unknown> =>
+  value === null ? { [field]: { isNil: true } } : { [field]: { eq: value } };
+
+/**
+ * The read of a board's lanes page by page (`perLane`): each lane's first
+ * cards in the read's order (the rank first), with its count when the
+ * action counts; a lane of `before` (a read again) reads as many as it read
+ * then. `values` are the lanes' values (the static lanes', or the
+ * companion's); dynamic lanes read "No lane" too. One page of every card,
+ * with the pages of the lanes (`LanePages`).
+ */
+export async function readLanes<T>(
+  lanes: LanesOptions,
+  values: unknown[],
+  args: Omit<ReadArgs, 'fields'>,
+  before: LanePages | undefined,
+  read: (args: Omit<ReadArgs, 'fields'>) => Promise<ReadPage<T>>,
+): Promise<ReadPage<T> & { lanes: LanePages }> {
+  const all = lanes.dynamic ? [...values, null] : values;
+  const pages = await Promise.all(
+    all.map((value) => {
+      const limit = Math.max(lanes.perLane ?? 0, before?.[laneKeyOf(value)]?.ids.length ?? 0);
+      return read({
+        ...args,
+        filter: allOf([args.filter, laneFilter(lanes.field, value)]),
+        page: { limit, ...(lanes.count ? { count: true } : {}) },
+      });
+    }),
+  );
+  const byLane: LanePages = {};
+  all.forEach((value, index) => {
+    const page = pages[index];
+    byLane[laneKeyOf(value)] = {
+      count: typeof page.count === 'number' ? page.count : null,
+      hasMore: page.hasMore,
+      nextPage: page.nextPage,
+      ids: page.results.map((row) => String((row as { id?: unknown }).id)),
+      last: rankText(page.results[page.results.length - 1], lanes.rank),
+    };
+  });
+  const results = pages.flatMap((page) => page.results);
+  const counted = pages.every((page) => typeof page.count === 'number');
+  return {
+    results,
+    count: counted ? pages.reduce((n, page) => n + (page.count ?? 0), 0) : null,
+    hasMore: false,
+    nextPage: null,
+    previousPage: null,
+    lanes: byLane,
+  };
+}
+
+/** A read's page with the next cards of a lane (Load more): the rows that it has not yet, and the lane's page after them. */
+function withLanePage<T>(page: ReadPage<T>, lane: string, rows: T[], next: ReadPage<T>, rank: string): ReadPage<T> & { lanes?: LanePages } {
+  const lanes = lanePagesOf(page);
+  const before = lanes?.[lane];
+  if (!lanes || !before) return page;
+  const have = new Set(page.results.map((row) => idOf(row)));
+  const added = rows.filter((row) => !have.has(idOf(row)));
+  const after: LanePage = {
+    ...before,
+    hasMore: next.hasMore,
+    nextPage: next.nextPage,
+    ids: [...before.ids, ...added.map((row) => String(idOf(row)))],
+    last: rows.length ? rankText(rows[rows.length - 1], rank) : before.last,
+  };
+  return { ...page, results: [...page.results, ...added], lanes: { ...lanes, [lane]: after } };
+}
+
+/**
  * Applies the changes of a read's resource to its rows (`RealtimeModes`).
  * The reads again of a burst of changes wait a little, as one.
  */
@@ -592,8 +877,9 @@ function followRealtime<T>(
   resource: string,
   modes: RealtimeModes,
   key: () => string | null,
-  query: ReturnType<typeof createQuery<string, ReadPage<T>>>,
+  query: Query<ReadPage<T>>,
   calls: ReadCalls,
+  stamps: ReturnType<typeof createStamps>,
 ): void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const reload = () => {
@@ -603,6 +889,10 @@ function followRealtime<T>(
   if (getOwner()) onCleanup(() => clearTimeout(timer));
 
   const has = (id: string) => (query.data()?.results ?? []).some((row) => idOf(row) === id);
+  // A board that reads its lanes page by page counts the cards that it
+  // does not show: a change of one of them reads again.
+  const counted = Boolean(options.lanes?.perLane && !options.lanes.rows);
+  const unknown = () => (counted ? reload() : undefined);
 
   // The changed record as the read reads it: its filter and the id.
   const readOne = async (id: string): Promise<T | undefined> => {
@@ -627,7 +917,8 @@ function followRealtime<T>(
     if (mode === 'reload' || id === undefined) return reload();
 
     if (mode === 'remove') {
-      if (!has(id)) return;
+      if (!has(id)) return unknown();
+      stamps.newer(id, stamp());
       query.mutate((page) =>
         page && {
           ...page,
@@ -639,9 +930,11 @@ function followRealtime<T>(
     }
 
     if (mode === 'replace') {
-      if (!has(id)) return;
+      if (!has(id)) return unknown();
+      const at = stamp();
       void readOne(id).then(
         (row) =>
+          stamps.newer(id, at) &&
           query.mutate((page) => {
             if (!page) return page;
             // No longer in the read (its filter, or the actor's policies): out.

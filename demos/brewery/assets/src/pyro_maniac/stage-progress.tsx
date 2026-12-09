@@ -20,6 +20,7 @@ export function StageProgress(props: StageProgressProps): JSX.Element {
       <Badge variant={props.batch.stageTone}>
         {fn.text(props.batch.stage, "enum", ["planned", "Planned", "brewing", "Brewing", "fermenting", "Fermenting", "conditioning", "Conditioning", "packaging", "Packaging", "complete", "Complete", "dumped", "Dumped"])}
       </Badge>
+      {" "}
       <Progress
         data-part="line"
         label={fn.label("stage", "Stage")}

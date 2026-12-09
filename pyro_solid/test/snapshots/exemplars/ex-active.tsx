@@ -71,6 +71,7 @@ export function ExActive(props: ExActiveProps): JSX.Element {
         onKeyDown={(e) => resultsKeydown(e.currentTarget, e, activeContext)}
         onInput={(e) => resultsFilter(e.currentTarget, e, activeContext)}
       />
+      {" "}
       <ul
         data-part="results"
         id={`${id}-results`}

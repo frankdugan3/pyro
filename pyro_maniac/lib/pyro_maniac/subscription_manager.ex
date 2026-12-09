@@ -240,15 +240,22 @@ defmodule PyroManiac.SubscriptionManager do
 
   @doc """
   The edit presence topics of a resource: one for each exposed action of the
-  resource that changes a record (`:update` and `:destroy`).
+  resource that changes a record (`:update` and `:destroy`), and for a
+  comment resource (`PyroManiac.Comments`) its `:create` too: who writes a
+  comment on a record (the ids are the record's), "Ana is typing…".
 
   A view subscribes to them to show who edits its records, from any page.
   """
 
   def edit_presence_topics(resource) do
+    types =
+      if PyroManiac.Comments.comments?(resource),
+        do: [:create, :update, :destroy],
+        else: [:update, :destroy]
+
     for %{name: name} <- PyroManiac.Resource.Info.exposed(resource),
         %{type: type} <- [Ash.Resource.Info.action(resource, name)],
-        type in [:update, :destroy] do
+        type in types do
       edit_presence_topic(resource, name)
     end
   end

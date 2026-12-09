@@ -5,7 +5,7 @@
 // attribute. Escape is the native `cancel` event of the dialog. The top
 // layer, `::backdrop` and the focus trap of the browser are not testable here.
 import { afterEach, beforeAll, describe, expect, test } from 'vitest';
-import { cleanup, fireEvent, render } from './support/render';
+import { cleanup, fireEvent, render, text } from './support/render';
 import { createSignal, flush } from 'solid-js';
 import { CommandGroup, CommandItem, CommandPalette, ConfirmDialog, Dialog, Fieldset, NavMenu } from '@pyro/solid';
 import { overlaysComponents } from '../src/pyro/overlays';
@@ -57,9 +57,9 @@ describe('Dialog', () => {
     await settle();
     const dialog = container.querySelector('dialog')!;
     expect(dialog.hasAttribute('open')).toBe(true);
-    expect(container.querySelector(`#${dialog.getAttribute('aria-labelledby')}`)!.textContent).toBe('Edit batch');
-    expect(container.querySelector(`#${dialog.getAttribute('aria-describedby')}`)!.textContent).toBe('The batch starts Monday.');
-    expect(container.querySelector('[data-part="footer"]')!.textContent).toBe('Save');
+    expect(text(container.querySelector(`#${dialog.getAttribute('aria-labelledby')}`)!)).toBe('Edit batch');
+    expect(text(container.querySelector(`#${dialog.getAttribute('aria-describedby')}`)!)).toBe('The batch starts Monday.');
+    expect(text(container.querySelector('[data-part="footer"]')!)).toBe('Save');
     expect(container.querySelector('[data-part="meta"]')).toBeNull();
   });
 
@@ -89,9 +89,9 @@ describe('Dialog', () => {
     expect(root.getAttribute('data-size')).toBe('lg');
     expect(root.getAttribute('data-width')).toBe('form');
     expect(root.getAttribute('style')).toContain('--_dialog-level: 2');
-    expect(container.querySelector('[data-part="meta"]')!.textContent).toBe('Draft');
+    expect(text(container.querySelector('[data-part="meta"]')!)).toBe('Draft');
     expect(container.querySelector('[data-part="header-actions"] [data-testid="more"]')).toBeTruthy();
-    expect(container.querySelector('[data-part="body"]')!.textContent).toBe('Body');
+    expect(text(container.querySelector('[data-part="body"]')!)).toBe('Body');
     // The library has no `inert`: the adapter wraps the dialog in an inert box.
     expect(root.closest('[inert]')).toBeNull();
     setInert(true);
@@ -122,10 +122,10 @@ describe('Dialog', () => {
     const trail = container.querySelector('[data-part="trail"]')!;
     expect(trail.querySelector('nav')!.getAttribute('aria-label')).toBe('Trail');
     const crumbs = Array.from(trail.querySelectorAll('button'));
-    expect(crumbs.map((b) => b.textContent)).toEqual(['Batches', 'Batch B-12']);
+    expect(crumbs.map((b) => text(b))).toEqual(['Batches', 'Batch B-12']);
     fireEvent.click(crumbs[0]);
     const back = container.querySelector<HTMLButtonElement>('button[data-part="back"]')!;
-    expect(back.textContent).toBe('Batch B-12');
+    expect(text(back)).toBe('Batch B-12');
     expect(back.getAttribute('aria-label')).toBe('Back to Batch B-12');
     fireEvent.click(back);
     fireEvent.click(container.querySelector('button[data-part="close"]')!);
@@ -151,8 +151,8 @@ describe('Dialog', () => {
       </>
     ));
     await settle();
-    expect(container.querySelector('h2')!.textContent).toBe('Edit');
-    expect(container.querySelector('h1')!.textContent).toBe('Batch');
+    expect(text(container.querySelector('h2')!)).toBe('Edit');
+    expect(text(container.querySelector('h1')!)).toBe('Batch');
   });
 
   test('without a trail: no trail part and no Back button', async () => {
@@ -180,10 +180,10 @@ describe('Drawer', () => {
     await settle();
     const dialog = container.querySelector('dialog')!;
     expect(container.querySelector('.pyro-drawer')).toBeTruthy();
-    expect(container.querySelector(`#${dialog.getAttribute('aria-labelledby')}`)!.textContent).toBe('Batch');
-    expect(container.querySelector(`#${dialog.getAttribute('aria-describedby')}`)!.textContent).toBe('Brewed Monday.');
-    expect(container.querySelector('[data-part="body"]')!.textContent).toBe('Body');
-    expect(container.querySelector('[data-part="footer"]')!.textContent).toBe('Save');
+    expect(text(container.querySelector(`#${dialog.getAttribute('aria-labelledby')}`)!)).toBe('Batch');
+    expect(text(container.querySelector(`#${dialog.getAttribute('aria-describedby')}`)!)).toBe('Brewed Monday.');
+    expect(text(container.querySelector('[data-part="body"]')!)).toBe('Body');
+    expect(text(container.querySelector('[data-part="footer"]')!)).toBe('Save');
     fireEvent.click(container.querySelector('button[data-part="close"]')!);
     escape(dialog);
     expect(reasons).toEqual(['close', 'escape']);
@@ -199,17 +199,17 @@ describe('ConfirmDialog', () => {
     await settle();
     const dialog = container.querySelector('dialog')!;
     expect(dialog.getAttribute('role')).toBe('alertdialog');
-    expect(container.querySelector(`#${dialog.getAttribute('aria-describedby')}`)!.textContent).toBe('It goes away.');
+    expect(text(container.querySelector(`#${dialog.getAttribute('aria-describedby')}`)!)).toBe('It goes away.');
     const cancel = container.querySelector<HTMLButtonElement>('[data-part="cancel"]')!;
     const confirm = container.querySelector<HTMLButtonElement>('[data-part="confirm"]')!;
-    expect(cancel.textContent).toContain('Cancel');
-    expect(confirm.textContent).toContain('Delete');
+    expect(text(cancel)).toContain('Cancel');
+    expect(text(confirm)).toContain('Delete');
     expect(confirm.getAttribute('data-intent')).toBe('destroy');
     expect(confirm.getAttribute('aria-busy')).toBe('true');
     expect(container.querySelector('[role="alert"]')).toBeNull();
     setError('The batch is in a tank.');
     flush();
-    expect(container.querySelector('[role="alert"]')!.textContent).toContain('The batch is in a tank.');
+    expect(text(container.querySelector('[role="alert"]')!)).toContain('The batch is in a tank.');
   });
 
   test('the adapter maps onConfirm and onCancel with the reason; a null error shows none', async () => {
@@ -228,7 +228,7 @@ describe('ConfirmDialog', () => {
     ));
     await settle();
     expect(container.querySelector('[role="alert"]')).toBeNull();
-    expect(container.querySelector('[data-part="cancel"]')!.textContent).toContain('Keep');
+    expect(text(container.querySelector('[data-part="cancel"]')!)).toContain('Keep');
     fireEvent.click(container.querySelector('[data-part="confirm"]')!);
     fireEvent.click(container.querySelector('[data-part="cancel"]')!);
     fireEvent.click(container.querySelector('button[data-part="close"]')!);
@@ -267,7 +267,7 @@ describe('CommandPalette', () => {
     const { container } = render(() => <CommandPalette open label="Commands" query="ta" count={0} />);
     await settle();
     expect(container.querySelector('[role="listbox"]')).toBeNull();
-    expect(container.querySelector('[data-part="empty"]')!.textContent).toContain('ta');
+    expect(text(container.querySelector('[data-part="empty"]')!)).toContain('ta');
   });
 
   test('the adapters map onQuery, onRun, onClose, the members, and count the options', async () => {
@@ -296,7 +296,7 @@ describe('CommandPalette', () => {
     const options = container.querySelectorAll('[role="option"]');
     expect(options.length).toBe(2);
     expect(options[0].getAttribute('data-value')).toBe('batches');
-    expect(options[0].querySelector('[data-part="description"]')!.textContent).toBe('Every batch');
+    expect(text(options[0].querySelector('[data-part="description"]')!)).toBe('Every batch');
     expect(options[1].querySelector('[data-part="description"]')).toBeNull();
     expect(options[1].querySelector('[data-part="external"]')).toBeTruthy();
     const input = container.querySelector<HTMLInputElement>('input')!;
@@ -396,11 +396,11 @@ describe('AppShell', () => {
     await settle();
     const root = container.querySelector('.pyro-app-shell')!;
     expect(root.getAttribute('data-layout')).toBe('top_bar');
-    expect(container.querySelector('[data-part="brand"]')!.textContent).toBe('Brewery');
-    expect(container.querySelector('[data-part="start"]')!.textContent).toBe('Search');
-    expect(container.querySelector('[data-part="end"]')!.textContent).toBe('Account');
-    expect(container.querySelector('main')!.textContent).toBe('Content');
-    expect(container.querySelector('a[data-part="skip"]')!.textContent).toBe('Skip to content');
+    expect(text(container.querySelector('[data-part="brand"]')!)).toBe('Brewery');
+    expect(text(container.querySelector('[data-part="start"]')!)).toBe('Search');
+    expect(text(container.querySelector('[data-part="end"]')!)).toBe('Account');
+    expect(text(container.querySelector('main')!)).toBe('Content');
+    expect(text(container.querySelector('a[data-part="skip"]')!)).toBe('Skip to content');
 
     // The menu button opens the drawer; the sidebar gives it the nav.
     const open = container.querySelector<HTMLButtonElement>('[data-part~="menu"]')!;
@@ -444,8 +444,8 @@ describe('Fieldset', () => {
       </Fieldset>
     ));
     const fieldset = container.querySelector('fieldset')!;
-    expect(fieldset.querySelector('legend')!.textContent).toContain('Address');
-    expect(container.querySelector('[data-part="description"]')!.textContent).toBe('Where it goes.');
+    expect(text(fieldset.querySelector('legend')!)).toContain('Address');
+    expect(text(container.querySelector('[data-part="description"]')!)).toBe('Where it goes.');
     expect(container.querySelectorAll('[data-part="error"]').length).toBe(2);
     expect(container.querySelector('[data-part="content"] input')).toBeTruthy();
   });
@@ -456,8 +456,8 @@ describe('Fieldset', () => {
         <input />
       </overlaysComponents.Fieldset>
     ));
-    expect(container.querySelector('legend')!.textContent).toContain('Address');
-    expect(container.querySelector('[data-part="errors"]')!.textContent).toContain('Enter a city.');
-    expect(container.querySelector('[data-part="description"]')!.textContent).toBe('Help');
+    expect(text(container.querySelector('legend')!)).toContain('Address');
+    expect(text(container.querySelector('[data-part="errors"]')!)).toContain('Enter a city.');
+    expect(text(container.querySelector('[data-part="description"]')!)).toBe('Help');
   });
 });

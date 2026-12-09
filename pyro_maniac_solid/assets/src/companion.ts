@@ -41,6 +41,14 @@ export interface OptionData {
   value: unknown;
 }
 
+/** A file that `upload` stored: its blob's id, and its name, size and type. */
+export interface UploadedFile {
+  id: string;
+  name: string;
+  size: number | null;
+  content_type: string | null;
+}
+
 export class CompanionError extends Error {
   constructor(
     public status: number,
@@ -113,6 +121,51 @@ export class Companion {
     body.set('attachment', attachment);
     body.set('file', file, file.name);
     const response = await fetch(`${this.storage}/attach`, { method: 'POST', headers: { accept: 'application/json', ...this.headers() }, credentials: 'same-origin', body });
+    const data = await response.json().catch(() => ({ error: response.statusText }));
+    if (!response.ok) throw new CompanionError(response.status, data?.error ?? response.statusText);
+    return data;
+  }
+
+  /** Detaches a file (by its blob) from an attachment of a record: `PyroManiac.Storage.Plug`. */
+  async detach(resource: string, id: string, attachment: string, blobId: string): Promise<{ ok: true }> {
+    const body = new FormData();
+    body.set('resource', resource);
+    body.set('id', id);
+    body.set('attachment', attachment);
+    body.set('blob_id', blobId);
+    const response = await fetch(`${this.storage}/detach`, { method: 'POST', headers: { accept: 'application/json', ...this.headers() }, credentials: 'same-origin', body });
+    const data = await response.json().catch(() => ({ error: response.statusText }));
+    if (!response.ok) throw new CompanionError(response.status, data?.error ?? response.statusText);
+    return data;
+  }
+
+  /**
+   * Uploads a file for a record that does not exist yet (a comment being
+   * written): `PyroManiac.Storage.Plug`'s `upload` keeps it as a blob of the
+   * attachment, which the record's create attaches by its `id`.
+   */
+  async upload(resource: string, attachment: string, file: File): Promise<UploadedFile> {
+    const body = new FormData();
+    body.set('resource', resource);
+    body.set('attachment', attachment);
+    body.set('file', file, file.name);
+    const response = await fetch(`${this.storage}/upload`, { method: 'POST', headers: { accept: 'application/json', ...this.headers() }, credentials: 'same-origin', body });
+    const data = await response.json().catch(() => ({ error: response.statusText }));
+    if (!response.ok) throw new CompanionError(response.status, data?.error ?? response.statusText);
+    return data;
+  }
+
+  /**
+   * Purges a file that `upload` stored and no record has (the user removed
+   * it before posting): `PyroManiac.Storage.Plug`'s `discard`, only for who
+   * uploaded it.
+   */
+  async discard(resource: string, attachment: string, blobId: string): Promise<{ ok: true }> {
+    const body = new FormData();
+    body.set('resource', resource);
+    body.set('attachment', attachment);
+    body.set('blob_id', blobId);
+    const response = await fetch(`${this.storage}/discard`, { method: 'POST', headers: { accept: 'application/json', ...this.headers() }, credentials: 'same-origin', body });
     const data = await response.json().catch(() => ({ error: response.statusText }));
     if (!response.ok) throw new CompanionError(response.status, data?.error ?? response.statusText);
     return data;

@@ -9,7 +9,7 @@
 // component shows the feature (a checkbox, a handle, a Load more) only
 // when its event has a handler.
 
-import { createMemo } from 'solid-js';
+import { createMemo, createProjection } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { CardGrid as PyroCardGrid, DataTable as PyroDataTable, List as PyroList, TreeView as PyroTreeView } from '@pyro/solid';
 import type { CardGridProps, DataTableColumn, DataTableProps, ListProps, MenuItem, PyroComponents, ReorderProps, SelectionProps, TreeItem, TreeViewProps } from '../components';
@@ -85,36 +85,15 @@ function collectionProps(props: { selection?: SelectionProps; reorder?: ReorderP
   };
 }
 
-function sameValue(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((value, i) => sameValue(value, b[i]));
-  if (a && b && typeof a === 'object' && typeof b === 'object' && Object.getPrototypeOf(a) === Object.prototype && Object.getPrototypeOf(b) === Object.prototype) {
-    return sameFields(a, b);
-  }
-  return false;
-}
-
-function sameFields(a: object, b: object): boolean {
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((key) => sameValue(Reflect.get(a, key), Reflect.get(b, key)));
-}
-
 /**
- * Keeps the item objects of a list stable by their id: an item whose fields
- * did not change (the same record, the same selection, the same menu) is the
- * object of the previous run, so the Pyro component (`<For keyed={id}>`)
- * does not call its slots again. Only the items that changed render again.
+ * The items of a list as a store, reconciled by their id: an item keeps its
+ * identity, and its fields (the record, the selection, the menu) change in
+ * place. The Pyro component (`<For keyed={id}>`) calls a slot once for an
+ * item, untracked; the slot's content reads the fields where it shows them,
+ * so a change updates it instead of making it again.
  */
-export function reconcileById<I extends { id: string }>(): (next: I[]) => I[] {
-  let previous = new Map<string, I>();
-  return (next) => {
-    const kept = next.map((item) => {
-      const before = previous.get(item.id);
-      return before !== undefined && sameFields(before, item) ? before : item;
-    });
-    previous = new Map(kept.map((item) => [item.id, item]));
-    return kept;
-  };
+export function itemsById<I extends { id: string }>(items: () => I[]): I[] {
+  return createProjection<I[]>(() => items(), [], { key: 'id' });
 }
 
 interface CollectionItem<T> {
@@ -135,33 +114,31 @@ function collectionItems<T>(props: {
   selection?: SelectionProps;
   reorder?: ReorderProps;
 }) {
-  const reconcile = reconcileById<CollectionItem<T>>();
-  const items = createMemo((): CollectionItem<T>[] =>
-    reconcile(
-      props.items.map((item) => {
-        const id = props.itemId(item);
-        return {
-          id,
-          label: props.itemLabel(item),
-          ...itemFields(id, props.selection, props.reorder),
-          menu: menuData(props.menu?.(item)),
-          data: item,
-        };
-      }),
-    ),
+  const items = itemsById((): CollectionItem<T>[] =>
+    props.items.map((item) => {
+      const id = props.itemId(item);
+      return {
+        id,
+        label: props.itemLabel(item),
+        ...itemFields(id, props.selection, props.reorder),
+        menu: menuData(props.menu?.(item)),
+        data: item,
+      };
+    }),
   );
-  const byId = createMemo(() => new Map(items().map((item) => [item.id, item])));
+  // The caller's own items, by id, for the events.
+  const byId = createMemo(() => new Map(props.items.map((item) => [props.itemId(item), item])));
   return { items, byId };
 }
 
 function List<T>(props: ListProps<T>): JSX.Element {
   const { items, byId } = collectionItems(props);
-  const data = (id: string): T | undefined => byId().get(id)?.data;
+  const data = (id: string): T | undefined => byId().get(id);
 
   return (
     <PyroList
       label={props.label}
-      items={items()}
+      items={items}
       {...collectionProps(props)}
       selectedCount={props.selection?.selected.size}
       item={(item: CollectionItem<T>) => <>{props.renderItem(item.data)}</>}
@@ -184,13 +161,13 @@ function List<T>(props: ListProps<T>): JSX.Element {
 
 function CardGrid<T>(props: CardGridProps<T>): JSX.Element {
   const { items, byId } = collectionItems(props);
-  const data = (id: string): T | undefined => byId().get(id)?.data;
+  const data = (id: string): T | undefined => byId().get(id);
 
   return (
     <PyroCardGrid
       label={props.label}
       level={props.level ?? 2}
-      items={items()}
+      items={items}
       {...collectionProps(props)}
       selectedCount={props.selection?.selected.size}
       card={(item: CollectionItem<T>) => <>{props.renderCard(item.data)}</>}
@@ -230,7 +207,6 @@ interface TreeData {
  */
 function TreeView(props: TreeViewProps): JSX.Element {
   // The items as data, and the contract items by id (their content and their menu callbacks).
-  const reconcile = reconcileById<TreeData>();
   const tree = createMemo(() => {
     const byId = new Map<string, TreeItem>();
     const items: TreeData[] = [];
@@ -252,14 +228,15 @@ function TreeView(props: TreeViewProps): JSX.Element {
       }
     };
     walk(props.items, undefined);
-    return { items: reconcile(items), byId };
+    return { items, byId };
   });
+  const items = itemsById(() => tree().items);
 
   return (
     <PyroTreeView
       label={props.label}
-      items={tree().items}
-      grid={tree().items.some((item) => item.menu.length > 0)}
+      items={items}
+      grid={items.some((item) => item.menu.length > 0)}
       hasMore={Boolean(props.hasMore)}
       busy={Boolean(props.busy)}
       content={(item: TreeData) => <>{tree().byId.get(item.id)?.content}</>}
@@ -340,25 +317,23 @@ function DataTable<T>(props: DataTableProps<T>): JSX.Element {
       children: (row: TableRow<T>) => <>{column.cell(row.data)}</>,
     })),
   );
-  const reconcile = reconcileById<TableRow<T>>();
-  const rows = createMemo((): TableRow<T>[] =>
-    reconcile(
-      props.rows.map((row) => {
-        const id = props.rowId(row);
-        const editor = props.editor;
-        return {
-          id,
-          label: props.rowLabel(row),
-          ...itemFields(id, props.selection, props.reorder),
-          editing: editor ? props.columns.filter((c) => editor(row, c.id) != null).map((c) => c.id) : [],
-          revealed: props.revealed?.(row) ?? [],
-          expanded: Boolean(props.expanded?.(row)),
-          data: row,
-        };
-      }),
-    ),
+  const rows = itemsById((): TableRow<T>[] =>
+    props.rows.map((row) => {
+      const id = props.rowId(row);
+      const editor = props.editor;
+      return {
+        id,
+        label: props.rowLabel(row),
+        ...itemFields(id, props.selection, props.reorder),
+        editing: editor ? props.columns.filter((c) => editor(row, c.id) != null).map((c) => c.id) : [],
+        revealed: props.revealed?.(row) ?? [],
+        expanded: Boolean(props.expanded?.(row)),
+        data: row,
+      };
+    }),
   );
-  const byRow = createMemo(() => new Map(rows().map((r) => [r.id, r.data])));
+  // The caller's own rows, by id, for the events.
+  const byRow = createMemo(() => new Map(props.rows.map((row) => [props.rowId(row), row])));
   const byColumn = createMemo(() => new Map(props.columns.map((c) => [c.id, c])));
 
   return (
@@ -366,7 +341,7 @@ function DataTable<T>(props: DataTableProps<T>): JSX.Element {
       <PyroDataTable
         label={props.label}
         col={col()}
-        rows={rows()}
+        rows={rows}
         grid={Boolean(props.grid)}
         header={(id: string) => {
           const column = byColumn().get(id);

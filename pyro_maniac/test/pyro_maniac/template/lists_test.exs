@@ -108,11 +108,12 @@ defmodule PyroManiac.Template.ListsTest do
       assert tsx =~ ~S|page={pager.value().page}|
       assert tsx =~ ~S|pageCount={pager.pageCount()}|
       assert tsx =~ ~S|onNext={pager.on().next}|
+      assert tsx =~ ~S|pageHref={pager.href()}|
     end
 
     test ":field columns: label, sort, value by type, loaded field", %{tsx: tsx} do
       assert tsx =~
-               ~S|fields: ["id", "brewDate", "batchNumber", "stage", { brewer: ["id", "name"] }, "notes"]|
+               ~S|fields: ["id", "brewDate", "batchNumber", "stage", { brewer: ["id", "name"] }, "notes", "version"]|
 
       assert tsx =~
                ~S|{ label: pyroManiacT("Batch"), show: "always", id: "batch_number", sortable: true|
@@ -317,6 +318,31 @@ defmodule PyroManiac.Template.ListsTest do
       assert tsx =~ ~S|editor={<><PyroManiacFilterEditor editor={f.editor()} /></>}|
       refute tsx =~ "extra="
       assert tsx =~ ~r/import \{[^}]*PyroManiacFilterEditor[^}]*\} from "pyro-maniac-solid";/
+    end
+
+    test "with `:facets`, the editor counts the values of an enum or a belongs_to field" do
+      tsx =
+        tsx(~S"""
+        <PyroManiac.Fixtures.ChipFilter :as="f" :facets />
+        <PyroManiac.Fixtures.Grid :read="batches <- Brew.Batch.read where {f}"><:col :field={:stage} /></PyroManiac.Fixtures.Grid>
+        """)
+
+      assert tsx =~ ~r/facets: \{ action: "\w+", resource: "PyroManiac.Fixtures.Brew.Batch" \}/
+      assert tsx =~ ~r/"stage": \{ client: "stage", kind: "enum", [^\n]*group: "stage" \}/
+      refute tsx =~ ~r/"volume_l": \{[^\n]*group:/
+      refute tsx =~ ~r/"late\?": \{[^\n]*group:/
+      refute tsx(@chips) =~ "facets:"
+    end
+
+    test "with `:facets`, the editor counts the values of a boolean attribute" do
+      tsx =
+        tsx(~S"""
+        <PyroManiac.Fixtures.ChipFilter :as="f" :facets />
+        <PyroManiac.Fixtures.Grid :read="tests <- Brew.QualityTest.read where {f}"><:col :field={:kind} /></PyroManiac.Fixtures.Grid>
+        """)
+
+      assert tsx =~
+               ~r/"passed": \{ client: "passed", kind: "boolean", [^\n]*type: "boolean"[^\n]*group: "passed" \}/
     end
 
     test "a FilterBar without chips or an editor gets neither" do

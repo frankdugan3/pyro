@@ -1,9 +1,14 @@
 if Code.ensure_loaded?(AshStorage) do
   defmodule PyroManiac.Storage.Plug do
     @moduledoc """
-    The upload endpoint of `PyroManiac.Storage`: `POST /attach`, a multipart
-    request (`PyroManiac.Storage.attach/3`). It answers JSON: `{"ok": true}`,
-    or `{"error": message}` with the status.
+    The file endpoints of `PyroManiac.Storage`, multipart requests:
+    `POST /attach` (`PyroManiac.Storage.attach/3`) and `POST /detach`
+    (`PyroManiac.Storage.detach/3`), `POST /upload`
+    (`PyroManiac.Storage.upload/3`, a file for a record that does not exist
+    yet), and `POST /discard` (`PyroManiac.Storage.discard/3`, such a file
+    that the user removes before it is attached). They answer JSON: `{"ok": true}` (an upload: the blob's `id`,
+    `name`, `size` and `content_type`), or `{"error": message}` with the
+    status.
 
     Forward a path of the router to it, in a pipeline with the session, the
     actor (for example `load_from_session` of AshAuthentication), and the
@@ -28,7 +33,21 @@ if Code.ensure_loaded?(AshStorage) do
     end
 
     @impl Plug
-    def call(%Plug.Conn{method: "POST", path_info: ["attach"]} = conn, %{otp_app: otp_app}) do
+    def call(%Plug.Conn{method: "POST", path_info: ["attach"]} = conn, %{otp_app: otp_app}),
+      do: answer(conn, &PyroManiac.Storage.attach(otp_app, &1, &2))
+
+    def call(%Plug.Conn{method: "POST", path_info: ["detach"]} = conn, %{otp_app: otp_app}),
+      do: answer(conn, &PyroManiac.Storage.detach(otp_app, &1, &2))
+
+    def call(%Plug.Conn{method: "POST", path_info: ["upload"]} = conn, %{otp_app: otp_app}),
+      do: answer(conn, &PyroManiac.Storage.upload(otp_app, &1, &2))
+
+    def call(%Plug.Conn{method: "POST", path_info: ["discard"]} = conn, %{otp_app: otp_app}),
+      do: answer(conn, &PyroManiac.Storage.discard(otp_app, &1, &2))
+
+    def call(conn, _opts), do: json(conn, 404, %{"error" => "not found"})
+
+    defp answer(conn, fun) do
       conn = ensure_params(conn)
 
       scope = %{
@@ -37,13 +56,11 @@ if Code.ensure_loaded?(AshStorage) do
         context: Ash.PlugHelpers.get_context(conn) || %{}
       }
 
-      case PyroManiac.Storage.attach(otp_app, conn.body_params, scope) do
+      case fun.(conn.body_params, scope) do
         {:ok, data} -> json(conn, 200, data)
         {:error, status, message} -> json(conn, status, %{"error" => message})
       end
     end
-
-    def call(conn, _opts), do: json(conn, 404, %{"error" => "not found"})
 
     defp ensure_params(%Plug.Conn{body_params: %Plug.Conn.Unfetched{}} = conn) do
       Plug.Parsers.call(conn, Plug.Parsers.init(parsers: [:multipart], pass: ["*/*"]))

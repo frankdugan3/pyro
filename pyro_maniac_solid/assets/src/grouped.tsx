@@ -453,6 +453,12 @@ export interface ImportOptions {
   /** The title of the dialog ("Import ingredients"). */
   title: string;
   inputs: ImportInput[];
+  /**
+   * The import may update the records that its rows name (`import_upsert`
+   * of the `expose`): the dialog has "Update existing records", off until
+   * the user checks it.
+   */
+  upsert?: boolean;
   calls?: RunCalls;
 }
 
@@ -561,12 +567,15 @@ export function ImportHost(): JSX.Element {
   const [preview, setPreview] = createSignal<ImportResult | null>(null);
   const [busy, setBusy] = createSignal(false);
   const [failure, setFailure] = createSignal<string | null>(null);
+  // "Update existing records": off until the user checks it.
+  const [upsert, setUpsert] = createSignal(false);
 
   const close = () => {
     setImportRequest(null);
     setRows([]);
     setPreview(null);
     setFailure(null);
+    setUpsert(false);
   };
 
   // `data`: the rows of the file (a signal set in the same tick reads its old value).
@@ -577,7 +586,11 @@ export function ImportHost(): JSX.Element {
     setFailure(null);
     try {
       const result = (await request.calls.run(request.options.action, {
-        input: { rows: importRows(data, request.options.inputs), mode },
+        input: {
+          rows: importRows(data, request.options.inputs),
+          mode,
+          ...(mode === 'run' && request.options.upsert && upsert() ? { upsert: true } : {}),
+        },
         fields: ['total', 'ok', { errors: ['row', 'message'] }],
       })) as RpcResult<ImportResult>;
       if (!result.success) throw new Error(result.errors.length ? errorMessage(result.errors[0]) : 'The import failed.');
@@ -671,6 +684,15 @@ export function ImportHost(): JSX.Element {
             <p data-part="import-help">
               {pyro.m('importColumns', { columns: request().options.inputs.map((i) => i.label).join(', ') })}
             </p>
+            <Show when={request().options.upsert}>
+              <ui.Checkbox
+                id="pyro-maniac-import-upsert"
+                name="upsert"
+                label={pyro.m('importUpsert')}
+                checked={upsert()}
+                onChange={(checked: boolean) => setUpsert(checked)}
+              />
+            </Show>
             <Show when={rows().length > 0}>
               <p data-part="import-matched">
                 {pyro.m('importMatched', {

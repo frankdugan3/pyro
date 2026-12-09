@@ -100,6 +100,7 @@ export function ExSteps(props: ExStepsProps): JSX.Element {
       >
         Add
       </button>
+      {" "}
       <form
         data-part="form"
         hidden={!adding()}
@@ -113,7 +114,9 @@ export function ExSteps(props: ExStepsProps): JSX.Element {
           name="name"
           aria-label="Name"
         />
+        {" "}
         <button type="submit">Save</button>
+        {" "}
         <button data-part="cancel" type="button" onClick={close}>Cancel</button>
       </form>
     </div>

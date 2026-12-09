@@ -40,6 +40,16 @@ defmodule PyroManiac.Template.BoardsTest do
     assert tsx =~ ~r/onDayChange=\{readL1C\d+\.onView\("day", "day"\)\}/
   end
 
+  test "`:range` names the fields that are date-times" do
+    assert tsx(~S"""
+           <PyroManiac.Fixtures.Agenda :read="t <- Brew.QualityTest.read" :range={:tested_at} />
+           """) =~ ~s|"datetimes":["testedAt"]|
+
+    refute tsx(~S"""
+           <PyroManiac.Fixtures.Agenda :read="b <- Brew.Batch.read" :range={:brew_date} />
+           """) =~ "datetimes"
+  end
+
   test "`:group` fills the groups of an enum, and the rows' group" do
     tsx =
       tsx(~S"""
@@ -102,6 +112,56 @@ defmodule PyroManiac.Template.BoardsTest do
     end
   end
 
+  test "a `:range` whose move runs an update shows the drags of other users on its edit topic" do
+    tsx =
+      tsx(~S"""
+      <PyroManiac.Fixtures.Chart :read="b <- Brew.Batch.read" :range={:brew_date}
+        :on-move={run(update(detail(:id)), brew_date: detail(:start))} />
+      """)
+
+    assert tsx =~ ~r/"presence":\{"action":"update","channel":"[^"]+"\}/
+    assert tsx =~ "presence={true}"
+    assert tsx =~ ~r/moving=\{readL1C\d+\.movingItems\(\)\}/
+    assert tsx =~ ~r/remoteDrops=\{readL1C\d+\.itemDrops\(\)\}/
+    assert tsx =~ ~r/onPickUp=\{readL1C\d+\.onPickUpItem\(\)\}/
+    assert tsx =~ ~r/onPutDown=\{readL1C\d+\.onPutDownItem\(\)\}/
+    assert tsx =~ ~r/onDropTarget=\{readL1C\d+\.onItemDropTarget\(\)\}/
+
+    # Without a move that runs an action, no presence.
+    refute tsx(~S"""
+           <PyroManiac.Fixtures.Chart :read="b <- Brew.Batch.read" :range={:brew_date} />
+           """) =~ "movingItems"
+  end
+
+  test "`run(...)` in an `:on-*` is optimistic: what it sets, its version, the read of a conflict" do
+    tsx =
+      tsx(~S"""
+      <PyroManiac.Fixtures.Chart :read="b <- Brew.Batch.read" :range={{:brew_date, :package_date}}
+        :on-move={run(reschedule(detail(:id)), brew_date: detail(:start), finish: detail(:end))} />
+      """)
+
+    assert tsx =~ ~s|  version: "version",|
+    assert tsx =~ ~s|  read: "listBatches",|
+
+    # An argument named like an attribute, one that takes the detail's `end`
+    # (the `:range`'s end field), a fixed value.
+    assert tsx =~
+             ~s|  prediction: { inputs: {"brewDate":"brewDate","finish":"packageDate"}, values: {"stage":"planned"}, labels: { "brewDate": pyroManiacT("Brew date"), "packageDate": pyroManiacT("Package date"), "stage": pyroManiacT("Stage") } },|
+
+    assert tsx =~
+             ~r/onMove=\{runOnMoveL2C\d+\.fromDetail\("id", \{ brewDate: "start", finish: "end" \}, \{\s*\}\)\}/
+  end
+
+  test "`run(...)` in an `:on-*` without a `:range` predicts only the action's own inputs" do
+    tsx =
+      tsx(~S"""
+      <PyroManiac.Fixtures.Chart :read="b <- Brew.Batch.read"
+        :on-move={run(reschedule(detail(:id)), brew_date: detail(:start), finish: detail(:end))} />
+      """)
+
+    assert tsx =~ ~s|  prediction: { inputs: {"brewDate":"brewDate"}, values: {"stage":"planned"}|
+  end
+
   test "`run(...)` in an `:on-*` needs a `:read`, a detail with the id, and an input of the action" do
     assert [msg] =
              messages(~S"""
@@ -133,6 +193,31 @@ defmodule PyroManiac.Template.BoardsTest do
              """)
 
     assert msg =~ "`:workflow` fills the steps of a Steps; Chart has no member"
+  end
+
+  test "`:lanes` reads each lane's first `per_lane` cards with its count, and Load more its next ones" do
+    tsx =
+      tsx(~S"""
+      <PyroManiac.Fixtures.Lanes :read="t <- Brew.Task.read" :lanes={:stage} />
+      """)
+
+    assert tsx =~ ~s|"perLane":10|
+    assert tsx =~ ~s|"count":true|
+    assert tsx =~ ~r/onLoadMore=\{readL1C\d+\.onLoadMore\(\)\}/
+    assert tsx =~ ~r/onMoveCard=\{readL1C\d+\.onMoveCard\(\)\}/
+  end
+
+  test "dynamic lanes (a `belongs_to`) read page by page too, with Load more" do
+    tsx =
+      tsx(~S"""
+      <PyroManiac.Fixtures.Lanes :read="c <- Brew.Chore.read" :lanes={:brewer} />
+      """)
+
+    assert tsx =~ ~s|"dynamic":true|
+    assert tsx =~ ~s|"field":"brewerId"|
+    assert tsx =~ ~s|"perLane":5|
+    assert tsx =~ ~s|"count":true|
+    assert tsx =~ ~r/onLoadMore=\{readL1C\d+\.onLoadMore\(\)\}/
   end
 
   test "`:rows` splits the lanes of a board; `:reorder` moves the items of a tree" do

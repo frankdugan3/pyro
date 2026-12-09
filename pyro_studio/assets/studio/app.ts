@@ -435,6 +435,40 @@ Hooks.PlanBlocks = {
   }
 } satisfies Hook<PlanBlocks> & Omit<PlanBlocks, "path" | "onKey">;
 
+// The table editor of the plans reader (a form). Enter in a cell moves to
+// the cell below and Shift+Enter to the one above, instead of submitting;
+// Ctrl+Enter (or Cmd+Enter) saves and Escape cancels. After a row or column
+// is added or removed, the server names the cell to focus.
+Hooks.PlanTable = {
+  mounted() {
+    this.el.addEventListener("keydown", (event) => {
+      if (event.isComposing) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        this.pushEvent("cancel_edit", {});
+        return;
+      }
+      if (event.key !== "Enter") return;
+      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+        event.preventDefault();
+        this.el.requestSubmit();
+        return;
+      }
+      const cell = event.target as HTMLElement;
+      if (!(cell instanceof HTMLInputElement)) return;
+      // Enter on an alignment radio does not submit the form either.
+      event.preventDefault();
+      if (event.altKey || event.ctrlKey || event.metaKey || cell.dataset.row === undefined) return;
+      const row = Number(cell.dataset.row) + (event.shiftKey ? -1 : 1);
+      this.el.querySelector<HTMLInputElement>(`input[data-row="${row}"][data-col="${cell.dataset.col}"]`)?.focus();
+    });
+    this.handleEvent("plan-table-focus", ({ id }: { id: string }) => {
+      const cell = document.getElementById(id);
+      if (cell && this.el.contains(cell)) (cell as HTMLInputElement).focus();
+    });
+  }
+} satisfies Hook<object, HTMLFormElement>;
+
 /** The state and methods of the DesignSortable hook. */
 interface DesignSortable {
   dragged: HTMLElement | null;

@@ -356,7 +356,8 @@ defmodule Pyro.Components.DonutChart do
       display: inline-block;
       inline-size: --space(3);
       block-size: --space(3);
-      margin-inline-end: --space(2);
+      /* With the space after it in the template, about --space(2) to the label. */
+      margin-inline-end: --space(1);
       border-radius: --radius(small);
       background-color: var(--_chart-series);
       forced-color-adjust: none;

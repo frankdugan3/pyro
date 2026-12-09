@@ -17,10 +17,10 @@ export type CellarTaskPageProps = Own & Omit<ComponentProps<"div">, keyof Own | 
 /** A task of the cellar. */
 export function CellarTaskPage(props: CellarTaskPageProps): JSX.Element {
   const rest = omit(props, "id", "class");
-  const getL19C10 = createGet<{ id: string; title: string; description?: string; dueOn?: string; priority: "low" | "normal" | "high" | "urgent"; stage?: { id: string; name: string }; assignee?: { id: string; name: string }; label: string }>({
+  const getL19C10 = createGet<{ id: string; title: string; description?: string; dueOn?: string; startsAt?: string; endsAt?: string; priority: "low" | "normal" | "high" | "urgent"; stage?: { id: string; name: string }; assignee?: { id: string; name: string }; label: string }>({
     action: "listCellarTasks",
     resource: "Brewery.Production.CellarTask",
-    fields: ["id", "priority", { stage: ["id", "name"] }, { assignee: ["id", "name"] }, "dueOn", "title", "description"],
+    fields: ["id", "priority", { stage: ["id", "name"] }, { assignee: ["id", "name"] }, "dueOn", "startsAt", "endsAt", "title", "description"],
     labels: {"$":"title"},
     filter: () => allOf([{ id: { eq: props.id } }]),
     page: () => ({ limit: 1 }),
@@ -39,19 +39,35 @@ export function CellarTaskPage(props: CellarTaskPageProps): JSX.Element {
           meta={<><Badge>
           {fn.text(task.priority, "enum", ["low", "Low", "normal", "Normal", "high", "High", "urgent", "Urgent"])}
         </Badge>
+        {" "}
         <Show when={task.stage}>
           {(stage) => (
             <span data-part="stage">{stage().name}</span>
           )}
         </Show>
+        {" "}
         <Show when={task.assignee}>
           {(assignee) => (
             <span data-part="assignee">{assignee().name}</span>
           )}
         </Show>
+        {" "}
         <Show when={task.dueOn !== undefined}>
           <span data-part="due">{task.dueOn}</span>
         </Show>
+        {" "}
+        <Show when={task.startsAt !== undefined && { startsAt: task.startsAt }}>
+          {(given) => (
+            <span data-part="starts">{fn.text(given().startsAt, "datetime", [])}</span>
+          )}
+        </Show>
+        {" "}
+        <Show when={task.endsAt !== undefined && { endsAt: task.endsAt }}>
+          {(given) => (
+            <span data-part="ends">{fn.text(given().endsAt, "datetime", [])}</span>
+          )}
+        </Show>
+        {" "}
         <Show when={pyroManiacPresent("BreweryWeb.CellarTaskPage", "Brewery.Production.CellarTask", task.id)}>
           <AvatarStack
             users={pyroManiacPresence("BreweryWeb.CellarTaskPage", "Brewery.Production.CellarTask", task.id).users}
@@ -65,6 +81,7 @@ export function CellarTaskPage(props: CellarTaskPageProps): JSX.Element {
         </Button></>}
         />
       </Show>
+      {" "}
       <Show when={getL19C10.found}>
         <Show when={task.description !== undefined}>
           <p>{task.description}</p>

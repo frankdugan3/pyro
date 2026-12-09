@@ -17,6 +17,12 @@ defmodule Pyro.Components.Button do
     `busy` while the action runs: the button shows a spinner and does not
     take input. Set `pressed` for a toggle button, and `expanded` with
     `controls` for a button that shows and hides other content.
+
+    `shortcut` only shows the keys, in a key cap that assistive technology
+    does not read. Give the keys to assistive technology with
+    `aria-keyshortcuts`, in its own form (`Control+K`), which the button
+    puts on its root. The `:shortcut` directive (`:shortcut="search: Mod+K"`)
+    sets both, and binds the keys.
     """
 
     prop :label, :string,
@@ -57,7 +63,7 @@ defmodule Pyro.Components.Button do
 
     prop :shortcut, :string,
       doc:
-        "A keyboard shortcut to show after the text, such as \"⌘K\". It does not bind the keys."
+        "A keyboard shortcut to show after the text, such as \"⌘K\", hidden from assistive technology. It does not bind the keys: `aria-keyshortcuts` names them."
 
     prop :tooltip, :string, text?: true, doc: "The tooltip, as the `title` attribute."
     prop :popovertarget, :id, doc: "The id of the popover that the button opens."
@@ -96,7 +102,7 @@ defmodule Pyro.Components.Button do
                                                                                     ),
                                                                                     do: nil,
                                                                                     else: label}</span>
-      <kbd :if={shortcut != nil} :part="shortcut">{shortcut}</kbd>
+      <kbd :if={shortcut != nil} :part="shortcut" aria-hidden="true">{shortcut}</kbd>
     </button>
     """
 

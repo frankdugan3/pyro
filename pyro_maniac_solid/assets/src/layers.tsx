@@ -421,9 +421,11 @@ function Layer(props: LayerProps): JSX.Element {
     const row = list.rows()[current.index];
     props.replace({ ...untrack(props.entry), url: swapRecord(untrack(props.entry).url, row.id, id) }, { replace: true });
   };
-  // The page before the turn: the record of this layer, and the rows that
-  // must change before the layer opens the new page's record.
-  let turned: { from: string; rows: { id: string }[] } | null = null;
+  // The page before the turn: the record of this layer, and the ids of the
+  // rows, which must change before the layer opens the new page's record
+  // (the rows are a store: the list keeps its identity).
+  let turned: { from: string; ids: string } | null = null;
+  const idsOf = (rows: { id: string }[]): string => rows.map((row) => row.id).join('\n');
   const turn = (to: 'first' | 'last') => {
     const list = untrack(() => listOf(props.entry().from ?? ''));
     const pager = list?.page?.();
@@ -431,7 +433,7 @@ function Layer(props: LayerProps): JSX.Element {
     if (!list || !pager || !current) return;
     const value = untrack(pager.value);
     const rows = untrack(list.rows);
-    turned = { from: rows[current.index].id, rows };
+    turned = { from: rows[current.index].id, ids: idsOf(rows) };
     setTurning(to);
     pager.set({ ...value, page: value.page + (to === 'first' ? 1 : -1) });
   };
@@ -441,7 +443,7 @@ function Layer(props: LayerProps): JSX.Element {
       const list = props.entry().from ? listOf(props.entry().from!) : undefined;
       if (!to || !list || list.busy?.()) return null;
       const rows = list.rows();
-      if (!turned || rows === turned.rows) return null;
+      if (!turned || idsOf(rows) === turned.ids) return null;
       const row = to === 'first' ? rows[0] : rows[rows.length - 1];
       return row ? row.id : null;
     },

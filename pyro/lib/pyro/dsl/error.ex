@@ -64,7 +64,7 @@ defmodule Pyro.Dsl.Error do
     invalid_guard:
       "A `read_only` names a prop that is not a boolean, or the template has no checkbox, radio or select for it, one without a `:part`, or one that binds the event it guards; or a `picker` names a part that is not a `<button>` beside an `<input>`, or one that binds `click`.",
     invalid_reorder:
-      "A `reorder` (or its `presence`) misses `items`, `handle` or `emit`, names something that is not a part, a boolean prop, a prop of the right type or an event with the right detail in the controller's `emits:`, repeats a name, or runs in a controller that does not call it; or it is the keyword form of before.",
+      "A `reorder` (or its `presence`) misses `items`, `handle` or `emit`, names a `move` in its `presence` (its items move by `emit`) or something that is not a part, a boolean prop, a prop of the right type or an event with the right detail in the controller's `emits:`, repeats a name, or runs in a controller that does not call it; or it is the keyword form of before.",
     invalid_roving:
       "A `roving` is the keyword form of before, repeats a name, names a part that does not exist, a `layout` that Pyro does not know, an option that its layout does not take, or an `activate`, `past_edge` or `expand` event that the component does not declare with the detail it sends.",
     invalid_active_descendant:
@@ -84,7 +84,7 @@ defmodule Pyro.Dsl.Error do
     invalid_disclosure:
       "A `disclosure` is `on` a part that is not a `<details>`, repeats a part, names an `open:` that is not a boolean prop, or a `toggle:` event that the component does not declare with `detail: [open: :boolean]`.",
     invalid_declaration:
-      "A `list_value`, `navigation`, `lanes`, `range` or `measure` names a prop, a slot, a field, an event or a collection that the component does not declare, or repeats.",
+      "A `list_value`, `navigation`, `lanes`, `range` or `measure` names a prop, a slot, a field, an event or a collection that the component does not declare, or repeats; or a `range`'s `presence` misses `move`, `moving`, `pick_up` or `put_down`, or names something that is not a boolean prop, a prop of the right type or an event with the right detail in the controller's `emits:`.",
     invalid_motion:
       "A `motion` misses `items` (or its `flash` misses `moved`), names something that is not a part or a prop of the right type, a `lift` that is not `:tilt`, `:raise` or `:none`, a duration, an easing or a color role that the design does not define, repeats a name or the items of another motion, or runs in a controller that does not call it.",
     slot_name_clash:

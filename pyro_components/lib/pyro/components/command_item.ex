@@ -135,5 +135,58 @@ defmodule Pyro.Components.CommandItem do
       opacity: 1;
     }
     """
+
+    stories do
+      story :default do
+        frame "listbox"
+        props value: "page:batches"
+        slots inner_block: "Batches"
+        root attrs: [role: "option", data_value: "page:batches"]
+        text :label, "Batches"
+        no_part :description
+        no_part :external
+        no_attr :data_runs
+      end
+
+      story :description do
+        frame "listbox"
+        props value: "new_batch", icon: "plus", description: "Start a batch from a recipe"
+        slots inner_block: "New batch"
+        text :description, "Start a batch from a recipe"
+        renders Pyro.Components.Icon
+      end
+
+      story :external do
+        frame "listbox"
+        props value: "docs", icon: "book", external: true
+        slots inner_block: "Documentation"
+        part :external
+      end
+
+      story :runs do
+        description "An item whose own `run` the caller handles, such as one that opens a page."
+        frame "listbox"
+        props value: "page:tanks"
+        slots inner_block: "Tanks"
+        handles [:run]
+        root attrs: [data_runs: true]
+      end
+
+      story :german do
+        frame "listbox"
+        locale "de"
+        props value: "docs", external: true
+        slots inner_block: "Dokumentation"
+        part :external
+      end
+    end
+
+    conformance do
+      behavior "a click sends run with the value" do
+        story :runs
+        click text: "Tanks"
+        emitted :run, id: "page:tanks"
+      end
+    end
   end
 end

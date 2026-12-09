@@ -360,14 +360,16 @@ defmodule PyroManiac.Solid.Companion do
   end
 
   # The count badge of an item, when the actor may run its read: the
-  # resource (realtime reads the counts again), what it counts and its
-  # decoration. The number comes from `nav_counts`.
+  # resource (realtime reads the counts again), what it counts, its
+  # decoration, and whether a zero shows. The number comes from
+  # `nav_counts`.
   defp nav_count(%{count: %PyroManiac.Navigation.Count{} = count}, scope) do
     if can?({count.resource, count_action(count)}, scope) do
       %{
         "resource" => inspect(count.resource),
         "label" => count.label,
-        "decoration" => Json.encode(count.decoration || :neutral)
+        "decoration" => Json.encode(count.decoration || :neutral),
+        "showZero" => count.show_zero?
       }
     end
   end
@@ -429,10 +431,7 @@ defmodule PyroManiac.Solid.Companion do
 
   defp item_count(_item, _scope), do: []
 
-  defp count_action(%{read_action: nil, resource: resource}),
-    do: Ash.Resource.Info.primary_action!(resource, :read).name
-
-  defp count_action(%{read_action: action}), do: action
+  defp count_action(count), do: PyroManiac.Navigation.Count.read_action(count)
 
   defp count_filter(query, nil), do: query
   defp count_filter(query, filter), do: Ash.Query.do_filter(query, filter)

@@ -62,6 +62,7 @@ defmodule Pyro.Expr.Functions do
     Pyro.Expr.Functions.StartsWith,
     Pyro.Expr.Functions.EndsWith,
     Pyro.Expr.Functions.Contains,
+    Pyro.Expr.Functions.ReplaceAll,
     Pyro.Expr.Functions.AfterLast,
     Pyro.Expr.Functions.GraphemeCount,
     Pyro.Expr.Functions.Initials,

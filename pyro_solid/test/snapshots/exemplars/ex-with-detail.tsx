@@ -40,6 +40,7 @@ export function ExWithDetail(props: ExWithDetailProps): JSX.Element {
           />
         )}
       </For>
+      {" "}
       <ExTargetValue
         data-part="first"
         id={`${id}-first`}

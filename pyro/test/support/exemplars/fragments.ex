@@ -2,7 +2,8 @@ defmodule Pyro.Exemplars.Fragments do
   @moduledoc false
   # A fragment: LiveView gets a private function component with one `attr`
   # per value it reads (a prop, an optional prop, a slot, an event, the
-  # id), Solid a local function over the props.
+  # id), Solid a local function over the props, with the memo of a `:tag`
+  # that reads its args.
   use Pyro.Component, design: "../design.json"
 
   component :ex_fragments do
@@ -22,9 +23,23 @@ defmodule Pyro.Exemplars.Fragments do
     <button :if={handled?(:close)} :part="close" type="button" :on-click={emit(:close)}>x</button>
     """
 
+    # Rendered in two places: its part is one part, as in a `:for`. Its tag
+    # reads an arg, so Solid's `dynamic` is in the fragment's function.
+    fragment :chip,
+             ~PYRO"""
+             <span
+               :part="chip"
+               :tag={if place == "top", do: "strong", else: "span"}
+               data-place={place}
+             >{text}</span>
+             """,
+             args: [text: :string, place: :string]
+
     template ~PYRO"""
     <section aria-labelledby={id_of(:title)}>
       <.heading />
+      <p><.chip text={title} place="top" /></p>
+      <footer><.chip text="end" place="bottom" /></footer>
     </section>
     """
 
@@ -32,6 +47,7 @@ defmodule Pyro.Exemplars.Fragments do
       story :default do
         props title: "Batches"
         text :title, "Batches"
+        text :chip, "Batches"
         no_part :note
         no_part :close
       end

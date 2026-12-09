@@ -34,6 +34,7 @@ export function ExFormField(props: ExFormFieldProps): JSX.Element {
   return (
     <div id={id} class={["pyro-ex-form-field", p.class]} data-part={p["data-part"]}>
       <label data-part="label" for={`${id}-control`}>{p.label}</label>
+      {" "}
       <input
         data-part="control"
         id={`${id}-control`}
@@ -41,6 +42,7 @@ export function ExFormField(props: ExFormFieldProps): JSX.Element {
         value={p.value}
         aria-invalid={p.errors.length > 0 ? "true" : undefined}
       />
+      {" "}
       <For each={p.errors}>
         {(error) => (
           <p data-part="error">{error}</p>

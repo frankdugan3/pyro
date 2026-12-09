@@ -9,9 +9,11 @@
 //   <Comments comments={commentsL4C9.items()} people={commentsL4C9.people()} onPost={commentsL4C9.onPost()}
 //     onSearch={commentsL4C9.onSearch()} />
 
-import { createMemo, createSignal } from 'solid-js';
+import { createMemo, createSignal, getOwner, onCleanup } from 'solid-js';
 import { usePyro } from './context';
+import { editStart, editStop, followLive, othersEditing } from './live';
 import { createRead, refreshResource } from './read';
+import { changeRecord } from './optimistic';
 import { errorMessage, type RpcResult } from './rpc';
 import { toast } from './pyro';
 import { englishMessages, messagesOf, type Messages } from './messages';
@@ -34,6 +36,56 @@ export interface CommentItem {
   deleted?: boolean;
   mine?: boolean;
   replyTo?: string;
+  /** The files of the comment. */
+  attachments?: { id: string; name: string; size?: number; contentType?: string; url?: string }[];
+}
+
+/**
+ * The files of a comment (an AshStorage `has_many_attached` of the comment
+ * resource), by the client names of the attachment (`field`, `id`, `url`,
+ * `blob`) and of its blob (`name`, `size`, `type`); the attachment's name,
+ * which an upload names (`attachment`), and the create's input of the
+ * uploaded blob ids (`input`).
+ */
+export interface CommentAttachments {
+  field: string;
+  id: string;
+  url: string;
+  blob: string;
+  name: string;
+  size: string;
+  type: string;
+  attachment?: string;
+  input?: string;
+}
+
+/** A file of the next post, as the Comments component shows it. */
+export interface PendingFile {
+  id: string;
+  name: string;
+  size?: number;
+  contentType?: string;
+  status: 'uploading' | 'ready' | 'failed';
+}
+
+/** A file of the next post: its key in the composer, and its blob once uploaded. */
+interface Upload extends PendingFile {
+  blob: string | null;
+}
+
+/** The files of the next post as the component shows them. */
+export function pendingFiles(uploads: Upload[]): PendingFile[] {
+  return uploads.map((u) => {
+    const file: PendingFile = { id: u.id, name: u.name, status: u.status };
+    if (u.size !== undefined) file.size = u.size;
+    if (u.contentType) file.contentType = u.contentType;
+    return file;
+  });
+}
+
+/** The blobs of the files that a post names (their keys), uploaded. */
+export function postedBlobs(uploads: Upload[], keys: string[]): string[] {
+  return uploads.flatMap((u) => (keys.includes(u.id) && u.status === 'ready' && u.blob ? [u.blob] : []));
 }
 
 interface CommentRecord {
@@ -47,6 +99,7 @@ interface CommentRecord {
   authorId?: string;
   authorName?: string;
   parentId?: string;
+  [attachments: string]: unknown;
 }
 
 export interface CommentsOptions {
@@ -66,11 +119,20 @@ export interface CommentsOptions {
     delete: string;
     people: string;
   };
+  /** The files of the comments, when the comment resource has them. */
+  attachments?: CommentAttachments | null;
   /** The channel of the component. */
   channel: string;
   /** The id of the record. */
   record: () => string | null | undefined;
 }
+
+/** The action whose edit presence says who writes a comment on a record (its `ids`: the record). */
+const TYPING_ACTION = 'create';
+/** A user who writes says so at most this often. */
+const TYPING_EVERY = 2000;
+/** A user who stopped writing for this long is no longer typing. */
+const TYPING_IDLE = 5000;
 
 const COMMENT_FIELDS = [
   'id',
@@ -106,6 +168,7 @@ function failed(
 export function commentItems(
   records: CommentRecord[],
   actorId: string | null,
+  attachments: CommentAttachments | null = null,
 ): CommentItem[] {
   const byId = new Map(records.map((r) => [r.id, r]));
   return records.map((r) => {
@@ -125,7 +188,30 @@ export function commentItems(
     if (r.editedAt) item.edited = true;
     if (actorId !== null && r.authorId === actorId) item.mine = true;
     if (r.parentId) item.replyTo = parent?.authorName ?? '';
+    const files = attachments && !r.deletedAt ? commentFiles(r[attachments.field], attachments) : [];
+    if (files.length) item.attachments = files;
     return item;
+  });
+}
+
+const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined);
+
+/** The files of a comment as the component shows them: id, name, and the size, type and url that it has. */
+function commentFiles(value: unknown, a: CommentAttachments): NonNullable<CommentItem['attachments']> {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry: unknown) => {
+    if (typeof entry !== 'object' || entry === null) return [];
+    const file = entry as Record<string, unknown>;
+    const blob = (typeof file[a.blob] === 'object' && file[a.blob] !== null ? file[a.blob] : {}) as Record<string, unknown>;
+    const id = file[a.id];
+    if (typeof id !== 'string') return [];
+    const out: NonNullable<CommentItem['attachments']>[number] = { id, name: text(blob[a.name]) ?? id };
+    if (typeof blob[a.size] === 'number') out.size = blob[a.size] as number;
+    const type = text(blob[a.type]);
+    if (type) out.contentType = type;
+    const url = text(file[a.url]);
+    if (url) out.url = url;
+    return [out];
   });
 }
 
@@ -143,10 +229,13 @@ export function createComments(options: CommentsOptions) {
     return id ? { [options.parent]: { eq: id } } : undefined;
   };
 
+  const files = options.attachments ?? null;
   const thread = createRead<CommentRecord>({
     action: options.rpc.thread,
     resource: options.resource,
-    fields: THREAD_FIELDS,
+    fields: files
+      ? [...THREAD_FIELDS, { [files.field]: [files.id, files.url, { [files.blob]: [files.name, files.size, files.type] }] }]
+      : THREAD_FIELDS,
     filter,
     sort: () => 'insertedAt',
     enabled: () => Boolean(options.record()),
@@ -169,41 +258,172 @@ export function createComments(options: CommentsOptions) {
     if (latest === query) setPeople(result.success ? result.data : []);
   };
 
-  const items = createMemo(() => commentItems(thread.rows, actor()));
+  // The posts that wait for the server (optimistic): each shows at the end
+  // of the thread until the thread has it; a failed one goes, with the error.
+  const [posting, setPosting] = createSignal<CommentRecord[]>([]);
+  let posts = 0;
+  const items = createMemo(() => {
+    const rows = thread.rows;
+    const ids = new Set(rows.map((r) => r.id));
+    const waiting = posting().filter((p) => !ids.has(p.id));
+    return commentItems(waiting.length ? [...rows, ...waiting] : rows, actor(), files);
+  });
+
+  // Who writes a comment on the record: the edit presence of the comment
+  // resource's create, on the record's id. The user says so at most every
+  // TYPING_EVERY while typing, and stops after TYPING_IDLE or a post.
+  followLive(options.channel, { resource: options.resource, edits: true });
+  let said = 0;
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  const stopTyping = () => {
+    if (idle !== undefined) clearTimeout(idle);
+    idle = undefined;
+    if (said === 0) return;
+    said = 0;
+    editStop(options.channel, options.resource, TYPING_ACTION);
+  };
+  const typed = () => {
+    const record = options.record();
+    if (!record) return;
+    const now = Date.now();
+    if (now - said >= TYPING_EVERY) {
+      said = now;
+      editStart(options.channel, options.resource, TYPING_ACTION, [String(record)]);
+    }
+    if (idle !== undefined) clearTimeout(idle);
+    idle = setTimeout(stopTyping, TYPING_IDLE);
+  };
+  if (getOwner()) onCleanup(stopTyping);
+
+  const typing = createMemo(() => {
+    const record = options.record();
+    if (!record) return undefined;
+    const names = othersEditing(options.resource, TYPING_ACTION)
+      .filter((user) => user.ids.includes(String(record)))
+      .map((user) => user.name);
+    if (names.length === 0) return undefined;
+    return names.length === 1 ? m('typingOne', { name: names[0] }) : m('typingMany', { names: names.join(', ') });
+  });
 
   const done = () => refreshResource(options.resource);
 
-  const run = async (
-    name: string,
-    args: { input?: Record<string, unknown>; identity?: unknown },
-  ) => {
-    const result = await pyro.calls.run(name, { ...args, fields: ['id'] });
-    if (!failed(m, result)) done();
+  const change = async (
+    id: string,
+    patch: Record<string, unknown>,
+    send: (record: Record<string, unknown> | undefined) => Promise<RpcResult<unknown>>,
+  ): Promise<boolean> => {
+    const result = await changeRecord({ resource: options.resource, id, patch, send });
+    if (failed(m, result)) return false;
+    done();
+    return true;
+  };
+
+  // The files of the next post: each uploads at once (the Storage plug's
+  // `upload`, a blob that the create attaches by its id), apart from the post.
+  const [uploads, setUploads] = createSignal<Upload[]>([]);
+  let uploadKey = 0;
+  const setUpload = (key: string, change: Partial<Upload>) =>
+    setUploads((list) => list.map((u) => (u.id === key ? { ...u, ...change } : u)));
+  // A file removed before the post: its blob is purged (only its uploader
+  // may). A failure leaves it to the app's purge of unattached uploads.
+  const discard = (blob: string) => {
+    if (!files?.attachment) return;
+    pyro.companion.discard(options.resource, files.attachment, blob).catch(() => undefined);
+  };
+  const upload = async (file: File) => {
+    if (!files?.attachment) return;
+    const key = `upload-${++uploadKey}`;
+    const entry: Upload = { id: key, name: file.name, size: file.size, status: 'uploading', blob: null };
+    if (file.type) entry.contentType = file.type;
+    setUploads((list) => [...list, entry]);
+    try {
+      const stored = await pyro.companion.upload(options.resource, files.attachment, file);
+      // Removed while it uploaded: it goes at once.
+      if (!uploads().some((u) => u.id === key)) return discard(stored.id);
+      setUpload(key, { status: 'ready', blob: stored.id });
+    } catch (error) {
+      setUpload(key, { status: 'failed' });
+      toast({
+        decoration: 'danger',
+        title: m('fileNotUploaded', { name: file.name }),
+        message: error instanceof Error ? error.message : '',
+      });
+    }
   };
 
   return {
     items: () => items(),
     people: () => people().filter((p) => p.id !== actor()),
+    /** "Ana is typing…": the others who write a comment on the record. */
+    typing: () => typing(),
     busy: () => thread.loading || thread.refreshing,
+    /** The files of the next post, uploading, uploaded or failed. */
+    pendingFiles: () => pendingFiles(uploads()),
+    /** The input of the composer: the user writes. */
+    onInput: () => () => typed(),
     onPost:
-      () => (detail: { body: string; mentions: string[]; replyTo: string }) => {
+      () => (detail: { body: string; mentions: string[]; replyTo: string; files?: string[] }) => {
+        stopTyping();
         const record = options.record();
         if (!record) return;
+        const keys = detail.files ?? [];
+        const blobs = postedBlobs(uploads(), keys);
         const input: Record<string, unknown> = {
           body: detail.body,
           mentions: detail.mentions,
           [options.parent]: record,
         };
         if (detail.replyTo) input.parentId = detail.replyTo;
-        void run(options.rpc.create, { input });
+        if (files?.input && blobs.length) input[files.input] = blobs;
+        const key = `pyro-post-${++posts}`;
+        const author = pyro?.actor?.() ?? null;
+        const shown: CommentRecord = { id: key, body: detail.body, insertedAt: new Date().toISOString() };
+        if (actor()) shown.authorId = actor() as string;
+        if (typeof author?.name === 'string') shown.authorName = author.name;
+        if (detail.replyTo) shown.parentId = detail.replyTo;
+        setPosting((list) => [...list, shown]);
+        void pyro.calls.run<{ id: string }>(options.rpc.create, { input, fields: ['id'] }).then(
+          (result) => {
+            if (!result.success) {
+              failed(m, result);
+              setPosting((list) => list.filter((p) => p.id !== key));
+              return;
+            }
+            // The post shows until the thread has it, by its id.
+            const id = result.data?.id;
+            setPosting((list) => (id ? list.map((p) => (p.id === key ? { ...p, id } : p)) : list.filter((p) => p.id !== key)));
+            // The files went with the comment; a failed post keeps them for the next.
+            setUploads((list) => list.filter((u) => !keys.includes(u.id)));
+            done();
+          },
+          () => {
+            setPosting((list) => list.filter((p) => p.id !== key));
+            toast({ decoration: 'danger', title: m('commentFailed'), message: '' });
+          },
+        );
       },
+    onAttach: () => (detail: { files: File[] }) => {
+      for (const file of detail.files) void upload(file);
+    },
+    /** The user removed a file of the next post: an uploaded blob is purged. */
+    onRemoveFile: () => (detail: { id: string }) => {
+      const removed = uploads().find((u) => u.id === detail.id);
+      setUploads((list) => list.filter((u) => u.id !== detail.id));
+      if (removed?.blob) discard(removed.blob);
+    },
+    // An edit and a delete show at once (optimistic), until the answer.
     onEdit: () => (detail: { id: string; body: string; mentions: string[] }) =>
-      void run(options.rpc.edit, {
-        identity: detail.id,
-        input: { body: detail.body, mentions: detail.mentions },
-      }),
+      void change(detail.id, { body: detail.body, bodyHtml: undefined, editedAt: new Date().toISOString() }, () =>
+        pyro.calls.run(options.rpc.edit, {
+          identity: detail.id,
+          input: { body: detail.body, mentions: detail.mentions },
+          fields: ['id', 'body', 'bodyHtml', 'editedAt', 'mentionedPeople'],
+        }),
+      ),
     onDelete: () => (detail: { id: string }) =>
-      void run(options.rpc.delete, { identity: detail.id }),
+      void change(detail.id, { deletedAt: new Date().toISOString() }, () =>
+        pyro.calls.run(options.rpc.delete, { identity: detail.id, fields: ['id', 'deletedAt'] }),
+      ),
     onSearch: () => (detail: { query: string }) =>
       void search(detail.query.trim() || null),
   };
@@ -305,10 +525,55 @@ export interface ActivityVersions {
   actions: Record<string, string>;
 }
 
+/** An attachment of a record (AshStorage), by the client names of the attachment and of its blob. */
+export interface ActivityFile {
+  /** The attachment on the record (`photos`). */
+  field: string;
+  id: string;
+  /** The attachment's `inserted_at`. */
+  at: string;
+  blob: string;
+  /** The blob's file name. */
+  name: string;
+  /** The blob's metadata: its mark (`pyro_maniac_uploader`) is the id of who uploaded it. */
+  metadata?: string;
+}
+
+/**
+ * Who uploaded the files: the app's actor resource, read by the ids of the
+ * marks through its RPC read (`rpc`), with the field that names them.
+ */
+export interface ActivityUploader {
+  /** The key of the mark in the blob's metadata, as stored and as the client may format it. */
+  keys: string[];
+  rpc: string;
+  id: string;
+  label: string;
+}
+
+/** The files of a record, read through the read of its resource (`rpc`), by its `id`. */
+export interface ActivityFiles {
+  rpc: string;
+  id: string;
+  files: ActivityFile[];
+  /** Null: the files show without who attached them. */
+  uploader?: ActivityUploader | null;
+}
+
+/** A file attached to a record. */
+export interface FileRecord {
+  id: string;
+  date: string;
+  name: string;
+  /** The id of who uploaded it (the blob's mark), if it has one. */
+  uploader?: string;
+}
+
 export interface ActivityOptions {
-  /** The record's resource: a change of it (realtime, `refreshResource`) reads the versions again. */
+  /** The record's resource: a change of it (realtime, `refreshResource`) reads the versions and the files again. */
   resource: string;
   versions: ActivityVersions | null;
+  files?: ActivityFiles | null;
   comments: { resource: string; parent: string; rpc: string } | null;
   channel: string;
   record: () => string | null | undefined;
@@ -359,6 +624,14 @@ export function versionChanges(
   });
 }
 
+/** The name of the actor of a version, or undefined. */
+function versionUser(version: VersionRecord, actor: ActivityVersions['actor']): string | undefined {
+  if (!actor) return undefined;
+  const record = version[actor.field] as Record<string, unknown> | null | undefined;
+  const name = record?.[actor.label];
+  return typeof name === 'string' && name !== '' ? name : undefined;
+}
+
 /** The text of a version: who ran which action, and what changed (labelled, the values as text). */
 export function versionLabel(
   version: VersionRecord,
@@ -367,9 +640,7 @@ export function versionLabel(
   m: Messages,
   show: ShowValue,
 ): string {
-  const actor = options.actor ? (version[options.actor.field] as Record<string, unknown> | undefined) : undefined;
-  const name = actor?.[options.actor!.label];
-  const user = typeof name === 'string' && name !== '' ? name : m.m('someone');
+  const user = versionUser(version, options.actor) ?? m.m('someone');
   const type = version.versionActionType;
   if (type === 'create') return m.m('versionCreated', { user });
   if (type === 'destroy') return m.m('versionDeleted', { user });
@@ -393,14 +664,76 @@ export function versionLabel(
   return changes ? m.m('versionChanged', { user, changes }) : m.m('versionUpdated', { user });
 }
 
-/** The activity of a record as the events of a Timeline: its versions and its comments, oldest first. */
+/** The mark of a blob's metadata under one of `keys`: the id of who uploaded it, or undefined. */
+function uploaderOf(metadata: unknown, keys: string[]): string | undefined {
+  if (typeof metadata !== 'object' || metadata === null) return undefined;
+  for (const key of keys) {
+    const id = (metadata as Record<string, unknown>)[key];
+    if (typeof id === 'string' && id !== '') return id;
+  }
+  return undefined;
+}
+
+/**
+ * The files of a record as read (its attachments, each with its blob),
+ * oldest first; each with who uploaded it when its blob has the mark
+ * under one of `keys`.
+ */
+export function recordFiles(
+  record: Record<string, unknown> | undefined,
+  files: ActivityFile[],
+  keys: string[] = [],
+): FileRecord[] {
+  if (!record) return [];
+  return files
+    .flatMap((f) => {
+      const value = record[f.field];
+      const list = Array.isArray(value) ? value : value ? [value] : [];
+      return list.flatMap((entry: unknown) => {
+        if (typeof entry !== 'object' || entry === null) return [];
+        const file = entry as Record<string, unknown>;
+        const blob = (typeof file[f.blob] === 'object' && file[f.blob] !== null ? file[f.blob] : {}) as Record<string, unknown>;
+        const id = file[f.id];
+        const date = file[f.at];
+        if (typeof id !== 'string' || typeof date !== 'string') return [];
+        const out: FileRecord = { id, date, name: text(blob[f.name]) ?? id };
+        const uploader = f.metadata ? uploaderOf(blob[f.metadata], keys) : undefined;
+        if (uploader) out.uploader = uploader;
+        return [out];
+      });
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** The ids of who uploaded the files, once each. */
+export function fileUploaders(files: FileRecord[]): string[] {
+  return [...new Set(files.flatMap((f) => (f.uploader ? [f.uploader] : [])))].sort();
+}
+
+/**
+ * The activity of a record as the events of a Timeline, oldest first: its
+ * versions, its files ("Ana attached recipe.pdf": `names` of who uploaded
+ * it, the blob's mark; without a name, "recipe.pdf attached") and its
+ * comments.
+ */
 export function activityEvents(
   versions: VersionRecord[],
   comments: CommentRecord[],
   options: Pick<ActivityVersions, 'fields' | 'actions' | 'actor' | 'mode'> | null,
   m: Messages,
   show: ShowValue,
+  files: FileRecord[] = [],
+  names: Record<string, string> = {},
 ): CommentEvent[] {
+  const fileEvents = files.map<CommentEvent>((f) => {
+    const user = f.uploader ? names[f.uploader] : undefined;
+    return {
+      id: `file-${f.id}`,
+      date: f.date,
+      label: user ? m.m('fileAttached', { user, name: f.name }) : m.m('fileAttachedAlone', { name: f.name }),
+      decoration: 'neutral',
+    };
+  });
   const changes = options ? versionChanges(versions, options.mode) : [];
   const events = options
     ? versions.map<CommentEvent>((v, i) => ({
@@ -410,10 +743,10 @@ export function activityEvents(
         decoration: v.versionActionType === 'create' ? 'success' : v.versionActionType === 'destroy' ? 'danger' : 'neutral',
       }))
     : [];
-  return [...events, ...commentEvents(comments, m.m)].sort((a, b) => a.date.localeCompare(b.date));
+  return [...events, ...fileEvents, ...commentEvents(comments, m.m)].sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** `:activity` on a Timeline: the versions (AshPaperTrail) and the comments of a record as events. */
+/** `:activity` on a Timeline: the versions (AshPaperTrail), the files (AshStorage) and the comments of a record as events. */
 export function createActivity(options: ActivityOptions) {
   const pyro = usePyro();
   const m = pyro ? messagesOf((msgid, values) => pyro.t(msgid, values)) : englishMessages;
@@ -463,11 +796,67 @@ export function createActivity(options: ActivityOptions) {
       })
     : null;
 
-  const items = createMemo(() => activityEvents(versions?.rows ?? [], comments?.rows ?? [], v, m, show));
+  const f = options.files ?? null;
+  const u = f?.uploader ?? null;
+  const record = f
+    ? createRead<Record<string, unknown> & { id: string }>({
+        action: f.rpc,
+        resource: options.resource,
+        fields: [
+          f.id,
+          ...f.files.map((file) => ({
+            [file.field]: [file.id, file.at, { [file.blob]: [file.name, ...(u && file.metadata ? [file.metadata] : [])] }],
+          })),
+        ],
+        filter: () => {
+          const id = options.record();
+          return id ? { [f.id]: { eq: id } } : undefined;
+        },
+        enabled,
+        realtime: RELOAD,
+        channel: options.channel,
+      })
+    : null;
+
+  const files = createMemo(() => (f ? recordFiles(record?.rows[0], f.files, u?.keys ?? []) : []));
+
+  // Who uploaded the files: the app's actor resource, by the ids of the marks.
+  // As text: the same ids do not read again.
+  const uploaders = createMemo(() => fileUploaders(files()).join(','));
+  const people = u
+    ? createRead<Record<string, unknown>>({
+        action: u.rpc,
+        fields: [u.id, u.label],
+        filter: () => (uploaders() ? { [u.id]: { in: uploaders().split(',') } } : undefined),
+        enabled: () => uploaders() !== '',
+      })
+    : null;
+  const names = createMemo(() => {
+    const out: Record<string, string> = {};
+    if (!u) return out;
+    for (const person of people?.rows ?? []) {
+      const id = person[u.id];
+      const name = text(person[u.label]);
+      if (typeof id === 'string' && name) out[id] = name;
+    }
+    return out;
+  });
+
+  const items = createMemo(() =>
+    activityEvents(versions?.rows ?? [], comments?.rows ?? [], v, m, show, files(), names()),
+  );
 
   return {
     items: () => items(),
-    busy: () => Boolean(versions?.loading || versions?.refreshing || comments?.loading || comments?.refreshing),
+    busy: () =>
+      Boolean(
+        versions?.loading ||
+          versions?.refreshing ||
+          record?.loading ||
+          record?.refreshing ||
+          comments?.loading ||
+          comments?.refreshing,
+      ),
   };
 }
 
@@ -531,16 +920,22 @@ export function createNotifications(options: NotificationsOptions) {
   });
 
   const done = () => refreshResource(options.resource);
+  // The notifications that Mark all read hides until the server answers.
+  const [hidden, setHidden] = createSignal<string[]>([]);
 
   return {
     items: (): NotificationItem[] =>
-      unread.rows.map((n) => ({ id: n.id, text: n.text, at: n.insertedAt })),
+      unread.rows.filter((n) => !hidden().includes(n.id)).map((n) => ({ id: n.id, text: n.text, at: n.insertedAt })),
     busy: () => unread.loading,
+    // A notification read goes from the list at once (optimistic), and comes
+    // back, with the error, when the action fails.
     onRead: () => async (detail: { id: string }) => {
       const record = unread.rows.find((n) => n.id === detail.id);
-      const result = await pyro.calls.run(options.rpc.mark_read, {
-        identity: detail.id,
-        fields: ['id'],
+      const result = await changeRecord({
+        resource: options.resource,
+        id: detail.id,
+        remove: true,
+        send: () => pyro.calls.run(options.rpc.mark_read, { identity: detail.id, fields: ['id'] }),
       });
       if (!failed(m, result, 'actionFailed')) done();
       // A file (an export that is ready) downloads; a subject opens its page.
@@ -550,8 +945,14 @@ export function createNotifications(options: NotificationsOptions) {
       else if (href) void pyro.go(href);
     },
     onReadAll: () => async () => {
-      const result = await pyro.calls.run(options.rpc.mark_all_read, {});
-      if (!failed(m, result, 'actionFailed')) done();
+      const ids = unread.rows.map((n) => n.id);
+      setHidden((list) => [...list, ...ids]);
+      const result = await pyro.calls.run(options.rpc.mark_all_read, {}).catch((error: unknown) => ({
+        success: false as const,
+        errors: [{ type: 'network', message: error instanceof Error ? error.message : '', fields: [], path: [] }],
+      }));
+      if (failed(m, result, 'actionFailed')) setHidden((list) => list.filter((id) => !ids.includes(id)));
+      else done();
     },
   };
 }

@@ -76,6 +76,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
       :format,
       :event,
       :title,
+      upsert?: false,
       inputs: []
     ]
   end
@@ -986,6 +987,7 @@ defmodule PyroManiac.Template.Ash.Grouped do
         read: read,
         event: event,
         title: "Import #{plural(resource)}",
+        upsert?: import_upsert?(resource, action),
         inputs: import_inputs(resource, action)
       }
 
@@ -1075,6 +1077,10 @@ defmodule PyroManiac.Template.Ash.Grouped do
          ]}
     end
   end
+
+  # The import may update existing records: `import_upsert` of the `expose`.
+  defp import_upsert?(resource, action),
+    do: match?(%{import_upsert: id} when id != nil, Schema.exposed(resource, action))
 
   defp import_inputs(resource, action) do
     act = Ash.Resource.Info.action(resource, action)

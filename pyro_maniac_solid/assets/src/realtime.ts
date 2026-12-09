@@ -27,19 +27,25 @@ export interface BulkChange {
   type: string | null;
 }
 
-/** Where a user would drop the card that they move (a board). */
+/**
+ * Where a user would drop what they move: a card of a board (its `lane`,
+ * `target`, `position` and `row`), a lane (`target` and `position`, no
+ * `lane`), or an item of a time axis (its new `start` and `end`).
+ */
 export interface RemoteDrop {
-  lane: string;
-  target: string | null;
-  position: 'before' | 'after' | 'last';
+  lane?: string | null;
+  target?: string | null;
+  position?: 'before' | 'after' | 'last' | null;
   /** The row of the lane (a board's swimlanes). */
   row?: string | null;
+  start?: string | null;
+  end?: string | null;
 }
 
 export interface PresenceUser extends UserSummary {
   /** The ids of the records that the user edits (an edit topic). */
   ids: string[];
-  /** The move of a card: its drop target now, when it is over one. */
+  /** The move of a card, a lane or an item: its drop target now, when it is over one. */
   drop?: RemoteDrop | null;
 }
 

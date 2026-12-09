@@ -170,7 +170,8 @@ defmodule Pyro.IR.Component do
     # values are props with `source: :parent`.
     family: nil,
     member_of: nil,
-    # The controller: `%{path:, source:, exports: [atom]}`, or nil.
+    # The controller: `%{path:, source:, exports: [atom], props:, emits:,
+    # all?:, format?:, context?:}`, or nil.
     controller: nil,
     # True when the template names the id of a part (`id_of/1`).
     uses_id: false,
@@ -383,7 +384,8 @@ defmodule Pyro.IR.Lanes do
   its event (`add_row`), the event of its search (`row_search`) and the
   prop of the search's results (`row_options`), or nil; the events of the
   lanes that the user manages (`add_lane`, `rename_lane`, `cancel_rename`,
-  `move_lane`, `lane_menu`), or nil.
+  `move_lane`, `lane_menu`), or nil; the event that asks for more records
+  of a lane (`load_more`), or nil.
   """
   defstruct [
     :name,
@@ -396,7 +398,8 @@ defmodule Pyro.IR.Lanes do
     :rename_lane,
     :cancel_rename,
     :move_lane,
-    :lane_menu
+    :lane_menu,
+    :load_more
   ]
 end
 
@@ -404,9 +407,13 @@ defmodule Pyro.IR.Range do
   @moduledoc """
   A range of dates that a component shows (`range`): the prop `name`, the
   `event` that asks for another range, the `period` prop and the `date`
-  prop (the day it shows).
+  prop (the day it shows). `presence` is the moves of other users (its
+  `presence` block), or nil: a map of the `prop` that turns them on, the
+  `move` event of an item, the `moving` and `drops` props, the `pick_up`,
+  `put_down` and `drop_target` events, and the `label` prop (each the
+  name, or nil when it is not given), as a reorder's presence is.
   """
-  defstruct [:name, :event, :period, :date]
+  defstruct [:name, :event, :period, :date, :presence]
 end
 
 defmodule Pyro.IR.Measure do
@@ -501,12 +508,28 @@ defmodule Pyro.IR.Story do
   library's default; `time_zone` the zone of the page, or nil for
   `"Etc/UTC"`. `handles` lists the events that it renders with a
   handler, for `handled?/1`. `frame` is the element that Studio renders
-  around the component (`"ul"`, `"ol"` or `"menu"`, see `frames/0`), or nil.
+  around the component (`"ul"`, `"ol"`, `"menu"` or `"listbox"`, see
+  `frames/0`), or nil.
   """
-  @frames ~w(ul ol menu)
+  @frames ~w(ul ol menu listbox)
 
-  @doc "The frames that a story can name: the parents of an `<li>` root."
+  @doc """
+  The frames that a story can name: the parents of an `<li>` root, and
+  `listbox`, the parent of an option.
+  """
   def frames, do: @frames
+
+  @doc """
+  The tags of a frame: `{open, close}`. A `listbox` is a
+  `<div role="listbox">` with a name, as axe requires.
+
+      iex> Pyro.IR.Story.frame_tags("ul")
+      {"<ul>", "</ul>"}
+      iex> Pyro.IR.Story.frame_tags("listbox")
+      {~s(<div role="listbox" aria-label="Options">), "</div>"}
+  """
+  def frame_tags("listbox"), do: {~s(<div role="listbox" aria-label="Options">), "</div>"}
+  def frame_tags(frame) when frame in @frames, do: {"<#{frame}>", "</#{frame}>"}
 
   defstruct [
     :name,
@@ -526,8 +549,11 @@ defmodule Pyro.IR.Story do
 end
 
 defmodule Pyro.IR.Story.Child do
-  @moduledoc "A component in the slot content of a story."
-  defstruct [:module, :name, props: %{}, slots: %{}]
+  @moduledoc """
+  A component in the slot content of a story. `handles` lists its events
+  that the story renders with a handler, for its `handled?/1`.
+  """
+  defstruct [:module, :name, props: %{}, slots: %{}, handles: []]
 end
 
 defmodule Pyro.IR.Story.Entry do

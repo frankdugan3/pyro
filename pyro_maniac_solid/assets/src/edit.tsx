@@ -7,15 +7,16 @@
 //     columns: { stage: { resource: "MyApp.Batch", action: "update", rpc: "updateBatch", client: "stage", spec: {...} } },
 //   });
 //   <DataTable rows={editsL4C9.rows(read.rows)} onEditCell={editsL4C9.start()} editor={(e) => editsL4C9.editor(e)} />
+//
+// With `managed`, the table ends the edits (`commit_cell` on Enter or when
+// the focus leaves, `cancel_cell` on Escape): `commit()` saves the editor's
+// value with the actor's scope, `cancel()` drops it.
 
 import { createSignal, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { usePyro } from './context';
 import { defaultInput, fromRecord, toInput, type FieldSpec } from './form';
-import { refreshResource } from './read';
-import { errorMessage } from './rpc';
-import { toast } from './pyro';
-import { invalidateCan } from './can';
+import { runOnRecord } from './change';
 
 export interface EditColumn {
   resource: string;
@@ -24,6 +25,10 @@ export interface EditColumn {
   /** The client name of the field. */
   client: string;
   spec: FieldSpec;
+  /** The client name of the version attribute (`conflicts version:`), when the update checks it. */
+  version?: string | null;
+  /** The read (an RPC function) of the record as it is now, for a conflict. */
+  read?: string | null;
 }
 
 export interface Edits {
@@ -31,41 +36,52 @@ export interface Edits {
   rows<T extends { id: string }>(rows: T[]): (T & { editing?: string[] })[];
   /** The handler of the DataTable's `edit_cell`. */
   start(): (detail: { id: string; column: string }) => void;
+  /** The handler of the DataTable's `commit_cell`: saves the cell's edit. */
+  commit(): (detail: { id: string; column: string }) => void;
+  /** The handler of the DataTable's `cancel_cell`: drops the cell's edit. */
+  cancel(): (detail: { id: string; column: string }) => void;
   /** The DataTable's `editor` slot. */
   editor(arg: { row: Record<string, any>; column: string }): JSX.Element;
 }
 
-export function createEdits(options: { columns: Record<string, EditColumn> }): Edits {
+export interface EditsOptions {
+  columns: Record<string, EditColumn>;
+  /** The table ends the edits (`commit_cell`, `cancel_cell`): the editor leaves Enter, Escape and the focus to it. */
+  managed?: boolean;
+}
+
+export function createEdits(options: EditsOptions): Edits {
   const pyro = usePyro();
   const [editing, setEditing] = createSignal<{ id: string; column: string } | null>(null);
-  const [saving, setSaving] = createSignal(false);
+  // The editor's value and its row, for `commit_cell`.
+  let draft: { id: string; column: string; row: Record<string, any>; value: () => unknown } | null = null;
 
-  const stop = () => setEditing(null);
+  const stop = () => {
+    draft = null;
+    setEditing(null);
+  };
+  const current = (detail: { id: string; column: string }) => {
+    const open = untrack(editing);
+    return open !== null && open.id === detail.id && open.column === detail.column;
+  };
 
+  // Optimistic: the editor closes and the cell shows the value at once,
+  // until the action answers; a failure shows the value before, with the
+  // error, and a conflict offers to apply the value again.
   const save = async (row: Record<string, any>, column: EditColumn, value: unknown) => {
-    if (untrack(saving)) return;
-    if (String(value ?? '') === String(fromRecord(column.spec, row[column.client]) ?? '')) {
-      stop();
-      return;
-    }
-    setSaving(true);
-    const result = await pyro.calls.run(column.rpc, {
-      identity: row.id,
-      input: { [column.client]: toInput(column.spec, value) },
-      fields: ['id'],
-    });
-    setSaving(false);
-    if (!result.success) {
-      toast({
-        decoration: 'danger',
-        title: pyro.m('notSaved'),
-        message: result.errors.length ? errorMessage(result.errors[0]) : pyro.m('actionFailed'),
-      });
-      return;
-    }
     stop();
-    refreshResource(column.resource);
-    invalidateCan(column.resource);
+    if (String(value ?? '') === String(fromRecord(column.spec, row[column.client]) ?? '')) return;
+    await runOnRecord(pyro, {
+      resource: column.resource,
+      rpc: column.rpc,
+      kind: 'update',
+      id: String(row.id),
+      input: { [column.client]: toInput(column.spec, value) },
+      prediction: { inputs: { [column.client]: column.client }, labels: { [column.client]: column.spec.label } },
+      version: column.version ?? null,
+      read: column.read ?? null,
+      failed: pyro.m('notSaved'),
+    });
   };
 
   return {
@@ -76,10 +92,29 @@ export function createEdits(options: { columns: Record<string, EditColumn> }): E
     start: () => (detail) => {
       if (options.columns[detail.column]) setEditing({ id: detail.id, column: detail.column });
     },
+    commit: () => (detail) => {
+      const column = options.columns[detail.column];
+      if (!column || !current(detail) || !draft || draft.id !== detail.id || draft.column !== detail.column) return;
+      void save(draft.row, column, draft.value());
+    },
+    cancel: () => (detail) => {
+      if (current(detail)) stop();
+    },
     editor: (arg) => {
       const column = options.columns[arg.column];
       if (!column) return null;
-      return <CellEditor row={arg.row} column={column} save={save} cancel={stop} busy={saving()} />;
+      return (
+        <CellEditor
+          row={arg.row}
+          column={column}
+          save={save}
+          cancel={stop}
+          managed={options.managed ?? false}
+          track={(value) => {
+            draft = { id: String(arg.row.id), column: arg.column, row: arg.row, value };
+          }}
+        />
+      );
     },
   };
 }
@@ -89,11 +124,15 @@ function CellEditor(props: {
   column: EditColumn;
   save: (row: Record<string, any>, column: EditColumn, value: unknown) => Promise<void>;
   cancel: () => void;
-  busy: boolean;
+  /** The table ends the edit (`commit_cell`, `cancel_cell`). */
+  managed: boolean;
+  /** Gives the edits the editor's value. */
+  track: (value: () => unknown) => void;
 }): JSX.Element {
   const ui = usePyro().components as unknown as Record<string, (p: any) => JSX.Element>;
   const spec = props.column.spec;
   const [value, setValue] = createSignal<unknown>(fromRecord(spec, props.row[props.column.client]));
+  props.track(value);
   const input = spec.input ?? defaultInput(spec);
   const choice = input === 'Select' || input === 'RadioGroup';
   const Input = choice ? ui.Select : (ui[input] ?? ui.TextInput);
@@ -108,7 +147,6 @@ function CellEditor(props: {
     label: spec.label,
     hideLabel: true,
     autofocus: true,
-    disabled: props.busy,
   };
   const numeric = ['integer', 'float', 'decimal'].includes(spec.kind);
 
@@ -116,6 +154,7 @@ function CellEditor(props: {
     <div
       data-part="cell-editor"
       onKeyDown={(event: KeyboardEvent) => {
+        if (props.managed) return;
         if (event.key === 'Enter') {
           event.preventDefault();
           event.stopPropagation();
@@ -128,6 +167,7 @@ function CellEditor(props: {
         }
       }}
       onFocusOut={(event: FocusEvent) => {
+        if (props.managed) return;
         const next = event.relatedTarget as Node | null;
         if (!next || !(event.currentTarget as HTMLElement).contains(next)) commit();
       }}
@@ -150,7 +190,11 @@ function CellEditor(props: {
           type={numeric ? 'number' : undefined}
           step={numeric ? (spec.kind === 'integer' ? 1 : 'any') : undefined}
           value={(value() as string) ?? ''}
-          onInput={(v: string) => setValue(v)}
+          onInput={(v: string) => {
+            setValue(v);
+            // The editor that the user types in is the one that `commit_cell` saves.
+            props.track(value);
+          }}
         />
       )}
     </div>

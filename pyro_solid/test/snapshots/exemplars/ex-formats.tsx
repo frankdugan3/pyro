@@ -41,12 +41,19 @@ export function ExFormats(props: ExFormatsProps): JSX.Element {
   return (
     <p {...rest} id={id} class={["pyro-ex-formats", p.class]}>
       <span data-part="count">{format.number(p.count)}</span>
+      {" "}
       <span data-part="compact">{format.number(p.count, { notation: "compact" })}</span>
+      {" "}
       <span data-part="ratio">{format.number(p.ratio, { style: "percent", maxFraction: 1 })}</span>
+      {" "}
       <span data-part="price">{format.currency(p.price, { currency: p.code })}</span>
+      {" "}
       <span data-part="volume">{format.unit(p.volume, { unit: "liter", display: "long" })}</span>
+      {" "}
       <span data-part="hops">{format.list(p.hops)}</span>
+      {" "}
       <span data-part="either">{format.list(p.hops, { type: "disjunction" })}</span>
+      {" "}
       <span data-part="brewed">
         <time
           datetime={p.brewed}

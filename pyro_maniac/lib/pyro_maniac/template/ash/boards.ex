@@ -41,6 +41,10 @@ defmodule PyroManiac.Template.Ash.Boards do
     move action and the client names of its arguments, and the
     component's lanes prop and move event.
 
+    `per_lane` is the number of cards that a lane reads at first and on
+    each Load more (`per_lane` of `PyroManiac.KanBan`), and `load_more`
+    the component's event that asks for more cards of a lane (nil: none).
+
     `presence` (nil when the component shows no moves of other users): the
     move action (`action`, its name, whose edit topic carries the moves)
     and the component's props and events of its reorder's `presence`
@@ -54,7 +58,8 @@ defmodule PyroManiac.Template.Ash.Boards do
     (`confirm`), the component's events (`add`, `rename`, `cancel`,
     `move_event`, `menu`), and `presence` (nil when the lane reorder shows
     no moves of other users): the lane resource's move action (`action`)
-    and the reorder's `prop`, `moving`, `pick_up` and `put_down`.
+    and the reorder's `prop`, `moving`, `drops`, `pick_up`, `put_down` and
+    `drop_target` (`drops` and `drop_target` nil when it has none).
     """
     defstruct [
       :field,
@@ -68,6 +73,8 @@ defmodule PyroManiac.Template.Ash.Boards do
       :placement,
       :prop,
       :event,
+      :load_more,
+      :per_lane,
       :presence,
       :manage,
       dynamic: false,
@@ -84,7 +91,17 @@ defmodule PyroManiac.Template.Ash.Boards do
     and event, its period (`{prop, event, key}`) and its day (`date`, the
     same; the prop that the `range` declaration names `date:`), and
     `window` (the component has no day of its own, a Gantt or a Timeline:
-    the first range is four weeks before today to eight after).
+    the first range is four weeks before today to eight after), and
+    `datetimes`, the client names of the fields that are date-times (the
+    client bounds them by instants in the page's time zone, a date by
+    days).
+
+    `presence` (nil when the component shows no drags of other users, or
+    its move event runs no update action of the resource): the action of
+    the move event's `run(...)` (`action`, its name, whose edit topic
+    carries the drags) and the component's props and events of its `range`
+    declaration (`prop`, `moving`, `drops`, `pick_up`, `put_down`,
+    `drop_target`).
     """
     defstruct [
       :start,
@@ -100,7 +117,9 @@ defmodule PyroManiac.Template.Ash.Boards do
       :period,
       :date,
       :item,
-      window: false
+      :presence,
+      window: false,
+      datetimes: []
     ]
   end
 
@@ -169,6 +188,7 @@ defmodule PyroManiac.Template.Ash.Boards do
         lanes
         | prop: decl.name,
           event: decl.event,
+          load_more: Map.get(decl, :load_more),
           presence: board_presence(ir, decl, resource),
           manage: if(lanes.dynamic, do: manage(ir, resource, decl))
       }
@@ -229,6 +249,7 @@ defmodule PyroManiac.Template.Ash.Boards do
              target: Schema.client_name(:target_id),
              placement: Schema.client_name(:placement),
              dynamic: dynamic?,
+             per_lane: PyroManiac.KanBan.Info.per_lane(resource),
              values: if(dynamic?, do: [], else: static_lanes(resource))
            }}
         end
@@ -312,8 +333,10 @@ defmodule PyroManiac.Template.Ash.Boards do
         action: Atom.to_string(action),
         prop: p.prop,
         moving: p.moving,
+        drops: p.drops,
         pick_up: p.pick_up,
-        put_down: p.put_down
+        put_down: p.put_down,
+        drop_target: p.drop_target
       }
     else
       _ -> nil
@@ -368,7 +391,7 @@ defmodule PyroManiac.Template.Ash.Boards do
     with {:ok, fields} <- range_fields(d, quoted),
          {:ok, decl} <- declaration(d, node, ir, :ranges),
          {:ok, resource} <- read_resource(d, node, ":range"),
-         {:ok, clients, kinds} <- date_fields(d, resource, fields),
+         {:ok, clients, kinds, datetimes} <- date_fields(d, resource, fields),
          {:ok, item} <- range_item(d, node, ir) do
       {start, end_} = fields
       date = controlled(ir, node, decl.date)
@@ -390,7 +413,9 @@ defmodule PyroManiac.Template.Ash.Boards do
         period: controlled(ir, node, decl.period),
         date: date,
         item: item,
-        window: date == nil
+        window: date == nil,
+        datetimes: datetimes,
+        presence: range_presence(decl, node, resource)
       }
 
       {:ok, node |> fill_day(range, d) |> Extension.put(%{d | value: range})}
@@ -406,6 +431,40 @@ defmodule PyroManiac.Template.Ash.Boards do
            "`:range` names the date fields of the read's records, on a calendar or a time axis: `:range={{:brew_date, :package_date}}` or `:range={:due_on}`."
          )
        ]}
+
+  # The drags of other users, when the component's `range` declares them (its
+  # `presence` block) and its move event runs an exposed update action of
+  # the resource (`:on-move={run(schedule(detail(:id)), ...)}`): its edit
+  # topic carries them.
+  defp range_presence(%{presence: %{prop: prop, move: move} = p}, node, resource)
+       when not is_nil(move) do
+    handler = move |> Atom.to_string() |> String.replace("_", "-")
+
+    fun =
+      Enum.find_value(node.ext, fn
+        %Directive{handler: ^handler, value: %Run{call: %{fun: fun}}} -> fun
+        %Directive{handler: ^handler, value: %Expr{quoted: {:run, _, [{fun, _, _} | _]}}} -> fun
+        _ -> nil
+      end)
+
+    with fun when is_atom(fun) and not is_nil(fun) <- fun,
+         %{type: :update} <- Ash.Resource.Info.action(resource, fun),
+         %{} <- Schema.exposed(resource, fun) do
+      %{
+        action: Atom.to_string(fun),
+        prop: prop,
+        moving: p.moving,
+        drops: p.drops,
+        pick_up: p.pick_up,
+        put_down: p.put_down,
+        drop_target: p.drop_target
+      }
+    else
+      _ -> nil
+    end
+  end
+
+  defp range_presence(_decl, _node, _resource), do: nil
 
   defp range_fields(_d, {start, end_})
        when is_atom(start) and is_atom(end_) and start not in [nil, true, false] and
@@ -448,7 +507,9 @@ defmodule PyroManiac.Template.Ash.Boards do
     |> case do
       {:ok, found} ->
         clients = Enum.map(found, &elem(&1, 0))
-        {:ok, Enum.take(clients ++ [nil], 2), Enum.uniq(Enum.map(found, &elem(&1, 1)))}
+        datetimes = for {client, :datetime} <- found, do: client
+
+        {:ok, Enum.take(clients ++ [nil], 2), Enum.uniq(Enum.map(found, &elem(&1, 1))), datetimes}
 
       other ->
         other
@@ -706,6 +767,14 @@ defmodule PyroManiac.Template.Ash.Boards do
          is_binary(type.label(value)),
        do: type.label(value),
        else: value |> to_string() |> String.replace("_", " ") |> String.capitalize()
+  end
+
+  @doc false
+  # An enum's description of a value (`Ash.Type.Enum`), else nil.
+  def value_description(%{type: type}, value) do
+    if is_atom(type) and Code.ensure_loaded?(type) and function_exported?(type, :description, 1) and
+         is_binary(type.description(value)),
+       do: type.description(value)
   end
 
   # The read's state ------------------------------------------------------------------
@@ -970,7 +1039,8 @@ defmodule PyroManiac.Template.Ash.Boards do
         action: action,
         rpc: rpc,
         fields: Actions.fields(resource, action, Keyword.keys(kw)),
-        read: nil,
+        read: Actions.read_rpc(resource),
+        version: Actions.version(resource, action),
         title: PyroManiac.Template.Ash.Lists.humanize(fun)
       }
 

@@ -141,6 +141,33 @@ defmodule Pyro.Components.NavGroup do
     [part~="bar"] [part~="group"] {
       inline-size: auto;
     }
+
+    /* In an app shell's collapsed sidebar (a rail, the container
+       `app-sidebar`): the icon only, with the label for assistive
+       technology; the group's links follow without an indent. */
+    @container app-sidebar (inline-size < 8rem) {
+      [part~="group"] {
+        justify-content: center;
+        padding-inline: 0;
+      }
+
+      [part~="label"] {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      [part~="chevron"] {
+        display: none;
+      }
+
+      [part~="list"] {
+        padding-inline-start: 0;
+      }
+    }
     """
 
     stories do

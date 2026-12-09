@@ -30,6 +30,7 @@ export function ExSlotOnly(props: ExSlotOnlyProps): JSX.Element {
       class={["pyro-ex-slot-only", props.class]}
     >
       {props.children}
+      {" "}
       <Show when={props.more !== undefined && props.more > 0}>
         <span data-part="more" aria-hidden="true">+{props.more}</span>
       </Show>

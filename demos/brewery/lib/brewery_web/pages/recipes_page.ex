@@ -2,7 +2,8 @@ defmodule BreweryWeb.RecipesPage do
   @moduledoc """
   The recipes, by name unless the sort menu sorts them (`?s=-style`),
   found by their name: each links to its recipe; New recipe opens the
-  recipe's form in steps.
+  recipe's form in steps. The selected recipes are retired together (the
+  bulk `retire`; a recipe that is not active stays as it is).
   """
   use BreweryWeb.UI, :component
   alias Brewery.Production.Recipe
@@ -27,7 +28,8 @@ defmodule BreweryWeb.RecipesPage do
         <:search name="by_name" label="Recipe name" placeholder="IPA" :where="contains(name, {input})" />
         <:sort><SortMenu :as="s" /></:sort>
       </FilterBar>
-      <DataTable label="Recipes" :read="recipes <- Recipe.read where {f} sort {s}, name page 25">
+      <DataTable label="Recipes" :as="table" :select
+        :read="recipes <- Recipe.read where {f} sort {s}, name page 25" :realtime="update replace">
         <:col :field={:name} :let={r} label="Recipe">
           <Link :to="RecipePage(id: {r.id})">{r.name}</Link>
           <AvatarStack :presence={r} />
@@ -35,6 +37,10 @@ defmodule BreweryWeb.RecipesPage do
         <:col :field={:style} />
         <:col :field={:status} />
       </DataTable>
+      <Toolbar label="Selected recipes" :if={table.selection.count > 0}>
+        <Button :run={bulk(retire, table.selection)}
+          :confirm="Retire the selected recipes? Their batches stay.">Retire</Button>
+      </Toolbar>
     </div>
     """
   end

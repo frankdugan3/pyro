@@ -24,9 +24,17 @@ defmodule Pyro.Components.Select do
     prop :value, :string, doc: "The chosen value; the caller's."
 
     prop :options,
-         {:list, {:map, [value: :string, label: :string, description: {:optional, :string}]}},
+         {:list,
+          {:map,
+           [
+             value: :string,
+             label: :string,
+             description: {:optional, :string},
+             count: {:optional, :integer}
+           ]}},
          default: [],
-         doc: "The options, in order: `value`, `label` and an optional `description`."
+         doc:
+           "The options, in order: `value`, `label`, an optional `description`, and an optional `count` (the records that the option finds, a facet count) shown after the label."
 
     prop :prompt, :string,
       text?: true,
@@ -107,7 +115,9 @@ defmodule Pyro.Components.Select do
           title={option.description}
           selected={option.value == value}
         >
-          {option.label}
+          {option.label}{if option.count == nil,
+            do: "",
+            else: " (" <> format(option.count, :number) <> ")"}
         </option>
       </select>
     </div>
@@ -168,6 +178,18 @@ defmodule Pyro.Components.Select do
 
         handles [:change]
         part :control
+      end
+
+      story :counts do
+        description "Facet counts after the labels; an option holds only text."
+
+        props label: "Stage",
+              options: [
+                %{value: "brewing", label: "Brewing", count: 3},
+                %{value: "fermenting", label: "Fermenting", count: 1250}
+              ]
+
+        handles [:change]
       end
 
       story :controlled do

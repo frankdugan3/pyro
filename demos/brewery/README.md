@@ -71,7 +71,7 @@ The seeds make one user of each role. The password of each is `brewery-demo`.
 ## Tests
 
 ```sh
-MIX_ENV=test mix test           # the server: the channel, the session, the navigation editor
+MIX_ENV=test mix test           # the server: the channel, the session
 (cd assets && npx vitest run)   # the shell
 (cd assets && npm run typecheck)
 ```

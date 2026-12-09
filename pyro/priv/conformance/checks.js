@@ -67,9 +67,11 @@ const KEEP = /^(data-|aria-|role$|tabindex$|disabled$|hidden$|inert$|href$|type$
 // `data-on-<event>`, the focus after an emit from `data-then-focus` and
 // the server-computed parts of an emit's detail from `data-args` (and of
 // a key's from `data-keys-args`, of a state's attribute in a loop from
-// `data-state-args`), and `zoned`'s zone from `data-page-zone`; Solid has
+// `data-state-args`), `zoned`'s zone from `data-page-zone`, the
+// messages that it reads from `data-messages`, and a controller's page
+// format (its locale, zone and hour cycle) from `data-format`; Solid has
 // them in its closure.
-const SKIP = /^(data-phx|phx-|data-props$|data-on-|data-then-focus$|data-args$|data-keys-args$|data-state-args$|data-page-zone$)/;
+const SKIP = /^(data-phx|phx-|data-props$|data-on-|data-then-focus$|data-args$|data-keys-args$|data-state-args$|data-page-zone$|data-messages$|data-format$)/;
 const REFS = ["for", "aria-controls", "aria-describedby", "aria-labelledby", "aria-owns", "aria-activedescendant", "popovertarget"];
 
 /**

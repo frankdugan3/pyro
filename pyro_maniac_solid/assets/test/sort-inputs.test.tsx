@@ -69,9 +69,33 @@ describe('createSortValue (a SortMenu with :as)', () => {
     expect(sortText([{ key: 'a', direction: 'desc' }, { key: 'b', direction: 'asc' }])).toBe('-a,b');
     expect(sortText([])).toBeUndefined();
     expect(sortItems('--a,++b,a', () => true)).toEqual([
-      { key: 'a', direction: 'desc' },
-      { key: 'b', direction: 'asc' },
+      { key: 'a', direction: 'desc', nils: 'last' },
+      { key: 'b', direction: 'asc', nils: 'first' },
     ]);
+  });
+
+  it("puts each item's empty values where its `nils` says, in the URL and the read", async () => {
+    const { router } = fakeRouter('');
+    const s = createRoot(() => createSortValue({ key: 's', fields, router }));
+
+    s.on().change({
+      value: [
+        { key: 'brew_date', direction: 'asc', nils: 'first' },
+        { key: 'name', direction: 'desc', nils: 'last' },
+      ],
+    });
+    await settle();
+    expect(query(router)).toBe('?s=++brew_date,--name');
+    expect(s.sortInput()).toBe('++brewDate,--name');
+    expect(s.items()).toEqual([
+      { key: 'brew_date', direction: 'asc', nils: 'first' },
+      { key: 'name', direction: 'desc', nils: 'last' },
+    ]);
+
+    // The direction's default: ascending puts them last, descending first.
+    s.on().change({ value: [{ key: 'brew_date', direction: 'asc', nils: 'last' }, { key: 'name', direction: 'desc', nils: 'first' }] });
+    await settle();
+    expect(s.sortInput()).toBe('brewDate,-name');
   });
 });
 

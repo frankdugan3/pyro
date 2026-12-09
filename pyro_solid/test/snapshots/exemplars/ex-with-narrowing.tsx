@@ -46,27 +46,35 @@ export function ExWithNarrowing(props: ExWithNarrowingProps): JSX.Element {
       class={["pyro-ex-with-narrowing", p.class]}
     >
       <ExNested data-part="nested" size={p.level === "lg" ? "md" : (p.level as "sm" | "md")} />
+      {" "}
       <Show when={p.level === "sm" || p.level === "md"}>
         <ExNested data-part="inner" size={(p.level as "sm" | "md")} />
       </Show>
+      {" "}
       <Show when={p.level !== "lg"}>
         <span data-part="size">{sizeName((p.level as "sm" | "md"))}</span>
       </Show>
+      {" "}
       <Show when={p.mark !== undefined && !(p.mark === "lg") && { mark: p.mark }}>
         {(given) => (
           <span data-part="mark">{sizeName((given().mark as "sm" | "md"))}</span>
         )}
       </Show>
+      {" "}
       <Show when={p.tone !== "neutral"}>
         <span data-part="tone">{(p.tone as "info" | "danger")}</span>
       </Show>
+      {" "}
       <span data-part="amount">{format.number(p.amount, { minFraction: 2 })}</span>
+      {" "}
       <Show when={p.limit !== undefined && Number(p.amount) > Number(p.limit)}>
         <span data-part="over">over</span>
       </Show>
+      {" "}
       <Show when={Number(p.amount) === 0}>
         <span data-part="zero">zero</span>
       </Show>
+      {" "}
       <span data-part="span">{String(span(p.range))}</span>
     </div>
   );

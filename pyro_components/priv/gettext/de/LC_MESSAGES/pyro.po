@@ -213,6 +213,16 @@ msgctxt "drawer"
 msgid "Back to %{label}"
 msgstr "Zurück zu %{label}"
 
+#. The accessible name of the button that collapses the full sidebar to icons.
+msgctxt "app_shell"
+msgid "Collapse sidebar"
+msgstr "Seitenleiste einklappen"
+
+#. The accessible name of the button that expands the sidebar from its icons.
+msgctxt "app_shell"
+msgid "Expand sidebar"
+msgstr "Seitenleiste ausklappen"
+
 #. The link that moves the focus to the main content.
 msgctxt "app_shell"
 msgid "Skip to content"
@@ -267,6 +277,11 @@ msgstr "%{count} Ergebnisse"
 msgctxt "command_palette"
 msgid "No results for “%{query}”"
 msgstr "Keine Ergebnisse für „%{query}“"
+
+#. The text and the status while the results load (`loading`).
+msgctxt "command_palette"
+msgid "Searching…"
+msgstr "Suche läuft…"
 
 #. The name of the Escape key on its key cap.
 msgctxt "command_palette"
@@ -822,6 +837,31 @@ msgstr "Dann nach (Sortierung %{number})"
 msgctxt "sort_menu"
 msgid "Direction of %{label}"
 msgstr "Richtung von %{label}"
+
+#. The label of the select of where the empty values go.
+msgctxt "sort_menu"
+msgid "Empty values"
+msgstr "Leere Werte"
+
+#. The hidden label of the select of where a field's empty values go.
+msgctxt "sort_menu"
+msgid "Empty values of %{label}"
+msgstr "Leere Werte von %{label}"
+
+#. The option for the empty values where the direction puts them.
+msgctxt "sort_menu"
+msgid "Default"
+msgstr "Standard"
+
+#. The option for the empty values first.
+msgctxt "sort_menu"
+msgid "First"
+msgstr "Zuerst"
+
+#. The option for the empty values last.
+msgctxt "sort_menu"
+msgid "Last"
+msgstr "Zuletzt"
 
 #. The direction up.
 msgctxt "sort_menu"
@@ -1608,6 +1648,11 @@ msgctxt "calendar"
 msgid "Events of %{day}"
 msgstr "Termine am %{day}"
 
+#. The status after an event moves: its title, and its new start and end.
+msgctxt "calendar"
+msgid "%{title}, %{when}. Moved."
+msgstr "%{title}, %{when}. Verschoben."
+
 #. The accessible name of the zoom choice.
 msgctxt "timeline"
 msgid "Zoom"
@@ -1687,6 +1732,16 @@ msgstr "Keine Zeilen"
 msgctxt "gantt"
 msgid "Actions for %{name}"
 msgstr "Aktionen für %{name}"
+
+#. The status after a bar moves: its label, and its new start and end.
+msgctxt "gantt"
+msgid "%{name}, %{when}. Moved."
+msgstr "%{name}, %{when}. Verschoben."
+
+#. The status after a bar's start or end moves: its label, and its new start and end.
+msgctxt "gantt"
+msgid "%{name}, %{when}. Resized."
+msgstr "%{name}, %{when}. Dauer geändert."
 
 #. The text of a group with no options.
 msgctxt "radio_group"
@@ -1927,6 +1982,41 @@ msgstr "Du bearbeitest deinen Kommentar"
 msgctxt "comments"
 msgid "People"
 msgstr "Personen"
+
+#. The accessible name of a comment's files.
+msgctxt "comments"
+msgid "Attachments"
+msgstr "Anhänge"
+
+#. The name of the composer's file button.
+msgctxt "comments"
+msgid "Attach files"
+msgstr "Dateien anhängen"
+
+#. The accessible name of the files of the next post.
+msgctxt "comments"
+msgid "Files to post"
+msgstr "Dateien zum Senden"
+
+#. After a file of the next post that uploads.
+msgctxt "comments"
+msgid "Uploading…"
+msgstr "Wird hochgeladen…"
+
+#. After a file of the next post that did not upload.
+msgctxt "comments"
+msgid "Upload failed"
+msgstr "Hochladen fehlgeschlagen"
+
+#. The name of a pending file's Remove button.
+msgctxt "comments"
+msgid "Remove %{name}"
+msgstr "%{name} entfernen"
+
+#. Said when the user posts while a file uploads.
+msgctxt "comments"
+msgid "Wait until the files are uploaded."
+msgstr "Warte, bis die Dateien hochgeladen sind."
 
 #. The name of the button and of the panel.
 msgctxt "notifications"

@@ -13,12 +13,15 @@ defmodule PyroManiac.Template.Ash.SolidCollab do
         busy={commentsL4C9.busy()} onPost={commentsL4C9.onPost()}
         onSearch={commentsL4C9.onSearch()} ... />
 
+  With files, also `pendingFiles`, `onAttach` and `onRemoveFile`.
+
   `:comments` on a component without a composer (Timeline) is
   `createCommentEvents({resource, parent, rpc: "batchThread", channel,
   record})` with `items` and `busy`; `:activity` is
   `createActivity({resource, versions: {resource, rpc, source, named, mode,
-  actor, fields, actions}, comments: {resource, parent, rpc}, channel,
-  record})` (either may be null) with `items` and `busy`;
+  actor, fields, actions}, files: {rpc, id, files: [{field, action, id, at,
+  blob, name}]}, comments: {resource, parent, rpc}, channel, record})` (each
+  of versions, files and comments may be null) with `items` and `busy`;
   `:notifications` is `createNotifications({...,
   subjects: [{field: "batchId", route: "/batches/:id"}]})` with `items`,
   `busy`, `onRead` and `onReadAll`.
@@ -32,7 +35,9 @@ defmodule PyroManiac.Template.Ash.SolidCollab do
       {"post", "onPost"},
       {"edit", "onEdit"},
       {"delete", "onDelete"},
-      {"search", "onSearch"}
+      {"search", "onSearch"},
+      {"attach", "onAttach"},
+      {"remove_file", "onRemoveFile"}
     ],
     comment_events: [],
     activity: [],
@@ -48,7 +53,7 @@ defmodule PyroManiac.Template.Ash.SolidCollab do
     lines =
       ["const #{const} = #{fun}({"] ++ Enum.map(options, &"  #{&1},") ++ ["});"]
 
-    events = events(kind, typed)
+    events = events(kind, typed) ++ typing(kind, node)
 
     attrs =
       Enum.map(node.attrs, fn
@@ -90,6 +95,7 @@ defmodule PyroManiac.Template.Ash.SolidCollab do
          "resource: #{json(info.resource)}",
          "parent: #{json(info.parent)}",
          "rpc: #{json(info.rpc)}",
+         "attachments: #{json(Map.get(info, :attachments))}",
          "channel: #{json(SolidLive.channel(ctx))}",
          "record: () => #{ctx.ts.({:field, :string, typed, :id})}"
        ]}
@@ -111,6 +117,7 @@ defmodule PyroManiac.Template.Ash.SolidCollab do
        [
          "resource: #{json(info.resource)}",
          "versions: #{json(info.versions)}",
+         "files: #{json(info.files)}",
          "comments: #{json(info.comments)}",
          "channel: #{json(SolidLive.channel(ctx))}",
          "record: () => #{ctx.ts.({:field, :string, typed, :id})}"
@@ -148,6 +155,15 @@ defmodule PyroManiac.Template.Ash.SolidCollab do
 
     for {event, method} <- @events[kind], event in declared, do: {event, method}
   end
+
+  # A Comments with `typing`: the input in its composer (the DOM's `input`,
+  # which bubbles to its root) tells the others that the user writes.
+  defp typing(:comments, node) do
+    ir = Pyro.Component.Info.ir(node.module)
+    if Enum.any?(ir.props, &(&1.name == :typing)), do: [{"input", "onInput"}], else: []
+  end
+
+  defp typing(_kind, _node), do: []
 
   defp json(value), do: Jason.encode!(value)
 

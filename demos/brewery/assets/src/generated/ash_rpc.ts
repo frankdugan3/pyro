@@ -1073,6 +1073,7 @@ export type BatchMoveCardInput = {
   kanbanPriority?: string | null;
   targetId?: UUID | null;
   placement?: "after" | "before" | "last";
+  expectedVersion?: number | null;
 };
 
 
@@ -2951,6 +2952,8 @@ export type CreateCellarTaskInput = {
   assigneeId?: UUID | null;
   tankId?: UUID | null;
   dueOn?: AshDate | null;
+  startsAt?: UtcDateTime | null;
+  endsAt?: UtcDateTime | null;
   priority?: "high" | "low" | "normal" | "urgent";
 };
 
@@ -3295,6 +3298,89 @@ export async function validateListCellarTasks(
 }
 
 
+export type CellarTaskScheduleInput = {
+  startsAt?: UtcDateTime | null;
+  endsAt?: UtcDateTime | null;
+};
+
+
+type CellarTaskScheduleSchema = Omit<CellarTaskResourceSchema, '__primitiveFields' | 'assignee' | 'stage' | 'tank'> & {
+  __primitiveFields: Exclude<CellarTaskResourceSchema["__primitiveFields"], 'assignee' | 'stage' | 'tank'>;
+};
+
+
+export type CellarTaskScheduleFields = UnifiedFieldSelection<CellarTaskScheduleSchema, false, false>[];
+
+export type InferCellarTaskScheduleResult<
+  Fields extends CellarTaskScheduleFields | undefined,
+> = InferResult<CellarTaskScheduleSchema, Fields>;
+
+export type CellarTaskScheduleResult<Fields extends CellarTaskScheduleFields | undefined = undefined> = | { success: true; data: InferCellarTaskScheduleResult<Fields>; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Update an existing CellarTask
+ *
+ * @ashActionType :update
+ */
+export async function cellarTaskSchedule<Fields extends CellarTaskScheduleFields | undefined = undefined>(
+  config: {
+  tenant?: string;
+  identity: UUID;
+  input?: CellarTaskScheduleInput;
+  fields?: Fields;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<CellarTaskScheduleResult<Fields extends undefined ? [] : Fields>> {
+  const payload = {
+    action: "cellar_task_schedule",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    identity: config.identity,
+    input: config.input,
+    ...(config.fields !== undefined && { fields: config.fields })
+  };
+
+  return executeActionRpcRequest<CellarTaskScheduleResult<Fields extends undefined ? [] : Fields>>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Update an existing CellarTask
+ *
+ * @ashActionType :update
+ * @validation true
+ */
+export async function validateCellarTaskSchedule(
+  config: {
+  tenant?: string;
+  identity: UUID | string;
+  input?: CellarTaskScheduleInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "cellar_task_schedule",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    identity: config.identity,
+    input: config.input
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
 export type UpdateCellarTaskInput = {
   title?: string;
   description?: string | null;
@@ -3302,6 +3388,8 @@ export type UpdateCellarTaskInput = {
   assigneeId?: UUID | null;
   tankId?: UUID | null;
   dueOn?: AshDate | null;
+  startsAt?: UtcDateTime | null;
+  endsAt?: UtcDateTime | null;
   priority?: "high" | "low" | "normal" | "urgent";
 };
 
@@ -3388,11 +3476,13 @@ export type CreateCommentInput = {
   mentions?: Array<UUID>;
   parentId?: UUID | null;
   batchId?: UUID | null;
+  shipmentId?: UUID | null;
+  filesBlobIds?: Array<UUID> | null;
 };
 
 
-type CreateCommentSchema = Omit<CommentResourceSchema, '__primitiveFields' | 'author' | 'batch' | 'parent'> & {
-  __primitiveFields: Exclude<CommentResourceSchema["__primitiveFields"], 'author' | 'batch' | 'parent'>;
+type CreateCommentSchema = Omit<CommentResourceSchema, '__primitiveFields' | 'author' | 'batch' | 'files' | 'parent' | 'shipment'> & {
+  __primitiveFields: Exclude<CommentResourceSchema["__primitiveFields"], 'author' | 'batch' | 'files' | 'parent' | 'shipment'>;
 };
 
 
@@ -3465,8 +3555,8 @@ export async function validateCreateComment(
 
 
 
-type CommentDeleteSchema = Omit<CommentResourceSchema, '__primitiveFields' | 'author' | 'batch' | 'parent'> & {
-  __primitiveFields: Exclude<CommentResourceSchema["__primitiveFields"], 'author' | 'batch' | 'parent'>;
+type CommentDeleteSchema = Omit<CommentResourceSchema, '__primitiveFields' | 'author' | 'batch' | 'files' | 'parent' | 'shipment'> & {
+  __primitiveFields: Exclude<CommentResourceSchema["__primitiveFields"], 'author' | 'batch' | 'files' | 'parent' | 'shipment'>;
 };
 
 
@@ -3544,8 +3634,8 @@ export type CommentEditInput = {
 };
 
 
-type CommentEditSchema = Omit<CommentResourceSchema, '__primitiveFields' | 'author' | 'batch' | 'parent'> & {
-  __primitiveFields: Exclude<CommentResourceSchema["__primitiveFields"], 'author' | 'batch' | 'parent'>;
+type CommentEditSchema = Omit<CommentResourceSchema, '__primitiveFields' | 'author' | 'batch' | 'files' | 'parent' | 'shipment'> & {
+  __primitiveFields: Exclude<CommentResourceSchema["__primitiveFields"], 'author' | 'batch' | 'files' | 'parent' | 'shipment'>;
 };
 
 
@@ -3694,8 +3784,15 @@ export async function validateCommentPeople(
 
 
 
-type ListCommentsSchema = Omit<CommentResourceSchema, '__primitiveFields' | 'author' | 'batch' | 'parent'> & {
-  __primitiveFields: Exclude<CommentResourceSchema["__primitiveFields"], 'author' | 'batch' | 'parent'>;
+type ListCommentsSchemaFiles = Omit<StorageAttachmentResourceSchema, '__primitiveFields' | 'comment' | 'exportFile' | 'recipe' | 'blob'> & {
+  __primitiveFields: Exclude<StorageAttachmentResourceSchema["__primitiveFields"], 'comment' | 'exportFile' | 'recipe' | 'blob'>;
+  blob: { __type: "Relationship"; __resource: StorageBlobAttributesOnlySchema; };
+};
+
+
+type ListCommentsSchema = Omit<CommentResourceSchema, '__primitiveFields' | 'author' | 'batch' | 'parent' | 'shipment' | 'files'> & {
+  __primitiveFields: Exclude<CommentResourceSchema["__primitiveFields"], 'author' | 'batch' | 'parent' | 'shipment' | 'files'>;
+  files: { __type: "Relationship"; __array: true; __resource: ListCommentsSchemaFiles; };
 };
 
 
@@ -3787,8 +3884,15 @@ export async function validateListComments(
 
 
 
-type CommentThreadSchema = Omit<CommentResourceSchema, '__primitiveFields' | 'author' | 'batch' | 'parent'> & {
-  __primitiveFields: Exclude<CommentResourceSchema["__primitiveFields"], 'author' | 'batch' | 'parent'>;
+type CommentThreadSchemaFiles = Omit<StorageAttachmentResourceSchema, '__primitiveFields' | 'comment' | 'exportFile' | 'recipe' | 'blob'> & {
+  __primitiveFields: Exclude<StorageAttachmentResourceSchema["__primitiveFields"], 'comment' | 'exportFile' | 'recipe' | 'blob'>;
+  blob: { __type: "Relationship"; __resource: StorageBlobAttributesOnlySchema; };
+};
+
+
+type CommentThreadSchema = Omit<CommentResourceSchema, '__primitiveFields' | 'author' | 'batch' | 'parent' | 'shipment' | 'files'> & {
+  __primitiveFields: Exclude<CommentResourceSchema["__primitiveFields"], 'author' | 'batch' | 'parent' | 'shipment' | 'files'>;
+  files: { __type: "Relationship"; __array: true; __resource: CommentThreadSchemaFiles; };
 };
 
 
@@ -4024,9 +4128,83 @@ export async function validateDestroyCustomer(
 }
 
 
+export type AggregateReadCustomersInput = {
+  input?: Record<string, any> | null;
+  filter?: Record<string, any> | null;
+  measures: Array<{name: string, kind: string, field?: string | null, rows?: string | null, columns?: string | null, read?: string | null, period?: string | null, periods?: number | null, filter?: Record<string, any> | null}>;
+};
 
-type ListCustomersSchemaShipments = Omit<ShipmentResourceSchema, '__primitiveFields' | 'customer' | 'lines' | 'transitions'> & {
-  __primitiveFields: Exclude<ShipmentResourceSchema["__primitiveFields"], 'customer' | 'lines' | 'transitions'>;
+export type AggregateReadCustomersFields = UnifiedFieldSelection<{points: { __array: true; measure: string, row: string | null, rowLabel: string | null, column: string | null, columnLabel: string | null, value: number | null, __type: "TypedMap", __primitiveFields: "measure" | "row" | "rowLabel" | "column" | "columnLabel" | "value" }, __type: "TypedMap", __primitiveFields: never}>[];
+
+export type InferAggregateReadCustomersResult<
+  Fields extends AggregateReadCustomersFields | undefined,
+> = InferResult<{points: { __array: true; measure: string, row: string | null, rowLabel: string | null, column: string | null, columnLabel: string | null, value: number | null, __type: "TypedMap", __primitiveFields: "measure" | "row" | "rowLabel" | "column" | "columnLabel" | "value" }, __type: "TypedMap", __primitiveFields: never}, Fields>;
+
+export type AggregateReadCustomersResult<Fields extends AggregateReadCustomersFields | undefined = undefined> = | { success: true; data: InferAggregateReadCustomersResult<Fields>; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * The aggregates of `read` (PyroManiac.Aggregate).
+ *
+ * @ashActionType :action
+ */
+export async function aggregateReadCustomers<Fields extends AggregateReadCustomersFields | undefined = undefined>(
+  config: {
+  tenant?: string;
+  input: AggregateReadCustomersInput;
+  fields: Fields;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<AggregateReadCustomersResult<Fields extends undefined ? [] : Fields>> {
+  const payload = {
+    action: "aggregate_read_customers",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input,
+    ...(config.fields !== undefined && { fields: config.fields })
+  };
+
+  return executeActionRpcRequest<AggregateReadCustomersResult<Fields extends undefined ? [] : Fields>>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: The aggregates of `read` (PyroManiac.Aggregate).
+ *
+ * @ashActionType :action
+ * @validation true
+ */
+export async function validateAggregateReadCustomers(
+  config: {
+  tenant?: string;
+  input: AggregateReadCustomersInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "aggregate_read_customers",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
+
+type ListCustomersSchemaShipments = Omit<ShipmentResourceSchema, '__primitiveFields' | 'comments' | 'customer' | 'lines' | 'transitions'> & {
+  __primitiveFields: Exclude<ShipmentResourceSchema["__primitiveFields"], 'comments' | 'customer' | 'lines' | 'transitions'>;
 };
 
 
@@ -4988,6 +5166,7 @@ export type ImportCreateIngredientsInput = {
   rows?: Array<Record<string, any>> | null;
   mode: string;
   file?: string | null;
+  upsert?: boolean;
 };
 
 export type ImportCreateIngredientsFields = UnifiedFieldSelection<{total: number, ok: number, cells: Array<Array<string>> | null, errors: { __array: true; row: number, message: string, __type: "TypedMap", __primitiveFields: "row" | "message" }, __type: "TypedMap", __primitiveFields: "total" | "ok" | "cells"}>[];
@@ -5831,8 +6010,8 @@ export async function validateNotificationMarkAllRead(
 
 
 
-type NotificationMarkReadSchema = Omit<NotificationResourceSchema, '__primitiveFields' | 'batch' | 'recipient'> & {
-  __primitiveFields: Exclude<NotificationResourceSchema["__primitiveFields"], 'batch' | 'recipient'>;
+type NotificationMarkReadSchema = Omit<NotificationResourceSchema, '__primitiveFields' | 'batch' | 'recipient' | 'shipment'> & {
+  __primitiveFields: Exclude<NotificationResourceSchema["__primitiveFields"], 'batch' | 'recipient' | 'shipment'>;
 };
 
 
@@ -5905,8 +6084,8 @@ export async function validateNotificationMarkRead(
 
 
 
-type NotificationUnreadSchema = Omit<NotificationResourceSchema, '__primitiveFields' | 'batch' | 'recipient'> & {
-  __primitiveFields: Exclude<NotificationResourceSchema["__primitiveFields"], 'batch' | 'recipient'>;
+type NotificationUnreadSchema = Omit<NotificationResourceSchema, '__primitiveFields' | 'batch' | 'recipient' | 'shipment'> & {
+  __primitiveFields: Exclude<NotificationResourceSchema["__primitiveFields"], 'batch' | 'recipient' | 'shipment'>;
 };
 
 
@@ -7269,8 +7448,8 @@ type ListRecipesSchemaBatches = Omit<BatchResourceSchema, '__primitiveFields' | 
 
 
 
-type ListRecipesSchemaPhotos = Omit<StorageAttachmentResourceSchema, '__primitiveFields' | 'exportFile' | 'recipe' | 'blob'> & {
-  __primitiveFields: Exclude<StorageAttachmentResourceSchema["__primitiveFields"], 'exportFile' | 'recipe' | 'blob'>;
+type ListRecipesSchemaPhotos = Omit<StorageAttachmentResourceSchema, '__primitiveFields' | 'comment' | 'exportFile' | 'recipe' | 'blob'> & {
+  __primitiveFields: Exclude<StorageAttachmentResourceSchema["__primitiveFields"], 'comment' | 'exportFile' | 'recipe' | 'blob'>;
   blob: { __type: "Relationship"; __resource: StorageBlobAttributesOnlySchema; };
 };
 
@@ -7779,6 +7958,90 @@ export async function validateDestroyRecipeIngredient(
 }
 
 
+export type RecipeIngredientMoveInput = {
+  recipeId?: UUID;
+  targetId?: UUID | null;
+  placement?: "after" | "before" | "last";
+};
+
+
+type RecipeIngredientMoveSchema = Omit<RecipeIngredientResourceSchema, '__primitiveFields' | 'ingredient' | 'recipe'> & {
+  __primitiveFields: Exclude<RecipeIngredientResourceSchema["__primitiveFields"], 'ingredient' | 'recipe'>;
+};
+
+
+export type RecipeIngredientMoveFields = UnifiedFieldSelection<RecipeIngredientMoveSchema, false, false>[];
+
+export type InferRecipeIngredientMoveResult<
+  Fields extends RecipeIngredientMoveFields | undefined,
+> = InferResult<RecipeIngredientMoveSchema, Fields>;
+
+export type RecipeIngredientMoveResult<Fields extends RecipeIngredientMoveFields | undefined = undefined> = | { success: true; data: InferRecipeIngredientMoveResult<Fields>; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Update an existing RecipeIngredient
+ *
+ * @ashActionType :update
+ */
+export async function recipeIngredientMove<Fields extends RecipeIngredientMoveFields | undefined = undefined>(
+  config: {
+  tenant?: string;
+  identity: UUID;
+  input?: RecipeIngredientMoveInput;
+  fields?: Fields;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<RecipeIngredientMoveResult<Fields extends undefined ? [] : Fields>> {
+  const payload = {
+    action: "recipe_ingredient_move",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    identity: config.identity,
+    input: config.input,
+    ...(config.fields !== undefined && { fields: config.fields })
+  };
+
+  return executeActionRpcRequest<RecipeIngredientMoveResult<Fields extends undefined ? [] : Fields>>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Update an existing RecipeIngredient
+ *
+ * @ashActionType :update
+ * @validation true
+ */
+export async function validateRecipeIngredientMove(
+  config: {
+  tenant?: string;
+  identity: UUID | string;
+  input?: RecipeIngredientMoveInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "recipe_ingredient_move",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    identity: config.identity,
+    input: config.input
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
 
 type ListRecipeIngredientsSchemaIngredient = Omit<IngredientResourceSchema, '__primitiveFields' | 'category' | 'supplier'> & {
   __primitiveFields: Exclude<IngredientResourceSchema["__primitiveFields"], 'category' | 'supplier'>;
@@ -7987,8 +8250,8 @@ export async function validateUpdateRecipeIngredient(
 
 
 
-type ShipmentApproveSchema = Omit<ShipmentResourceSchema, '__primitiveFields' | 'customer' | 'lines' | 'transitions'> & {
-  __primitiveFields: Exclude<ShipmentResourceSchema["__primitiveFields"], 'customer' | 'lines' | 'transitions'>;
+type ShipmentApproveSchema = Omit<ShipmentResourceSchema, '__primitiveFields' | 'comments' | 'customer' | 'lines' | 'transitions'> & {
+  __primitiveFields: Exclude<ShipmentResourceSchema["__primitiveFields"], 'comments' | 'customer' | 'lines' | 'transitions'>;
 };
 
 
@@ -8088,8 +8351,8 @@ type CreateShipmentSchemaLines = Omit<ShipmentLineResourceSchema, '__primitiveFi
 };
 
 
-type CreateShipmentSchema = Omit<ShipmentResourceSchema, '__primitiveFields' | 'transitions' | 'customer' | 'lines'> & {
-  __primitiveFields: Exclude<ShipmentResourceSchema["__primitiveFields"], 'transitions' | 'customer' | 'lines'>;
+type CreateShipmentSchema = Omit<ShipmentResourceSchema, '__primitiveFields' | 'comments' | 'transitions' | 'customer' | 'lines'> & {
+  __primitiveFields: Exclude<ShipmentResourceSchema["__primitiveFields"], 'comments' | 'transitions' | 'customer' | 'lines'>;
   customer: { __type: "Relationship"; __resource: CreateShipmentSchemaCustomer; };
   lines: { __type: "Relationship"; __array: true; __resource: CreateShipmentSchemaLines; };
 };
@@ -8164,8 +8427,8 @@ export async function validateCreateShipment(
 
 
 
-type ShipmentDeliverSchema = Omit<ShipmentResourceSchema, '__primitiveFields' | 'customer' | 'lines' | 'transitions'> & {
-  __primitiveFields: Exclude<ShipmentResourceSchema["__primitiveFields"], 'customer' | 'lines' | 'transitions'>;
+type ShipmentDeliverSchema = Omit<ShipmentResourceSchema, '__primitiveFields' | 'comments' | 'customer' | 'lines' | 'transitions'> & {
+  __primitiveFields: Exclude<ShipmentResourceSchema["__primitiveFields"], 'comments' | 'customer' | 'lines' | 'transitions'>;
 };
 
 
@@ -8389,8 +8652,8 @@ type ListShipmentsSchemaLines = Omit<ShipmentLineResourceSchema, '__primitiveFie
 };
 
 
-type ListShipmentsSchema = Omit<ShipmentResourceSchema, '__primitiveFields' | 'customer' | 'lines' | 'transitions'> & {
-  __primitiveFields: Exclude<ShipmentResourceSchema["__primitiveFields"], 'customer' | 'lines' | 'transitions'>;
+type ListShipmentsSchema = Omit<ShipmentResourceSchema, '__primitiveFields' | 'comments' | 'customer' | 'lines' | 'transitions'> & {
+  __primitiveFields: Exclude<ShipmentResourceSchema["__primitiveFields"], 'comments' | 'customer' | 'lines' | 'transitions'>;
   customer: { __type: "Relationship"; __resource: ListShipmentsSchemaCustomer; };
   lines: { __type: "Relationship"; __array: true; __resource: ListShipmentsSchemaLines; };
   transitions: { __type: "Relationship"; __array: true; __resource: ShipmentTransitionAttributesOnlySchema; };
@@ -8499,8 +8762,8 @@ export async function validateListShipments(
 
 
 
-type ShipmentRejectSchema = Omit<ShipmentResourceSchema, '__primitiveFields' | 'customer' | 'lines' | 'transitions'> & {
-  __primitiveFields: Exclude<ShipmentResourceSchema["__primitiveFields"], 'customer' | 'lines' | 'transitions'>;
+type ShipmentRejectSchema = Omit<ShipmentResourceSchema, '__primitiveFields' | 'comments' | 'customer' | 'lines' | 'transitions'> & {
+  __primitiveFields: Exclude<ShipmentResourceSchema["__primitiveFields"], 'comments' | 'customer' | 'lines' | 'transitions'>;
 };
 
 
@@ -8573,8 +8836,8 @@ export async function validateShipmentReject(
 
 
 
-type ShipmentShipSchema = Omit<ShipmentResourceSchema, '__primitiveFields' | 'customer' | 'lines' | 'transitions'> & {
-  __primitiveFields: Exclude<ShipmentResourceSchema["__primitiveFields"], 'customer' | 'lines' | 'transitions'>;
+type ShipmentShipSchema = Omit<ShipmentResourceSchema, '__primitiveFields' | 'comments' | 'customer' | 'lines' | 'transitions'> & {
+  __primitiveFields: Exclude<ShipmentResourceSchema["__primitiveFields"], 'comments' | 'customer' | 'lines' | 'transitions'>;
 };
 
 
@@ -8647,8 +8910,8 @@ export async function validateShipmentShip(
 
 
 
-type ShipmentSubmitSchema = Omit<ShipmentResourceSchema, '__primitiveFields' | 'customer' | 'lines' | 'transitions'> & {
-  __primitiveFields: Exclude<ShipmentResourceSchema["__primitiveFields"], 'customer' | 'lines' | 'transitions'>;
+type ShipmentSubmitSchema = Omit<ShipmentResourceSchema, '__primitiveFields' | 'comments' | 'customer' | 'lines' | 'transitions'> & {
+  __primitiveFields: Exclude<ShipmentResourceSchema["__primitiveFields"], 'comments' | 'customer' | 'lines' | 'transitions'>;
 };
 
 
@@ -8748,8 +9011,8 @@ type UpdateShipmentSchemaLines = Omit<ShipmentLineResourceSchema, '__primitiveFi
 };
 
 
-type UpdateShipmentSchema = Omit<ShipmentResourceSchema, '__primitiveFields' | 'transitions' | 'customer' | 'lines'> & {
-  __primitiveFields: Exclude<ShipmentResourceSchema["__primitiveFields"], 'transitions' | 'customer' | 'lines'>;
+type UpdateShipmentSchema = Omit<ShipmentResourceSchema, '__primitiveFields' | 'comments' | 'transitions' | 'customer' | 'lines'> & {
+  __primitiveFields: Exclude<ShipmentResourceSchema["__primitiveFields"], 'comments' | 'transitions' | 'customer' | 'lines'>;
   customer: { __type: "Relationship"; __resource: UpdateShipmentSchemaCustomer; };
   lines: { __type: "Relationship"; __array: true; __resource: UpdateShipmentSchemaLines; };
 };
@@ -9322,6 +9585,80 @@ export async function validateStaffMemberDeactivate(
 }
 
 
+export type AggregateTeamStaffInput = {
+  input?: Record<string, any> | null;
+  filter?: Record<string, any> | null;
+  measures: Array<{name: string, kind: string, field?: string | null, rows?: string | null, columns?: string | null, read?: string | null, period?: string | null, periods?: number | null, filter?: Record<string, any> | null}>;
+};
+
+export type AggregateTeamStaffFields = UnifiedFieldSelection<{points: { __array: true; measure: string, row: string | null, rowLabel: string | null, column: string | null, columnLabel: string | null, value: number | null, __type: "TypedMap", __primitiveFields: "measure" | "row" | "rowLabel" | "column" | "columnLabel" | "value" }, __type: "TypedMap", __primitiveFields: never}>[];
+
+export type InferAggregateTeamStaffResult<
+  Fields extends AggregateTeamStaffFields | undefined,
+> = InferResult<{points: { __array: true; measure: string, row: string | null, rowLabel: string | null, column: string | null, columnLabel: string | null, value: number | null, __type: "TypedMap", __primitiveFields: "measure" | "row" | "rowLabel" | "column" | "columnLabel" | "value" }, __type: "TypedMap", __primitiveFields: never}, Fields>;
+
+export type AggregateTeamStaffResult<Fields extends AggregateTeamStaffFields | undefined = undefined> = | { success: true; data: InferAggregateTeamStaffResult<Fields>; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * The aggregates of `team` (PyroManiac.Aggregate).
+ *
+ * @ashActionType :action
+ */
+export async function aggregateTeamStaff<Fields extends AggregateTeamStaffFields | undefined = undefined>(
+  config: {
+  tenant?: string;
+  input: AggregateTeamStaffInput;
+  fields: Fields;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<AggregateTeamStaffResult<Fields extends undefined ? [] : Fields>> {
+  const payload = {
+    action: "aggregate_team_staff",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input,
+    ...(config.fields !== undefined && { fields: config.fields })
+  };
+
+  return executeActionRpcRequest<AggregateTeamStaffResult<Fields extends undefined ? [] : Fields>>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: The aggregates of `team` (PyroManiac.Aggregate).
+ *
+ * @ashActionType :action
+ * @validation true
+ */
+export async function validateAggregateTeamStaff(
+  config: {
+  tenant?: string;
+  input: AggregateTeamStaffInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "aggregate_team_staff",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
 
 type ListStaffSchemaBatches = Omit<BatchResourceSchema, '__primitiveFields' | 'brewer' | 'comments' | 'qualityTests' | 'recipe' | 'tank'> & {
   __primitiveFields: Exclude<BatchResourceSchema["__primitiveFields"], 'brewer' | 'comments' | 'qualityTests' | 'recipe' | 'tank'>;
@@ -9425,6 +9762,120 @@ export async function validateListStaff(
 ): Promise<ValidationResult> {
   const payload = {
     action: "list_staff",
+    ...(config.tenant !== undefined && { tenant: config.tenant })
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
+
+type StaffMemberTeamSchemaBatches = Omit<BatchResourceSchema, '__primitiveFields' | 'brewer' | 'comments' | 'qualityTests' | 'recipe' | 'tank'> & {
+  __primitiveFields: Exclude<BatchResourceSchema["__primitiveFields"], 'brewer' | 'comments' | 'qualityTests' | 'recipe' | 'tank'>;
+};
+
+
+type StaffMemberTeamSchema = Omit<StaffResourceSchema, '__primitiveFields' | 'batches' | 'user'> & {
+  __primitiveFields: Exclude<StaffResourceSchema["__primitiveFields"], 'batches' | 'user'>;
+  batches: { __type: "Relationship"; __array: true; __resource: StaffMemberTeamSchemaBatches; };
+  user: { __type: "Relationship"; __resource: UserAttributesOnlySchema | null; };
+};
+
+
+export type StaffMemberTeamFields = UnifiedFieldSelection<StaffMemberTeamSchema>[];
+
+
+export type InferStaffMemberTeamResult<
+  Fields extends StaffMemberTeamFields | undefined,
+  Page extends StaffMemberTeamConfig["page"] = undefined
+> = ConditionalPaginatedResultMixed<Page, Array<InferResult<StaffMemberTeamSchema, Fields>>, {
+  results: Array<InferResult<StaffMemberTeamSchema, Fields>>;
+  hasMore: boolean;
+  limit: number;
+  offset: number;
+  count?: number | null;
+  type: "offset";
+}, {
+  results: Array<InferResult<StaffMemberTeamSchema, Fields>>;
+  hasMore: boolean;
+  limit: number;
+  after: string | null;
+  before: string | null;
+  previousPage: string | null;
+  nextPage: string | null;
+  count?: number | null;
+  type: "keyset";
+}>;
+
+export type StaffMemberTeamConfig = {
+  tenant?: string;
+  fields: StaffMemberTeamFields;
+  filter?: StaffFilterInput;
+  sort?: SortString<StaffSortField> | SortString<StaffSortField>[];
+  page?: (
+    {
+      limit?: number;
+      offset?: number;
+      count?: boolean;
+    } | {
+      limit?: number;
+      after?: string;
+      before?: string;
+    }
+  );
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+};
+
+export type StaffMemberTeamResult<Fields extends StaffMemberTeamFields, Page extends StaffMemberTeamConfig["page"] = undefined> = | { success: true; data: InferStaffMemberTeamResult<Fields, Page>; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Read Staff records
+ *
+ * @ashActionType :read
+ */
+export async function staffMemberTeam<Fields extends StaffMemberTeamFields, Config extends StaffMemberTeamConfig = StaffMemberTeamConfig>(
+  config: Config & { fields: Fields }
+): Promise<StaffMemberTeamResult<Fields, Config["page"]>> {
+  const payload = {
+    action: "staff_member_team",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    ...(config.fields !== undefined && { fields: config.fields }),
+    ...(config.filter && { filter: config.filter }),
+    ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
+    ...(config.page && { page: config.page })
+  };
+
+  return executeActionRpcRequest<StaffMemberTeamResult<Fields, Config["page"]>>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Read Staff records
+ *
+ * @ashActionType :read
+ * @validation true
+ */
+export async function validateStaffMemberTeam(
+  config: {
+  tenant?: string;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "staff_member_team",
     ...(config.tenant !== undefined && { tenant: config.tenant })
   };
 
@@ -9660,6 +10111,80 @@ export async function validateDestroySupplier(
     action: "destroy_supplier",
     ...(config.tenant !== undefined && { tenant: config.tenant }),
     identity: config.identity
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
+export type AggregateReadSuppliersInput = {
+  input?: Record<string, any> | null;
+  filter?: Record<string, any> | null;
+  measures: Array<{name: string, kind: string, field?: string | null, rows?: string | null, columns?: string | null, read?: string | null, period?: string | null, periods?: number | null, filter?: Record<string, any> | null}>;
+};
+
+export type AggregateReadSuppliersFields = UnifiedFieldSelection<{points: { __array: true; measure: string, row: string | null, rowLabel: string | null, column: string | null, columnLabel: string | null, value: number | null, __type: "TypedMap", __primitiveFields: "measure" | "row" | "rowLabel" | "column" | "columnLabel" | "value" }, __type: "TypedMap", __primitiveFields: never}>[];
+
+export type InferAggregateReadSuppliersResult<
+  Fields extends AggregateReadSuppliersFields | undefined,
+> = InferResult<{points: { __array: true; measure: string, row: string | null, rowLabel: string | null, column: string | null, columnLabel: string | null, value: number | null, __type: "TypedMap", __primitiveFields: "measure" | "row" | "rowLabel" | "column" | "columnLabel" | "value" }, __type: "TypedMap", __primitiveFields: never}, Fields>;
+
+export type AggregateReadSuppliersResult<Fields extends AggregateReadSuppliersFields | undefined = undefined> = | { success: true; data: InferAggregateReadSuppliersResult<Fields>; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * The aggregates of `read` (PyroManiac.Aggregate).
+ *
+ * @ashActionType :action
+ */
+export async function aggregateReadSuppliers<Fields extends AggregateReadSuppliersFields | undefined = undefined>(
+  config: {
+  tenant?: string;
+  input: AggregateReadSuppliersInput;
+  fields: Fields;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<AggregateReadSuppliersResult<Fields extends undefined ? [] : Fields>> {
+  const payload = {
+    action: "aggregate_read_suppliers",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input,
+    ...(config.fields !== undefined && { fields: config.fields })
+  };
+
+  return executeActionRpcRequest<AggregateReadSuppliersResult<Fields extends undefined ? [] : Fields>>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: The aggregates of `read` (PyroManiac.Aggregate).
+ *
+ * @ashActionType :action
+ * @validation true
+ */
+export async function validateAggregateReadSuppliers(
+  config: {
+  tenant?: string;
+  input: AggregateReadSuppliersInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "aggregate_read_suppliers",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
   };
 
   return executeValidationRpcRequest<ValidationResult>(
@@ -10077,6 +10602,80 @@ export async function validateTankMarkAvailable(
     action: "tank_mark_available",
     ...(config.tenant !== undefined && { tenant: config.tenant }),
     identity: config.identity
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
+export type AggregateReadTanksInput = {
+  input?: Record<string, any> | null;
+  filter?: Record<string, any> | null;
+  measures: Array<{name: string, kind: string, field?: string | null, rows?: string | null, columns?: string | null, read?: string | null, period?: string | null, periods?: number | null, filter?: Record<string, any> | null}>;
+};
+
+export type AggregateReadTanksFields = UnifiedFieldSelection<{points: { __array: true; measure: string, row: string | null, rowLabel: string | null, column: string | null, columnLabel: string | null, value: number | null, __type: "TypedMap", __primitiveFields: "measure" | "row" | "rowLabel" | "column" | "columnLabel" | "value" }, __type: "TypedMap", __primitiveFields: never}>[];
+
+export type InferAggregateReadTanksResult<
+  Fields extends AggregateReadTanksFields | undefined,
+> = InferResult<{points: { __array: true; measure: string, row: string | null, rowLabel: string | null, column: string | null, columnLabel: string | null, value: number | null, __type: "TypedMap", __primitiveFields: "measure" | "row" | "rowLabel" | "column" | "columnLabel" | "value" }, __type: "TypedMap", __primitiveFields: never}, Fields>;
+
+export type AggregateReadTanksResult<Fields extends AggregateReadTanksFields | undefined = undefined> = | { success: true; data: InferAggregateReadTanksResult<Fields>; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * The aggregates of `read` (PyroManiac.Aggregate).
+ *
+ * @ashActionType :action
+ */
+export async function aggregateReadTanks<Fields extends AggregateReadTanksFields | undefined = undefined>(
+  config: {
+  tenant?: string;
+  input: AggregateReadTanksInput;
+  fields: Fields;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<AggregateReadTanksResult<Fields extends undefined ? [] : Fields>> {
+  const payload = {
+    action: "aggregate_read_tanks",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input,
+    ...(config.fields !== undefined && { fields: config.fields })
+  };
+
+  return executeActionRpcRequest<AggregateReadTanksResult<Fields extends undefined ? [] : Fields>>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: The aggregates of `read` (PyroManiac.Aggregate).
+ *
+ * @ashActionType :action
+ * @validation true
+ */
+export async function validateAggregateReadTanks(
+  config: {
+  tenant?: string;
+  input: AggregateReadTanksInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "aggregate_read_tanks",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
   };
 
   return executeValidationRpcRequest<ValidationResult>(

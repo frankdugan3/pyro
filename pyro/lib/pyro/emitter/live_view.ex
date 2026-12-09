@@ -949,7 +949,7 @@ defmodule Pyro.Emitter.LiveView do
       end
 
     kind = if h.private?, do: "defp", else: "def"
-    "#{doc}#{kind} #{h.name}(#{args}) do\n#{Lower.elixir(h.typed)}\nend"
+    "#{doc}#{kind} #{h.name}(#{args}) do\n#{Lower.elixir(h.typed, value: true)}\nend"
   end
 
   # `<Lib>.Live.Functions`: the Expr functions (`Pyro.Expr.Function`) that
@@ -1307,7 +1307,21 @@ defmodule Pyro.Emitter.LiveView do
 
   # Markup -------------------------------------------------------------------------
 
-  # Each node prints as `{:inline, text}` or `{:block, lines}`.
+  # Each node prints as `{:inline, text}` or `{:block, lines}`. In a
+  # `:no-format` element (`verbatim`), the nodes print as one "line" with
+  # the content's whitespace as written: a block's lines break only in its
+  # tags (`lines/2` indents the line breaks in the text for the heredoc).
+  defp nodes(list, %{verbatim: true} = ctx) do
+    [
+      Enum.map_join(list, fn node ->
+        case node(node, ctx) do
+          {:inline, t} -> t
+          {:block, lines} -> Enum.join(lines, "\n")
+        end
+      end)
+    ]
+  end
+
   defp nodes(list, ctx) do
     list
     |> Enum.map(&node(&1, ctx))
@@ -1325,6 +1339,7 @@ defmodule Pyro.Emitter.LiveView do
         end)
   end
 
+  defp node(%Text{text: t}, %{verbatim: true}), do: {:inline, t}
   defp node(%Text{text: t}, _ctx), do: {:inline, String.replace(t, ~r/\s+/, " ")}
   defp node(%Pyro.Template.Comment{}, _ctx), do: {:inline, ""}
   defp node(%Expr{typed: typed}, _ctx), do: {:inline, "{" <> Lower.elixir(typed) <> "}"}
@@ -1364,6 +1379,13 @@ defmodule Pyro.Emitter.LiveView do
        when is_struct(then, Element) or is_struct(then, Component) or
               is_struct(then, FragmentCall),
        do: node_with(then, [":if={#{Lower.elixir_condition(c.typed)}}"], handled(ctx, c.typed))
+
+  # In a `:no-format` element, the branches go on the line of the text.
+  defp node(%If{condition: c, then: then, else: else_}, %{verbatim: true} = ctx) do
+    [yes] = nodes([then], handled(ctx, c.typed))
+    no = if else_, do: "<% else %>" <> hd(nodes([else_], %{ctx | root: root_for_else(ctx)}))
+    {:inline, "<%= if #{Lower.elixir_condition(c.typed)} do %>#{yes}#{no}<% end %>"}
+  end
 
   defp node(%If{condition: c, then: then, else: else_}, ctx) do
     yes = nodes([then], handled(ctx, c.typed))
@@ -1614,11 +1636,28 @@ defmodule Pyro.Emitter.LiveView do
         end) ++
         stream_container_attrs(el, ctx) ++
         event_attrs(el, ctx) ++
-        hook_args(el) ++ if(root?, do: root_attrs(ctx.component, ctx.lib), else: [])
+        hook_args(el) ++
+        if(root?, do: root_attrs(ctx.component, ctx.lib), else: []) ++
+        if(el.no_format, do: ["phx-no-format"], else: [])
 
-    children = nodes(el.children, %{ctx | root: nil})
+    # `:no-format`: the content as written, and `phx-no-format` keeps it so
+    # under `mix format`.
+    verbatim? = el.no_format or Map.get(ctx, :verbatim, false)
+    children = nodes(el.children, %{ctx | root: nil} |> Map.put(:verbatim, verbatim?))
+    void? = el.tag in ~w(area base br col embed hr img input link meta source track wbr)
 
     case Enum.find(el.attrs, &match?(%Attr{name: "value", value: %Expr{}}, &1)) do
+      _ when verbatim? and void? ->
+        {:block, [open_tag(tag, attrs, true)]}
+
+      _ when verbatim? ->
+        {:block, [open_tag(tag, attrs, false) <> Enum.join(children) <> "</#{tag}>"]}
+
+      # An empty `<.dynamic_tag />` renders `<span ... />`, which HTML reads
+      # as an open tag that takes the next elements in: it keeps its close.
+      _ when el.dynamic_tag != nil and children == [] ->
+        {:block, String.split(open_tag(tag, attrs, false) <> "</#{tag}>", "\n")}
+
       # A textarea's text, right after its tag, as `core_components` writes
       # it (a leading newline survives).
       %Attr{value: %Expr{typed: typed}} when el.tag == "textarea" ->
@@ -1626,13 +1665,7 @@ defmodule Pyro.Emitter.LiveView do
         {:block, String.split(open_tag(tag, attrs, false) <> text <> "</textarea>", "\n")}
 
       _ ->
-        {:block,
-         tag_lines(
-           tag,
-           attrs,
-           children,
-           el.tag in ~w(area base br col embed hr img input link meta source track wbr)
-         )}
+        {:block, tag_lines(tag, attrs, children, void?)}
     end
   end
 
@@ -1658,7 +1691,7 @@ defmodule Pyro.Emitter.LiveView do
               "@on_#{name}"
 
             {:emit, _, _, detail} ->
-              pairs = Enum.map_join(detail, ", ", fn {k, v} -> "#{k}: #{Lower.elixir(v)}" end)
+              pairs = Enum.map_join(detail, ", ", fn {k, v} -> "#{k}: #{Lower.elixir_arg(v)}" end)
               push(name, pairs, ctx)
           end
 
@@ -1765,7 +1798,8 @@ defmodule Pyro.Emitter.LiveView do
     do: "[" <> Enum.map_join(values, ", ", &value_map/1) <> "]"
 
   defp value_map(values),
-    do: "%{" <> Enum.map_join(values, ", ", fn {k, v} -> "#{k}: #{Lower.elixir(v)}" end) <> "}"
+    do:
+      "%{" <> Enum.map_join(values, ", ", fn {k, v} -> "#{k}: #{Lower.elixir_arg(v)}" end) <> "}"
 
   defp blank(%Text{text: t} = n), do: %{n | text: String.trim(t)}
   defp blank(other), do: other
@@ -1793,10 +1827,17 @@ defmodule Pyro.Emitter.LiveView do
         nil -> {%{}, []}
       end
 
+    # A controller with `format: true` formats in the page's locale, zone
+    # and hour cycle, which the server writes for the hook.
+    page_format =
+      if Pyro.Format.controller_format?(c), do: ["data-format={Format.page()}"], else: []
+
     if(c.uses_id, do: ["id={@id}"], else: []) ++
       [~s(class={["#{c.root_class}", @class]})] ++
       reflected ++
-      page_zone ++ Pyro.Emitter.LiveView.Hook.root_attrs(c, values) ++ ["{@rest}"]
+      page_zone ++
+      page_format ++
+      Pyro.Emitter.LiveView.Hook.root_attrs(c, values, gettext_backend(lib)) ++ ["{@rest}"]
   end
 
   defp event_attrs(%Element{part: nil, on: on}, ctx), do: directive_events(on, ctx)
@@ -1853,7 +1894,7 @@ defmodule Pyro.Emitter.LiveView do
           not Pyro.Template.Types.browser_detail?(detail) do
         case detail do
           list when is_list(list) and list != [] ->
-            value = Enum.map_join(list, ", ", fn {k, v} -> "#{k}: #{Lower.elixir(v)}" end)
+            value = Enum.map_join(list, ", ", fn {k, v} -> "#{k}: #{Lower.elixir_arg(v)}" end)
             "phx-#{native}={#{push(name, value, ctx)}}"
 
           _ ->
@@ -2098,7 +2139,12 @@ defmodule Pyro.Emitter.LiveView do
   end
 
   defp indent(lines), do: Enum.map(lines, &("  " <> &1))
-  defp lines(list, n), do: Enum.map_join(list, "\n", &(String.duplicate(" ", n) <> &1))
+  # A line break in a line is one in the text of a `:no-format` element:
+  # it gets the heredoc's indentation, which the heredoc takes away.
+  defp lines(list, n) do
+    pad = String.duplicate(" ", n)
+    Enum.map_join(list, "\n", &(pad <> String.replace(&1, "\n", "\n" <> pad)))
+  end
 
   defp escape_attr(s), do: String.replace(s, "\"", "&quot;")
 
@@ -2118,15 +2164,23 @@ defmodule Pyro.Emitter.LiveView do
     # not call.
     members = if c.family, do: Enum.map(c.family.members, & &1.module), else: []
 
-    imports =
+    imported =
       ([c.module] ++ (story_components(c) -- members))
       |> Enum.uniq()
       |> Enum.map(&Pyro.Component.Info.ir/1)
-      # Only the component, so a helper of its module does not clash with the test's.
-      |> Enum.map_join(
+
+    # Only the component, so a helper of its module does not clash with the test's.
+    imports =
+      Enum.map_join(
+        imported,
         "\n",
         &"  import #{inspect(LV.module(ctx.lib, &1))}, only: [#{&1.name}: 1]"
       )
+
+    # A component named like one of Phoenix.Component (`link`) replaces it.
+    excepts =
+      for(ir <- imported, ir.name in @phoenix_components, do: "#{ir.name}: 1")
+      |> Enum.uniq()
 
     story_tests =
       for story <- c.stories do
@@ -2158,7 +2212,7 @@ defmodule Pyro.Emitter.LiveView do
     rendering =
       if renders?,
         do: """
-          import Phoenix.Component#{if c.name in @phoenix_components, do: ", except: [#{c.name}: 1]", else: ""}
+          import Phoenix.Component#{if excepts != [], do: ", except: [#{Enum.join(excepts, ", ")}]", else: ""}
           import Phoenix.LiveViewTest
         #{imports}
         """,
@@ -2474,8 +2528,8 @@ defmodule Pyro.Emitter.LiveView do
 
   defp content(list) when is_list(list) do
     Enum.map_join(list, fn
-      %IR.Story.Child{module: m, props: props, slots: slots} ->
-        call(Pyro.Component.Info.ir(m), props, slots)
+      %IR.Story.Child{module: m, props: props, slots: slots, handles: handles} ->
+        call(Pyro.Component.Info.ir(m), props, slots, handles)
 
       %IR.Story.Arg{path: path} ->
         "{#{arg_read(path)}}"

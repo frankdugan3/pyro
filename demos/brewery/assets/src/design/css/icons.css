@@ -55,6 +55,7 @@
     --pyro-icon-more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M10.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M17.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0'/%3E%3C/svg%3E");
     --pyro-icon-more-vertical: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.8 5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M10.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M10.8 19a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0'/%3E%3C/svg%3E");
     --pyro-icon-package: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m16.5 9.4-9-5.2M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7ZM3.3 7 12 12l8.7-5M12 22V12'/%3E%3C/svg%3E");
+    --pyro-icon-paperclip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 1 1 5.7 5.7l-8.6 8.6a2 2 0 1 1-2.8-2.8l8.5-8.5'/%3E%3C/svg%3E");
     --pyro-icon-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
     --pyro-icon-refresh: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5'/%3E%3C/svg%3E");
     --pyro-icon-rows-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 4h14a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM5 13h14a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z'/%3E%3C/svg%3E");
@@ -100,6 +101,11 @@
   .pyro-icon[data-size="lg"] {
     inline-size: var(--pyro-size-icon-lg);
     block-size: var(--pyro-size-icon-lg);
+  }
+
+  .pyro-icon[data-size="fill"] {
+    inline-size: 100%;
+    block-size: 100%;
   }
 
   .pyro-icon[data-icon="alert"] { mask-image: var(--pyro-icon-alert); background-color: currentColor; }
@@ -156,6 +162,7 @@
   .pyro-icon[data-icon="more"] { mask-image: var(--pyro-icon-more); background-color: currentColor; }
   .pyro-icon[data-icon="more-vertical"] { mask-image: var(--pyro-icon-more-vertical); background-color: currentColor; }
   .pyro-icon[data-icon="package"] { mask-image: var(--pyro-icon-package); background-color: currentColor; }
+  .pyro-icon[data-icon="paperclip"] { mask-image: var(--pyro-icon-paperclip); background-color: currentColor; }
   .pyro-icon[data-icon="plus"] { mask-image: var(--pyro-icon-plus); background-color: currentColor; }
   .pyro-icon[data-icon="refresh"] { mask-image: var(--pyro-icon-refresh); background-color: currentColor; }
   .pyro-icon[data-icon="rows-2"] { mask-image: var(--pyro-icon-rows-2); background-color: currentColor; }

@@ -34,10 +34,13 @@ export function ExStatus(props: ExStatusProps): JSX.Element {
           <ExIcons data-part="icon" name={icon()} />
         )}
       </Show>
+      {" "}
       <Show when={statusMessages()[p.variant] !== ""}>
         <span data-part="prefix" data-pyro-sr-only>{`${statusMessages()[p.variant]} `}</span>
       </Show>
+      {" "}
       <span data-part="label">{p.children}</span>
+      {" "}
       <button data-part="close" type="button" aria-label="Close">x</button>
     </span>
   );

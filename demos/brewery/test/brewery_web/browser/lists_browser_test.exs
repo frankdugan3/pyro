@@ -1,9 +1,11 @@
 defmodule BreweryWeb.Browser.ListsBrowserTest do
   @moduledoc """
   The lists in headless Chromium, over the demo data (priv/repo/seeds.exs):
-  the recipes' SortMenu with `:as` (the sort in the URL, `?s=-name`), and
-  the batches' search with named inputs, Brewed between (`{input.from}`,
-  `{input.to}`).
+  the recipes' SortMenu with `:as` (the sort in the URL, `?s=-name`, and
+  where the empty values go, `?s=++ibu`), the batches' search with named
+  inputs, Brewed between (`{input.from}`, `{input.to}`), the batches'
+  pages as links that the app's router follows (`page_href`), and the
+  shipments' rows that open into their lines (`?table[open]=...`).
 
       mise run browsers
       npm --prefix assets run build:test
@@ -63,6 +65,65 @@ defmodule BreweryWeb.Browser.ListsBrowserTest do
     |> reload_page()
     |> assert_path("/recipes", query_params: %{"s" => "-name"})
     |> assert_has("tbody tr:first-child a", text: last, exact: true)
+  end
+
+  test "the recipes: the sort menu puts the empty values first, in the URL and the read",
+       %{conn: conn, admin: admin} do
+    Factory.recipe(admin, %{name: "Unhopped #{System.unique_integer([:positive])}", ibu: nil})
+
+    [first | _] =
+      Recipe
+      |> Ash.Query.sort(ibu: :asc_nils_first, name: :asc)
+      |> Ash.read!(actor: admin)
+
+    conn
+    |> visit("/recipes")
+    |> assert_has("h1", text: "Recipes")
+    |> click_button("[data-part~=trigger]", "Sort")
+    |> click_button("[data-part~=add]", "Sort by")
+    |> select("Sort by", option: "Ibu")
+    # The label is "Empty values", and "of Ibu" for a screen reader.
+    |> select("select[data-part~=nils]", "Empty values of Ibu", option: "First", exact: false)
+    |> assert_path("/recipes", query_params: %{"s" => "++ibu"})
+    |> assert_has("tbody tr:first-child a", text: first.name, exact: true)
+  end
+
+  test "the shipments: a row opens into its lines, and stays open across a reload",
+       %{conn: conn, admin: admin} do
+    shipment =
+      Brewery.Production.Shipment
+      |> Ash.Query.sort(number: :desc)
+      |> Ash.Query.load(:lines)
+      |> Ash.read!(actor: admin, page: [limit: 25])
+      |> Map.fetch!(:results)
+      |> Enum.find(&(&1.lines != []))
+
+    [line | _] = shipment.lines
+    lines = "tr[data-part~=expansion][data-for='#{shipment.id}'] li[data-line='#{line.id}']"
+
+    conn
+    |> visit("/shipments")
+    |> assert_has("h1", text: "Shipments")
+    |> refute_has(lines)
+    |> click("tr[data-id='#{shipment.id}'] button[data-part~=expand]")
+    |> assert_has(lines, text: line.description)
+    |> assert_path("/shipments", query_params: %{"table" => %{"open" => shipment.id}})
+    |> reload_page()
+    |> assert_has(lines, text: line.description)
+  end
+
+  test "the batches: a page of the pagination is a link, which the app's router follows",
+       %{conn: conn} do
+    conn
+    |> visit("/batches")
+    |> assert_has("h1", text: "Batches")
+    |> assert_has("nav a[rel=next][href*='pager=2']")
+    # A page load would lose this.
+    |> evaluate("window.pyroKept = true")
+    |> click("nav a[rel=next]")
+    |> assert_path("/batches", query_params: %{"pager" => "2"})
+    |> evaluate("window.pyroKept === true", &assert(&1 == true))
+    |> assert_has("nav a[rel=prev][href*='pager=1']")
   end
 
   test "the batches: Brewed between filters once both dates are set", %{conn: conn, admin: admin} do

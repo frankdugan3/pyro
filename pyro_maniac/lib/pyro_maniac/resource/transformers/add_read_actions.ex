@@ -128,7 +128,8 @@ defmodule PyroManiac.Resource.Transformers.AddReadActions do
       arguments: [
         argument(:rows, {:array, :map}, allow_nil?: true, default: []),
         argument(:mode, :string, allow_nil?: false),
-        argument(:file, :string, allow_nil?: true, sensitive?: true)
+        argument(:file, :string, allow_nil?: true, sensitive?: true),
+        argument(:upsert, :boolean, allow_nil?: false, default: false)
       ],
       run: {PyroManiac.Import.Rpc, action: name}
     )

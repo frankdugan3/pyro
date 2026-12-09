@@ -1,7 +1,7 @@
 // The prims group of the brewery port: the generated Pyro components and
 // the adapters of pyro_maniac_solid (src/pyro/prims.tsx and base.tsx).
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { render, fireEvent, cleanup } from './support/render';
+import { render, fireEvent, cleanup, text } from './support/render';
 import { createSignal, flush, For } from 'solid-js';
 import { Avatar, AvatarStack, Badge, Decorated, EmptyState, ErrorState, Link, Notice, Skeleton, Toast, Toaster } from '@pyro/solid';
 import { primsComponents as ui, ToastHost, toast, dismissToast } from '../src/pyro/prims';
@@ -34,7 +34,7 @@ describe('Link', () => {
     expect(a.getAttribute('href')).toBe('#batches');
     expect(a.hasAttribute('target')).toBe(false);
     expect(a.hasAttribute('aria-current')).toBe(false);
-    expect(a.textContent).toBe('All batches');
+    expect(text(a)).toBe('All batches');
     fireEvent.click(a);
     expect(pressed).toBe(1);
   });
@@ -55,7 +55,7 @@ describe('Link', () => {
     expect(external.getAttribute('target')).toBe('_blank');
     expect(external.getAttribute('rel')).toBe('noopener noreferrer');
     expect(part(external, 'icon')!.getAttribute('data-icon')).toBe('external');
-    expect(part(external, 'note')!.textContent).toBe(' (opens in a new tab)');
+    expect(text(part(external, 'note')!)).toBe('(opens in a new tab)');
   });
 });
 
@@ -64,9 +64,9 @@ describe('Badge and Decorated', () => {
     const { container } = render(() => <Badge variant="warning">Low stock</Badge>);
     const root = container.querySelector('.pyro-badge')!;
     expect(root.getAttribute('data-variant')).toBe('warning');
-    expect(part(container, 'prefix')!.textContent).toBe('Warning: ');
+    expect(text(part(container, 'prefix')!)).toBe('Warning:');
     expect(part(container, 'icon')).toBeTruthy();
-    expect(part(container, 'label')!.textContent).toBe('Low stock');
+    expect(text(part(container, 'label')!)).toBe('Low stock');
   });
 
   test('a badge without a variant is neutral; icon replaces the status icon', () => {
@@ -95,13 +95,13 @@ describe('Badge and Decorated', () => {
     flush();
     expect(part(container, 'dot')).toBeNull();
     expect(part(container, 'icon')).toBeTruthy();
-    expect(part(container, 'prefix')!.textContent).toBe('Danger: ');
+    expect(text(part(container, 'prefix')!)).toBe('Danger:');
 
     setVariant(undefined);
     flush();
     expect(root.hasAttribute('data-variant')).toBe(false);
     expect(part(container, 'icon')).toBeNull();
-    expect(root.textContent).toBe('Fermenting');
+    expect(text(root)).toBe('Fermenting');
   });
 });
 
@@ -118,7 +118,7 @@ describe('Avatar and AvatarStack', () => {
     expect(first.getAttribute('role')).toBe('img');
     expect(first.getAttribute('aria-label')).toBe('Ada Lovelace');
     expect(first.getAttribute('title')).toBe('Ada Lovelace');
-    expect(part(first, 'initials')!.textContent).toBe('AL');
+    expect(text(part(first, 'initials')!)).toBe('AL');
     expect(first.getAttribute('style')).toMatch(/--_avatar-hue: \d+/);
     expect(second.getAttribute('style')).toBe(first.getAttribute('style'));
     expect(second.getAttribute('data-size')).toBe('sm');
@@ -134,8 +134,8 @@ describe('Avatar and AvatarStack', () => {
       </>
     ));
     const [first, second] = parts(container, 'initials');
-    expect(first.textContent).toBe('GH');
-    expect(second.textContent).toBe('P');
+    expect(text(first)).toBe('GH');
+    expect(text(second)).toBe('P');
   });
 
   test('a stack is one image and ends with +N', () => {
@@ -147,7 +147,7 @@ describe('Avatar and AvatarStack', () => {
     const root = container.querySelector('.pyro-avatar-stack')!;
     expect(root.getAttribute('role')).toBe('img');
     expect(root.getAttribute('aria-label')).toBe('Viewing: everyone');
-    expect(part(container, 'more')!.textContent).toBe('+3');
+    expect(text(part(container, 'more')!)).toBe('+3');
     expect(part(container, 'more')!.getAttribute('aria-hidden')).toBe('true');
   });
 });
@@ -158,7 +158,7 @@ describe('Skeleton', () => {
     const root = container.querySelector('.pyro-skeleton')!;
     expect(root.getAttribute('role')).toBe('status');
     expect(root.getAttribute('aria-busy')).toBe('true');
-    expect(part(container, 'label')!.textContent).toBe('Loading');
+    expect(text(part(container, 'label')!)).toBe('Loading');
     expect(part(container, 'shape')!.getAttribute('aria-hidden')).toBe('true');
   });
 
@@ -181,10 +181,10 @@ describe('EmptyState and ErrorState', () => {
     const { container } = render(() => (
       <EmptyState title="No batches yet" description="Start one." icon="inbox" actions={<button>Create</button>} />
     ));
-    expect(part(container, 'title')!.textContent).toBe('No batches yet');
-    expect(part(container, 'description')!.textContent).toBe('Start one.');
+    expect(text(part(container, 'title')!)).toBe('No batches yet');
+    expect(text(part(container, 'description')!)).toBe('Start one.');
     expect(part(container, 'icon')!.getAttribute('data-icon')).toBe('inbox');
-    expect(part(container, 'actions')!.querySelector('button')!.textContent).toBe('Create');
+    expect(text(part(container, 'actions')!.querySelector('button')!)).toBe('Create');
   });
 
   test('without actions, no actions part', () => {
@@ -197,8 +197,8 @@ describe('EmptyState and ErrorState', () => {
     let retried = 0;
     const { container } = render(() => <ErrorState title="Did not load" message="Offline." onRetry={() => retried++} />);
     expect(container.querySelector('.pyro-error-state')!.getAttribute('role')).toBe('alert');
-    expect(part(container, 'title')!.textContent).toBe('Did not load');
-    expect(part(container, 'message')!.textContent).toBe('Offline.');
+    expect(text(part(container, 'title')!)).toBe('Did not load');
+    expect(text(part(container, 'message')!)).toBe('Offline.');
     const retry = container.querySelector<HTMLButtonElement>('button[data-part~="retry"]')!;
     fireEvent.click(retry);
     expect(retried).toBe(1);
@@ -220,10 +220,10 @@ describe('Notice', () => {
     ));
     const root = container.querySelector('.pyro-notice')!;
     expect(root.getAttribute('role')).toBe('alert');
-    expect(part(container, 'prefix')!.textContent).toBe('Danger: ');
-    expect(part(container, 'heading')!.textContent).toBe('Sync failed');
-    expect(part(container, 'content')!.textContent).toBe('Two readings were lost.');
-    expect(part(container, 'actions')!.textContent).toBe('Retry');
+    expect(text(part(container, 'prefix')!)).toBe('Danger:');
+    expect(text(part(container, 'heading')!)).toBe('Sync failed');
+    expect(text(part(container, 'content')!)).toBe('Two readings were lost.');
+    expect(text(part(container, 'actions')!)).toBe('Retry');
     const dismiss = container.querySelector<HTMLButtonElement>('button[data-part="dismiss"]')!;
     expect(dismiss.getAttribute('aria-label')).toBe('Dismiss');
     fireEvent.click(dismiss);
@@ -233,7 +233,7 @@ describe('Notice', () => {
   test('the default is not an alert, without Dismiss or actions', () => {
     const { container } = render(() => <Notice title="Draft restored">Your changes are back.</Notice>);
     expect(container.querySelector('.pyro-notice')!.hasAttribute('role')).toBe(false);
-    expect(part(container, 'content')!.textContent).toBe('Your changes are back.');
+    expect(text(part(container, 'content')!)).toBe('Your changes are back.');
     expect(part(container, 'actions')).toBeNull();
     expect(container.querySelector('[data-part="dismiss"]')).toBeNull();
   });
@@ -268,7 +268,7 @@ describe('Toaster', () => {
     await observed();
     expect(container.querySelector('.pyro-toaster')!.getAttribute('aria-label')).toBe('Notifications');
     expect(container.querySelectorAll('.pyro-toast')).toHaveLength(1);
-    expect(part(container, 'message')!.textContent).toBe('Saved');
+    expect(text(part(container, 'message')!)).toBe('Saved');
     expect(container.querySelector('.pyro-toast')!.getAttribute('data-duration')).toBe('1000');
 
     vi.advanceTimersByTime(1000);
@@ -285,9 +285,9 @@ describe('Toaster', () => {
       </Toaster>
     ));
     await observed();
-    expect(part(container, 'heading')!.textContent).toBe('Archived');
+    expect(text(part(container, 'heading')!)).toBe('Archived');
     const action = container.querySelector<HTMLButtonElement>('button[data-part~="action"]')!;
-    expect(action.textContent).toContain('Undo');
+    expect(text(action)).toContain('Undo');
     fireEvent.click(action);
     expect(events).toEqual(['action:u', 'dismiss:u']);
   });
@@ -302,8 +302,8 @@ describe('Tooltip, Progress, Time and AttachmentBadge adapters', () => {
       </ui.Tooltip>
     ));
     const trigger = container.querySelector('button')!;
-    expect(trigger.textContent).toContain('OG');
-    expect(container.textContent).toContain('Original gravity');
+    expect(text(trigger)).toContain('OG');
+    expect(text(container)).toContain('Original gravity');
     fireEvent.click(trigger);
     expect(onPress).toHaveBeenCalledTimes(1);
   });
@@ -324,7 +324,7 @@ describe('Tooltip, Progress, Time and AttachmentBadge adapters', () => {
 
   test('AttachmentBadge: the name, and a link with a url', () => {
     const { container } = render(() => <ui.AttachmentBadge name="recipe.pdf" size={2048} contentType="application/pdf" url="/files/1" />);
-    expect(container.textContent).toContain('recipe.pdf');
+    expect(text(container)).toContain('recipe.pdf');
     expect(container.querySelector('a')!.getAttribute('href')).toBe('/files/1');
   });
 });
@@ -358,19 +358,19 @@ describe('the prims adapters', () => {
     ));
     const [success, custom] = Array.from(container.querySelectorAll('.pyro-badge'));
     expect(success.getAttribute('data-variant')).toBe('success');
-    expect(success.querySelector('[data-part="prefix"]')!.textContent).toBe('Success: ');
+    expect(text(success.querySelector('[data-part="prefix"]')!)).toBe('Success:');
     // An unknown decoration has no variant: the badge is neutral.
     expect(custom.getAttribute('data-variant')).toBe('neutral');
     const decorated = container.querySelector('.pyro-decorated')!;
     expect(decorated.hasAttribute('data-variant')).toBe(false);
-    expect(decorated.textContent).toBe('Plain');
+    expect(text(decorated)).toBe('Plain');
     const avatar = container.querySelector('.pyro-avatar')!;
     expect(avatar.getAttribute('data-size')).toBe('sm');
     expect(avatar.getAttribute('aria-label')).toBe('Ana Lima');
     const stack = container.querySelector('.pyro-avatar-stack')!;
     expect(stack.getAttribute('aria-label')).toBe('Viewing: Ana');
     expect(stack.querySelectorAll('.pyro-avatar')).toHaveLength(1);
-    expect(stack.querySelector('[data-part="more"]')!.textContent).toBe('+2');
+    expect(text(stack.querySelector('[data-part="more"]')!)).toBe('+2');
     expect(container.querySelector('.pyro-skeleton')!.getAttribute('data-shape')).toBe('form');
     expect(parts(container, 'field')).toHaveLength(2);
   });
@@ -384,9 +384,9 @@ describe('the prims adapters', () => {
         <ui.ErrorState title="Gone" />
       </>
     ));
-    expect(container.querySelector('.pyro-empty-state [data-part="title"]')!.textContent).toBe('No results');
+    expect(text(container.querySelector('.pyro-empty-state [data-part="title"]')!)).toBe('No results');
     expect(container.querySelector('.pyro-empty-state [data-part="icon"]')!.getAttribute('data-icon')).toBe('filter');
-    expect(container.querySelector('.pyro-empty-state [data-part="actions"]')!.textContent).toBe('Clear the filter');
+    expect(text(container.querySelector('.pyro-empty-state [data-part="actions"]')!)).toBe('Clear the filter');
     const [failed, gone] = Array.from(container.querySelectorAll('.pyro-error-state'));
     fireEvent.click(failed.querySelector('button')!);
     expect(onRetry).toHaveBeenCalledTimes(1);
@@ -405,8 +405,8 @@ describe('the prims adapters', () => {
     ));
     const [first, second] = Array.from(container.querySelectorAll('.pyro-notice'));
     expect(first.getAttribute('data-variant')).toBe('warning');
-    expect(first.querySelector('[data-part="heading"]')!.textContent).toBe('Careful');
-    expect(first.querySelector('[data-part="actions"]')!.textContent).toBe('Undo');
+    expect(text(first.querySelector('[data-part="heading"]')!)).toBe('Careful');
+    expect(text(first.querySelector('[data-part="actions"]')!)).toBe('Undo');
     fireEvent.click(first.querySelector('button[data-part="dismiss"]')!);
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(second.querySelector('[data-part="dismiss"]')).toBeNull();
@@ -420,7 +420,7 @@ describe('the prims adapters', () => {
     const undo = toast({ title: 'Archived', message: 'B-41', action: { label: 'Undo', onClick } });
     await observed();
     expect(container.querySelectorAll('.pyro-toast')).toHaveLength(2);
-    expect(parts(container, 'message').map((m) => m.textContent)).toEqual(['Saved', 'B-41']);
+    expect(parts(container, 'message').map((m) => text(m))).toEqual(['Saved', 'B-41']);
     expect(container.querySelector('.pyro-toast')!.getAttribute('data-variant')).toBe('success');
 
     fireEvent.click(container.querySelector('button[data-part~="action"]')!);
@@ -432,7 +432,7 @@ describe('the prims adapters', () => {
     for (let i = 0; i < 5; i += 1) toast({ message: `m${i}` });
     await observed();
     await observed();
-    expect(parts(container, 'message').map((m) => m.textContent)).toEqual(['m1', 'm2', 'm3', 'm4']);
+    expect(parts(container, 'message').map((m) => text(m))).toEqual(['m1', 'm2', 'm3', 'm4']);
 
     vi.advanceTimersByTime(20000);
     await observed();
@@ -475,7 +475,7 @@ describe('the base adapters', () => {
     const { container } = render(() => <base.Button label="Open" href="#batches" icon="external" onClick={onClick} />);
     const a = container.querySelector<HTMLAnchorElement>('a.pyro-link-button')!;
     expect(a.getAttribute('href')).toBe('#batches');
-    expect(a.textContent).toContain('Open');
+    expect(text(a)).toContain('Open');
     fireEvent.click(a);
     expect(onClick).toHaveBeenCalledTimes(1);
   });
@@ -520,13 +520,13 @@ describe('the base adapters', () => {
     expect(icon.getAttribute('aria-label')).toBe('Add');
     expect(icon.getAttribute('data-icon')).toBe('plus');
     expect(container.querySelector('.pyro-spinner')!.getAttribute('role')).toBe('status');
-    expect(container.querySelector('.pyro-spinner [data-part="label"]')!.textContent).toBe('Loading');
+    expect(text(container.querySelector('.pyro-spinner [data-part="label"]')!)).toBe('Loading');
     const hidden = container.querySelector<HTMLElement>('[data-pyro-sr-only]:not(.pyro-live-region)')!;
-    expect(hidden.textContent).toBe('Hidden');
+    expect(text(hidden)).toBe('Hidden');
     expect(hidden.style.position).toBe('absolute');
     const live = container.querySelector('.pyro-live-region')!;
     expect(live.getAttribute('role')).toBe('alert');
-    expect(live.textContent).toBe('3 results');
+    expect(text(live)).toBe('3 results');
   });
 
   test('Popover: the anchor element gets an id, which is the anchor of the panel', async () => {
@@ -619,6 +619,6 @@ describe('the base adapters', () => {
     ));
     const trigger = container.querySelector('[data-part~="trigger"]')!;
     expect(trigger.classList.contains('pyro-button')).toBe(true);
-    expect(trigger.textContent).toContain('More');
+    expect(text(trigger)).toContain('More');
   });
 });

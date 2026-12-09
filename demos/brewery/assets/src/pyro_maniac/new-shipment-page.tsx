@@ -22,7 +22,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
     kind: "create",
     name: "Shipment",
     key: "BreweryWeb.NewShipmentPage:formL19C13",
-    fields: { "number": {"kind":"string","label":"Number","name":"number","required":true}, "customerId": {"kind":"id","label":"Customer","name":"customer_id","relation":{"label":"name","large":true,"rpc":"listCustomers","search":true},"required":true}, "shipDate": {"kind":"date","label":"Ship date","name":"ship_date","required":false}, "deliveryDate": {"kind":"date","label":"Delivery date","name":"delivery_date","required":false}, "carrier": {"default":"truck","kind":"enum","label":"Carrier","name":"carrier","options":[{"label":"Truck","value":"truck"},{"label":"Courier","value":"courier"},{"label":"Pickup","value":"pickup"}],"required":false}, "notes": {"kind":"text","label":"Notes","name":"notes","required":false}, "lines": {"kind":"rows","label":"Lines","load":true,"match":["batch_id","description","kegs","cases"],"name":"lines","required":false,"rows":{"batchId":{"kind":"id","label":"Batch","name":"batch_id","relation":{"label":"batchNumber","large":true,"rpc":"listBatches","search":true},"required":false},"cases":{"default":0,"kind":"integer","label":"Cases","name":"cases","required":false},"description":{"kind":"text","label":"Description","name":"description","required":false},"kegs":{"default":0,"kind":"integer","label":"Kegs","name":"kegs","required":false}}} },
+    fields: { "number": {"kind":"string","label":"Number","name":"number","required":true}, "customerId": {"kind":"id","label":"Customer","name":"customer_id","relation":{"label":"name","large":true,"rpc":"listCustomers","search":true},"required":true}, "shipDate": {"kind":"date","label":"Ship date","name":"ship_date","required":false}, "deliveryDate": {"kind":"date","label":"Delivery date","name":"delivery_date","required":false}, "carrier": {"default":"truck","kind":"enum","label":"Carrier","name":"carrier","options":[{"label":"Our truck","value":"truck"},{"label":"Courier","value":"courier"},{"label":"Pickup","value":"pickup"}],"required":false}, "notes": {"kind":"text","label":"Notes","name":"notes","required":false}, "lines": {"kind":"rows","label":"Lines","load":true,"match":["batch_id","description","kegs","cases"],"name":"lines","required":false,"rows":{"batchId":{"kind":"id","label":"Batch","name":"batch_id","relation":{"label":"batchNumber","large":true,"rpc":"listBatches","search":true},"required":false},"cases":{"default":0,"kind":"integer","label":"Cases","name":"cases","required":false},"description":{"kind":"text","label":"Description","name":"description","required":false},"kegs":{"default":0,"kind":"integer","label":"Kegs","name":"kegs","required":false}}} },
     draft: "recover",
   });
   const form = lazyForm(formL19C13, undefined);
@@ -30,8 +30,10 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
   return (
     <div {...rest} class={["pyro-new-shipment-page", props.class]}>
       <PageHeader title={pyroManiacT("New shipment")} />
-      <form onSubmit={pyroField(form, "onSubmit", "")}>
+      {" "}
+      <form onSubmit={pyroField(form, "onSubmit", "")} ref={pyroField(form, "shortcut", "")}>
         {pyroField(form, "notice", "")}
+        {" "}
         <Row>
           <TextInput
             autofocus
@@ -42,6 +44,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
             errors={pyroField(form, "errors", "number")}
             onInput={pyroField(form, "set", "number")}
           />
+          {" "}
           <Combobox
             label={pyroManiacT("Customer")}
             required={true}
@@ -54,6 +57,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
             onChange={pyroField(form, "set", "customerId")}
           />
         </Row>
+        {" "}
         <Row>
           <DateInput
             label={pyroManiacT("Ship date")}
@@ -62,6 +66,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
             errors={pyroField(form, "errors", "shipDate")}
             onInput={pyroField(form, "set", "shipDate")}
           />
+          {" "}
           <DateInput
             label={pyroManiacT("Delivery date")}
             name={pyroField(form, "name", "deliveryDate")}
@@ -69,6 +74,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
             errors={pyroField(form, "errors", "deliveryDate")}
             onInput={pyroField(form, "set", "deliveryDate")}
           />
+          {" "}
           <RadioGroup
             label={pyroManiacT("Carrier")}
             name={pyroField(form, "name", "carrier")}
@@ -78,6 +84,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
             onChange={pyroField(form, "set", "carrier")}
           />
         </Row>
+        {" "}
         <Textarea
           label={pyroManiacT("Notes")}
           name={pyroField(form, "name", "notes")}
@@ -85,6 +92,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
           errors={pyroField(form, "errors", "notes")}
           onInput={pyroField(form, "set", "notes")}
         />
+        {" "}
         <Section title={pyroManiacT("Lines")}>
           <For each={pyroField(form, "rows", "lines")}>
             {(line) => (
@@ -97,6 +105,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
                     errors={pyroField(line, "errors", "description")}
                     onInput={pyroField(line, "set", "description")}
                   />
+                  {" "}
                   <Combobox
                     label={pyroManiacT("Batch")}
                     name={pyroField(line, "name", "batchId")}
@@ -107,6 +116,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
                     onSearch={pyroField(line, "search", "batchId")}
                     onChange={pyroField(line, "set", "batchId")}
                   />
+                  {" "}
                   <TextInput
                     type="number"
                     label={pyroManiacT("Kegs")}
@@ -115,6 +125,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
                     errors={pyroField(line, "errors", "kegs")}
                     onInput={pyroField(line, "set", "kegs")}
                   />
+                  {" "}
                   <Show when={form.carrier !== "pickup"}>
                     <TextInput
                       type="number"
@@ -125,6 +136,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
                       onInput={pyroField(line, "set", "cases")}
                     />
                   </Show>
+                  {" "}
                   <IconButton
                     icon="x"
                     label={pyroManiacT("Remove the line")}
@@ -134,6 +146,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
               </div>
             )}
           </For>
+          {" "}
           <Button
             shortcut="Ctrl+Enter"
             onClick={pyroField(form, "add", "lines")}
@@ -144,6 +157,7 @@ export function NewShipmentPage(props: NewShipmentPageProps): JSX.Element {
             {pyroManiacT("Add a line")}
           </Button>
         </Section>
+        {" "}
         <Button type="submit" variant="solid">{pyroManiacT("Create the shipment")}</Button>
       </form>
     </div>

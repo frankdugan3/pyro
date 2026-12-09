@@ -4,6 +4,7 @@
 //
 //   ?f[stage]=planned&f[q][by_number]=B-12   a FilterBar's filter (`createFilterValue`)
 //   &table[sort]=-brew_date                    a DataTable's sort (`createTableValue`)
+//   &table[open]=b1,b2                         a DataTable's open rows (its `<:expansion>`)
 //   &pager=2&pager[size]=50                    a Pagination's page (`createPageValue`)
 //
 // The hidden columns and the saved filters are stored in the browser, under
@@ -14,7 +15,7 @@
 // `pageOf(pager.value())`), and `followRead` fills the pager's total and
 // sends it back to page 1 when the filter or the sort changes.
 
-import { createEffect, createSignal, untrack } from 'solid-js';
+import { createEffect, createSignal, onCleanup, untrack } from 'solid-js';
 import { usePyro, type RouterAdapter } from './context';
 import type { Read } from './read';
 import { useMessages } from './messages';
@@ -23,7 +24,7 @@ import { allOf } from './read';
 import { parseSort, encodeSort, sortOf, toggleSort } from './state';
 import { setListPager } from './layers';
 import { createPresets, type PresetsMenu, type PresetsRpc } from './presets';
-import { createConditions, type ConditionEditor, type FilterChipView } from './filter_editor';
+import { createConditions, createFieldCounts, type ConditionEditor, type FilterChipView } from './filter_editor';
 import type { SelectOption } from './components';
 
 /** A value of a list that the user changes. */
@@ -215,6 +216,8 @@ export interface ListFilterField {
   options?: SelectOption[];
   nullable?: boolean;
   relation?: { rpc: string; label: string; search?: boolean };
+  /** The field that groups the field's values in an aggregate (an enum, a boolean, a `belongs_to`): the editor counts its values. */
+  group?: string;
 }
 
 export interface FilterOptions {
@@ -236,6 +239,11 @@ export interface FilterOptions {
   presetsResource?: string;
   /** The FilterBar has the condition editor (`PyroManiacFilterEditor`): its chips are editable. */
   editor?: boolean;
+  /**
+   * `:facets`: the aggregate of the read that takes the filter. The editor
+   * counts the values of a field with a `group` when the field opens.
+   */
+  facets?: { action: string; resource: string };
   router?: RouterAdapter | null;
 }
 
@@ -412,8 +420,10 @@ export function createFilterValue(options: FilterOptions): FilterValue {
     }
   };
 
-  const filter = () => {
-    const current = value.value();
+  // The filter; without the conditions on the field `except` (its facet counts).
+  const filterOf = (except?: string) => {
+    const all = value.value();
+    const current = except === undefined ? all : { ...all, conditions: all.conditions.filter((c) => c.field !== except) };
     const ids = new Set(current.conditions.map((c) => c.id));
     const roots = current.conditions.filter((c) => !c.parent || !ids.has(c.parent));
     const searches = current.searches.map((s) => {
@@ -435,6 +445,7 @@ export function createFilterValue(options: FilterOptions): FilterValue {
     });
     return allOf([...roots.map((n) => nodeFilter(n, current.conditions)), ...searches]);
   };
+  const filter = () => filterOf();
 
   const drop = (current: FilterBarValue, id: string): FilterBarValue => {
     const gone = new Set([id]);
@@ -454,7 +465,9 @@ export function createFilterValue(options: FilterOptions): FilterValue {
     };
   };
 
-  const conditions = createConditions(options.fields, value.value, value.set, Boolean(options.editor));
+  const counts =
+    options.editor && options.facets ? createFieldCounts({ ...options.facets, fields: options.fields, filter: filterOf }) : undefined;
+  const conditions = createConditions(options.fields, value.value, value.set, Boolean(options.editor), counts);
 
   const handlers = {
     change: (detail: { value: FilterBarValue }) => value.set(detail.value),
@@ -522,6 +535,8 @@ export interface TableOptions {
   columns?: string[];
   /** The rows can be selected (`:select`). */
   select?: boolean;
+  /** The rows open into their expansion (`<:expansion>`): the open rows are in the URL (`table[open]=b1,b2`). */
+  expand?: boolean;
   router?: RouterAdapter | null;
 }
 
@@ -532,8 +547,10 @@ export interface TableValue {
   sort: ListValue<string | undefined>;
   columns: ListValue<string[]>;
   selection: ListValue<TableSelection>;
-  /** What the template reads: `table.sort`, `table.columns`, `table.selection`. */
-  value(): { sort: string | undefined; columns: string[]; selection: TableSelection };
+  /** The ids of the rows open into their expansion. */
+  open: ListValue<string[]>;
+  /** What the template reads: `table.sort`, `table.columns`, `table.selection`, `table.open`. */
+  value(): { sort: string | undefined; columns: string[]; selection: TableSelection; open: string[] };
   /** The sort of the read, in client names; only the sortable columns. */
   sortInput(): string | undefined;
   /** The sort of a column, for its entry. */
@@ -558,6 +575,7 @@ export interface TableValue {
     toggle: (detail: { id: string }) => void;
     toggleAll: () => void;
     allMatching: () => void;
+    expand: (detail: { id: string; expanded: boolean }) => void;
   };
   /** The read of the rows (`followRead`). */
   follow(read: Read<{ id: string }>): void;
@@ -606,6 +624,13 @@ export function createTableValue(options: TableOptions): TableValue {
   const stored = createStoredValue<string[]>(options.store, 'order', []);
   const order = () => orderedColumns(options.columns ?? [], stored.value());
   const selection = createStoredValue<TableSelection>(undefined, 'selection', noSelection());
+  const openKey = `${options.key}[open]`;
+  const open = createUrlValue<string[]>({
+    key: openKey,
+    decode: (params) => (params.find(([name]) => name === openKey)?.[1] ?? '').split(',').filter((id) => id !== ''),
+    encode: (ids) => (options.expand && ids.length > 0 ? [[openKey, ids.join(',')]] : []),
+    router: options.router,
+  });
   // Set once, in the setup of the page (`followRead`), before anything reads it.
   let followed: Read<{ id: string }> | undefined;
   const read = () => followed;
@@ -636,17 +661,22 @@ export function createTableValue(options: TableOptions): TableValue {
       const current = untrack(selection.value);
       selection.set(withCount({ ids: current.ids, all: true }));
     },
+    expand: (detail: { id: string; expanded: boolean }) => {
+      const ids = untrack(open.value).filter((id) => id !== detail.id);
+      open.set(detail.expanded ? [...ids, detail.id] : ids);
+    },
   };
 
   const value = () => {
     const s = selection.value();
-    return { sort: sort.value(), columns: columns.value(), selection: { ...s, count: count(s) } };
+    return { sort: sort.value(), columns: columns.value(), selection: { ...s, count: count(s) }, open: open.value() };
   };
 
   return {
     sort,
     columns,
     selection: { value: () => value().selection, set: selection.set, subscribe: selection.subscribe },
+    open,
     value,
     sortInput: () => {
       const parsed = parseSort(sort.value()).filter(([id]) => known(id));
@@ -705,6 +735,12 @@ export interface PageValue extends ListValue<Page> {
   reset(): void;
   /** The total of records (the read's count). */
   setTotal(total: number | undefined): void;
+  /**
+   * Pagination's `page_href`: the URL of the page with `{page}` for the
+   * number, the other values of the URL kept (`/batches?f[stage]=planned&pager={page}`).
+   * A click on such a link goes through the app's router.
+   */
+  href(): string;
   /** The handlers of the Pagination's events. */
   on(): {
     page: (detail: { page: number }) => void;
@@ -736,6 +772,21 @@ export function createPageValue(options: PageOptions): PageValue {
     router: options.router,
   });
   const [total, setTotal] = createSignal<number | undefined>(undefined);
+  const router = routerOf(options.router);
+
+  // `{page}` stays as it is: URLSearchParams would encode its braces.
+  const href = () => {
+    const location = router ? router.location() : { pathname: '', search: '' };
+    const params = new URLSearchParams(location.search);
+    params.delete(options.key);
+    const size = position.value().size;
+    params.delete(sizeKey);
+    if (size !== options.size) params.set(sizeKey, String(size));
+    const rest = params.toString();
+    return `${location.pathname}?${rest ? `${rest}&` : ''}${encodeURIComponent(options.key)}={page}`;
+  };
+
+  if (router && typeof document !== 'undefined') followPageLinks(router, options.key);
 
   const value = (): Page => ({ ...position.value(), total: total() });
   const pageCount = () => {
@@ -768,8 +819,30 @@ export function createPageValue(options: PageOptions): PageValue {
     setTotal: (t) => {
       setTotal(t);
     },
+    href,
     on: () => handlers,
   };
+}
+
+/**
+ * Sends a plain click on a link to a page of the pager `key` (the same
+ * path, with `key` in its query) through the app's router, while the
+ * owner lives: a client navigation, not a page load. Without JavaScript
+ * the link loads the page.
+ */
+function followPageLinks(router: RouterAdapter, key: string): void {
+  const listener = (event: MouseEvent) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+    const url = new URL(link.href, window.location.href);
+    if (url.origin !== window.location.origin || !url.searchParams.has(key)) return;
+    if (url.pathname !== untrack(() => router.location().pathname)) return;
+    event.preventDefault();
+    router.navigate(`${url.pathname}${url.search}`);
+  };
+  document.addEventListener('click', listener, true);
+  onCleanup(() => document.removeEventListener('click', listener, true));
 }
 
 // A choice in the URL (`:url`) -----------------------------------------------------

@@ -15,6 +15,8 @@ export interface NavCount {
   resource: string;
   label?: string | null;
   decoration?: string | null;
+  /** A count of zero shows a badge ("0") (`show_zero? true`); else it shows none. */
+  showZero?: boolean | null;
 }
 
 /** The resources of the count badges of entries, groups included. */
@@ -70,5 +72,15 @@ export function createNavCounts(navigation: string) {
     }
   };
 
-  return { counts, start, count: (name: string): number | undefined => counts()[name] };
+  const count = (name: string, showZero?: boolean | null): number | undefined => shownCount(counts()[name], showZero);
+  return { counts, start, count };
+}
+
+/**
+ * The number that a count badge shows: none without a number (not counted
+ * yet, or not readable), and none for nothing to count (no unread
+ * notifications: no "0") unless the item shows a zero (`showZero`).
+ */
+export function shownCount(n: number | undefined, showZero?: boolean | null): number | undefined {
+  return n === undefined || (n === 0 && !showZero) ? undefined : n;
 }

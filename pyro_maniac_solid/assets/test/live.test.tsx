@@ -400,17 +400,90 @@ describe('a board', () => {
       topic: 'pyro_maniac:presence:edit:Brewery.Stage:move',
       users: [
         { id: 'me', name: 'Me', initials: 'M', ids: ['s9'], drop: null },
-        { id: 'u2', name: 'Ana Lima', initials: 'AL', ids: ['s1'], drop: null },
+        { id: 'u2', name: 'Ana Lima', initials: 'AL', ids: ['s1'], drop: { target: 's3', position: 'after' } },
       ],
     });
     flush();
-    expect(read.movingLanes()).toEqual([{ id: 's1', user: { id: 'u2', name: 'Ana Lima', initials: 'AL' } }]);
+    const ana = { id: 'u2', name: 'Ana Lima', initials: 'AL' };
+    expect(read.movingLanes()).toEqual([{ id: 's1', user: ana }]);
+    // Where Ana's lane would drop: after s3.
+    expect(read.remoteLaneDrops()).toEqual([{ id: 's1', target: 's3', position: 'after', user: ana }]);
 
     read.onPickUpLane()({ id: 's2' });
+    read.onLaneDropTarget()({ id: 's2', target: 's1', position: 'before' });
+    read.onLaneDropTarget()({ id: 's2', target: null, position: null });
     read.onPutDownLane()({ id: 's2' });
     const edit = { resource: 'Brewery.Stage', action: 'move' };
     expect(channel.pushes).toEqual([
       ['edit:start', { ...edit, ids: ['s2'] }],
+      ['edit:start', { ...edit, ids: ['s2'], drop: { target: 's1', position: 'before' } }],
+      ['edit:start', { ...edit, ids: ['s2'] }],
+      ['edit:stop', edit],
+    ]);
+  });
+});
+
+describe('a time axis', () => {
+  it('shows the items that other users drag and where they would go, and sends the user’s own drags', async () => {
+    const { socket, open } = fakeSocket();
+    const { api } = fakeCalls(() => []);
+    let read!: ReturnType<typeof createRead<Row>>;
+    function Schedule() {
+      read = createRead<Row>({
+        action: 'hours',
+        resource: 'Brewery.Task',
+        fields: ['id', 'name'],
+        range: {
+          start: 'startsAt',
+          end: 'endsAt',
+          window: true,
+          item: { start: 'start', end: 'end' },
+          presence: { action: 'schedule', channel: 'BreweryWeb.SchedulePage' },
+        },
+        calls: api,
+      });
+      return null;
+    }
+    const [location] = createSignal({ pathname: '/cellar', search: '' });
+    render(() => (
+      <PyroManiacProvider rpc={{} as never} router={{ location, navigate: () => {} }}>
+        <Schedule />
+      </PyroManiacProvider>
+    ));
+    setLive({ socket, actorId: () => 'me' });
+    await settle();
+    const [channel] = open();
+    expect(channel.payload).toEqual({ resources: ['Brewery.Task'], presence: true });
+
+    const start = '2026-11-12T13:00:00Z';
+    const end = '2026-11-12T15:00:00Z';
+    channel.handlers.get('presence')!({
+      topic: 'pyro_maniac:presence:edit:Brewery.Task:schedule',
+      users: [
+        { id: 'me', name: 'Me', initials: 'M', ids: ['t9'], drop: null },
+        { id: 'u2', name: 'Ana Lima', initials: 'AL', ids: ['t1'], drop: { start, end } },
+        { id: 'u3', name: 'Ben Ito', initials: 'BI', ids: ['t2'], drop: null },
+      ],
+    });
+    flush();
+    const ana = { id: 'u2', name: 'Ana Lima', initials: 'AL' };
+    const ben = { id: 'u3', name: 'Ben Ito', initials: 'BI' };
+    expect(read.movingItems()).toEqual([
+      { id: 't1', user: ana },
+      { id: 't2', user: ben },
+    ]);
+    // Ben's drag is over no place yet.
+    expect(read.itemDrops()).toEqual([{ id: 't1', start, end, user: ana }]);
+
+    read.onPickUpItem()({ id: 't3' });
+    read.onItemDropTarget()({ id: 't3', start, end });
+    read.onItemDropTarget()({ id: 't3', start: null, end: null });
+    read.onPutDownItem()({ id: 't3' });
+    const edit = { resource: 'Brewery.Task', action: 'schedule' };
+    expect(channel.pushes).toEqual([
+      ['edit:start', { ...edit, ids: ['t3'] }],
+      ['edit:start', { ...edit, ids: ['t3'], drop: { start, end } }],
+      ['edit:start', { ...edit, ids: ['t3'] }],
       ['edit:stop', edit],
     ]);
   });

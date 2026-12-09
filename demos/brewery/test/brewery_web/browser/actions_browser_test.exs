@@ -3,7 +3,9 @@ defmodule BreweryWeb.Browser.ActionsBrowserTest do
   The actions and forms of the pages (`:run`, `:form`, `:field`, `:edit`)
   in headless Chromium, over the demo data: a create in a dialog, an
   action with its confirmation, an action that the actor may not run, an
-  inline edit, a field's error, a recovered draft, and an edit conflict.
+  inline edit (and its end by the table: Enter keeps it, Escape drops it),
+  a new ingredient from the table's new row, a field's error, a recovered
+  draft, and an edit conflict.
 
       mise run browsers
       npm --prefix assets run build:test
@@ -167,6 +169,83 @@ defmodule BreweryWeb.Browser.ActionsBrowserTest do
     |> select("Stage", option: "Fermenting")
 
     eventually(fn -> reload(planned).stage == :fermenting end)
+  end
+
+  test "an inline edit ends with the table: Enter saves the brew day, Escape drops it",
+       %{conn: conn} do
+    planned = planned()
+    cell = "tr[data-id='#{planned.id}'] [data-part~='cell'][data-column='brew_date']"
+    input = "#{cell} [data-part~='cell-editor'] input"
+    day = Date.add(planned.brew_date || Date.utc_today(), 3)
+
+    open =
+      "document.querySelector(#{Jason.encode!(cell)}).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))"
+
+    conn =
+      conn
+      |> visit("/batches?f[q][by_number]=#{planned.batch_number}")
+      |> assert_has(cell)
+      # Enter (`commit_cell`): the new day is saved.
+      |> evaluate(open)
+      |> assert_has(input)
+      |> fill_cell(input, day)
+      |> press(input, "Enter")
+      |> refute_has(input)
+
+    eventually(fn -> reload(planned).brew_date == day end)
+
+    # Escape (`cancel_cell`): the edit is gone, the day stays.
+    conn
+    |> reload_page()
+    |> assert_has(cell, text: Calendar.strftime(day, "%b %-d, %Y"))
+    |> evaluate(open)
+    |> assert_has(input)
+    |> fill_cell(input, Date.add(day, 7))
+    |> press(input, "Escape")
+    |> refute_has(input)
+    |> assert_has(cell, text: Calendar.strftime(day, "%b %-d, %Y"))
+
+    Process.sleep(300)
+    assert reload(planned).brew_date == day
+  end
+
+  test "the table's new row adds an ingredient, which the list shows", %{conn: conn} do
+    # First by name, so it is on the first page.
+    name = "AAA Row hop #{System.unique_integer([:positive])}"
+    form = "form[data-part~='new-ingredient']"
+
+    conn
+    |> visit("/ingredients")
+    |> assert_has("h1", text: "Ingredients")
+    |> within(form, fn conn ->
+      conn
+      # A required field's label ends with its mark.
+      |> fill_in("Name", with: name, exact: false)
+      |> select("Kind", option: "Hop")
+      |> click_button("Add ingredient")
+    end)
+    # The read follows the create; the row is empty again.
+    |> assert_has("tbody td", text: name)
+    |> assert_has("#{form} input[name='name']", value: "")
+
+    ingredient =
+      Ash.read_one!(Ash.Query.filter(Brewery.Production.Ingredient, name == ^name),
+        authorize?: false
+      )
+
+    assert ingredient.kind == :hop
+  end
+
+  # A date input takes its value whole (typing goes by its segments).
+  defp fill_cell(conn, selector, %Date{} = day) do
+    {:ok, _} =
+      PlaywrightEx.Frame.fill(conn.frame_id,
+        selector: selector,
+        value: Date.to_iso8601(day),
+        timeout: 5000
+      )
+
+    conn
   end
 
   test "the batch's form: a field's error from the server", %{conn: conn} do

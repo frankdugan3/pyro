@@ -18,5 +18,11 @@ defmodule PyroManiac.Fixtures.Brew do
     resource PyroManiac.Fixtures.Brew.QualityTest
     resource PyroManiac.Fixtures.Brew.FilterPreset
     resource PyroManiac.Fixtures.Brew.Unsaved
+    resource PyroManiac.Fixtures.Brew.Blob
+    resource PyroManiac.Fixtures.Brew.Attachment
+    resource PyroManiac.Fixtures.Brew.StampedAttachment
+    resource PyroManiac.Fixtures.Brew.Tasting
+    resource PyroManiac.Fixtures.Brew.Task
+    resource PyroManiac.Fixtures.Brew.Chore
   end
 end

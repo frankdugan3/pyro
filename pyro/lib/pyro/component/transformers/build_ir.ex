@@ -170,7 +170,10 @@ defmodule Pyro.Component.Transformers.BuildIR do
 
     fragments = Map.new(fragments, fn {k, f} -> {k, %{f | reads: reads(f.nodes, fragments)}} end)
     collections = collections!(entities, nodes, fragments, slots, ctx)
-    declarations = declarations!(entities, props, slots, events, collections, ctx)
+
+    declarations =
+      declarations!(entities, props, slots, events, collections, controller, ctx)
+
     {mount, mount_entities} = focus_on_mount!(entities, ctx)
     actions = actions!(entities ++ mount_entities, env, events, ctx)
 
@@ -852,7 +855,7 @@ defmodule Pyro.Component.Transformers.BuildIR do
   # What template extensions fill: `list_value`, `navigation`, `lanes`,
   # `range` and `measure`. Each names props, slots, fields, events and
   # collections that the component declares.
-  defp declarations!(entities, props, slots, events, collections, ctx) do
+  defp declarations!(entities, props, slots, events, collections, controller, ctx) do
     names = %{
       prop: Enum.map(props, & &1.name),
       event: Enum.map(events, & &1.name),
@@ -875,7 +878,11 @@ defmodule Pyro.Component.Transformers.BuildIR do
       list_values: list_values,
       navigation: navigation!(for(%D.Navigation{} = n <- entities, do: n), names, ctx),
       lanes: for(%D.Lanes{} = l <- entities, do: lanes!(l, names, ctx)),
-      ranges: for(%D.Range{} = r <- entities, do: range!(r, names, ctx)),
+      ranges:
+        for(
+          %D.Range{} = r <- entities,
+          do: range!(r, names, %{props: props, events: events, controller: controller}, ctx)
+        ),
       measures: for(%D.Measure{} = m <- entities, do: measure!(m, names, ctx))
     }
   end
@@ -909,7 +916,7 @@ defmodule Pyro.Component.Transformers.BuildIR do
     known!(l, :row_search, l.row_search, :event, names, ctx)
     known!(l, :row_options, l.row_options, :prop, names, ctx)
 
-    for key <- [:add_lane, :rename_lane, :cancel_rename, :move_lane, :lane_menu],
+    for key <- [:add_lane, :rename_lane, :cancel_rename, :move_lane, :lane_menu, :load_more],
         do: known!(l, key, Map.get(l, key), :event, names, ctx)
 
     %IR.Lanes{
@@ -923,16 +930,24 @@ defmodule Pyro.Component.Transformers.BuildIR do
       rename_lane: l.rename_lane,
       cancel_rename: l.cancel_rename,
       move_lane: l.move_lane,
-      lane_menu: l.lane_menu
+      lane_menu: l.lane_menu,
+      load_more: l.load_more
     }
   end
 
-  defp range!(r, names, ctx) do
+  defp range!(r, names, env, ctx) do
     known!(r, :name, r.name, :prop, names, ctx)
     known!(r, :event, r.event, :event, names, ctx)
     known!(r, :period, r.period, :prop, names, ctx)
     known!(r, :date, r.date, :prop, names, ctx)
-    %IR.Range{name: r.name, event: r.event, period: r.period, date: r.date}
+
+    %IR.Range{
+      name: r.name,
+      event: r.event,
+      period: r.period,
+      date: r.date,
+      presence: r.presence && presence!(r, r.presence, env, "`range #{inspect(r.name)}`", ctx)
+    }
   end
 
   defp measure!(m, names, ctx) do
@@ -1701,9 +1716,11 @@ defmodule Pyro.Component.Transformers.BuildIR do
       props: c.props,
       emits: c.emits,
       all?: c.props == [],
+      # `format: true`: the context has the page's formats (`format`).
+      format?: c.format,
       # A controller that imports its `Context` type gets the context (its
       # `js` at least), with or without props and events.
-      context?: Regex.match?(~r/from "\.\/[\w-]+\.context";/, source)
+      context?: c.format or Regex.match?(~r/from "\.\/[\w-]+\.context";/, source)
     }
   end
 
@@ -2990,35 +3007,31 @@ defmodule Pyro.Component.Transformers.BuildIR do
 
   # An event that a reorder sends: declared, with exactly these keys, and in
   # the controller's `emits:`.
-  defp reorder_event!(r, field, name, keys, env, label, ctx) do
+  defp reorder_event!(r, field, name, keys, env, label, ctx),
+    do: sent_event!(field, name, keys, env, label, &reorder_error!(r, field, &1, ctx, &2))
+
+  # An event that the controller sends: declared, with exactly these keys,
+  # and in its `emits:`. `fail` raises with a reason and a fix.
+  defp sent_event!(field, name, keys, env, label, fail) do
     event = Enum.find(env.events, &(&1.name == name and not &1.native))
     shown = fn keys -> "`{" <> Enum.map_join(keys, ", ", &Atom.to_string/1) <> "}`" end
 
     cond do
       event == nil ->
-        reorder_error!(
-          r,
-          field,
+        fail.(
           "#{label} sends #{inspect(name)} as `#{field}`, which the component does not declare.",
-          ctx,
           "declare `event #{inspect(name)}, detail: [...]` with #{shown.(keys)}."
         )
 
       Enum.sort(Keyword.keys(event.detail)) != Enum.sort(keys) ->
-        reorder_error!(
-          r,
-          field,
+        fail.(
           "#{label} sends #{inspect(name)} with the detail #{shown.(keys)}, but the event declares #{shown.(Keyword.keys(event.detail))}.",
-          ctx,
           "declare its detail as `#{event_detail_doc(keys)}`."
         )
 
       env.controller != nil and name not in env.controller.emits ->
-        reorder_error!(
-          r,
-          field,
+        fail.(
           "#{label} sends #{inspect(name)} from the controller, whose `emits:` does not list it.",
-          ctx,
           "add #{inspect(name)} to the controller's `emits:`."
         )
 
@@ -3034,17 +3047,24 @@ defmodule Pyro.Component.Transformers.BuildIR do
       :position -> "position: {:enum, [:before, :after, :last]}"
       :group -> "group: {:optional, :string}"
       :row -> "row: {:optional, :string}"
+      :start -> "start: :string"
+      :end -> "end: :string"
     end)
   end
 
-  # `presence prop do ... end`: a boolean prop that turns it on, the props
-  # of the other users' moves, and the events that the controller sends.
-  defp presence!(r, %D.Presence{} = p, env, label, ctx) do
+  # `presence prop do ... end`, in a `reorder` or a `range`: a boolean prop
+  # that turns it on, the props of the other users' moves, and the events
+  # that the controller sends. A reorder's items move by its `emit` and
+  # drop between items; a range's move by `move` and drop on a new start
+  # and end.
+  defp presence!(owner, %D.Presence{} = p, env, label, ctx) do
+    range? = match?(%D.Range{}, owner)
+
     fail = fn field, why, fix ->
       Error.raise!(
-        code: :invalid_reorder,
+        code: if(range?, do: :invalid_declaration, else: :invalid_reorder),
         module: ctx.module,
-        path: [:component, :reorder, r.name, :presence],
+        path: [:component, if(range?, do: :range, else: :reorder), owner.name, :presence],
         location:
           if(field, do: Error.property_location(p, field), else: Error.entity_location(p)),
         why: why,
@@ -3067,18 +3087,32 @@ defmodule Pyro.Component.Transformers.BuildIR do
         )
     end
 
-    for key <- [:moving, :pick_up, :put_down], Map.get(p, key) == nil do
+    required = if(range?, do: [:move], else: []) ++ [:moving, :pick_up, :put_down]
+
+    for key <- required, Map.get(p, key) == nil do
       fail.(nil, "#{label} needs `#{key}`.", "add `#{key} :name` to its block.")
     end
+
+    if p.move != nil and not range?,
+      do:
+        fail.(
+          :move,
+          "#{label} names `move`, but a reorder's items move by its `emit`.",
+          "remove `move` from the block."
+        )
 
     user = {:map, [id: :string, name: :string, initials: :string]}
 
     moving = [id: :string, user: user]
 
     drops =
-      [id: :string, target: :string, position: :position, user: user] ++
-        if(r.groups, do: [group: :string], else: []) ++
-        if(r.rows, do: [row: :string], else: [])
+      if range? do
+        [id: :string, start: :string, end: :string, user: user]
+      else
+        [id: :string, target: :string, position: :position, user: user] ++
+          if(owner.groups, do: [group: :string], else: []) ++
+          if(owner.rows, do: [row: :string], else: [])
+      end
 
     for {field, fields} <- [moving: moving, drops: drops],
         name = Map.get(p, field),
@@ -3105,19 +3139,22 @@ defmodule Pyro.Component.Transformers.BuildIR do
         )
     end
 
-    group =
-      if(r.groups, do: [:group], else: []) ++ if(r.rows, do: [:row], else: [])
+    places =
+      if range? do
+        [move: [:id, :start, :end], drop_target: [:id, :start, :end]]
+      else
+        group =
+          if(owner.groups, do: [:group], else: []) ++ if(owner.rows, do: [:row], else: [])
 
-    for {field, keys} <- [
-          pick_up: [:id],
-          put_down: [:id],
-          drop_target: [:id, :target, :position] ++ group
-        ],
+        [drop_target: [:id, :target, :position] ++ group]
+      end
+
+    for {field, keys} <- [pick_up: [:id], put_down: [:id]] ++ places,
         name = Map.get(p, field) do
-      reorder_event!(p |> Map.put(:name, r.name), field, name, keys, env, label, ctx)
+      sent_event!(field, name, keys, env, label, &fail.(field, &1, &2))
     end
 
-    %{
+    Map.merge(if(range?, do: %{move: p.move}, else: %{}), %{
       prop: p.prop,
       moving: p.moving,
       drops: p.drops,
@@ -3125,7 +3162,7 @@ defmodule Pyro.Component.Transformers.BuildIR do
       put_down: p.put_down,
       drop_target: p.drop_target,
       label: p.label
-    }
+    })
   end
 
   # A list of maps with at least these fields: `:string` is a string (maybe
@@ -4842,31 +4879,51 @@ defmodule Pyro.Component.Transformers.BuildIR do
     end
   end
 
+  # A fragment's elements are its own wherever it renders, as a `:for`'s
+  # are in each item: its parts count once, however many calls render it.
   defp parts!(nodes, fragments, concepts, ctx) do
-    parts = node_parts(nodes, fragments, [], ctx)
+    parts =
+      nodes
+      |> called_fragments(fragments, [])
+      |> Enum.reduce(node_parts(nodes, fragments, ctx), fn name, acc ->
+        merge_parts!(acc, node_parts(Map.fetch!(fragments, name).nodes, fragments, ctx), ctx)
+      end)
 
     Enum.map(parts, fn part ->
       %{part | concepts: for(c <- concepts, c.part == part.name, do: c.name) |> Enum.uniq()}
     end)
   end
 
-  defp node_parts(nodes, fragments, seen, ctx) do
-    Enum.reduce(nodes, [], fn node, acc ->
-      merge_parts!(acc, one_parts(node, fragments, seen, ctx), ctx)
+  # The fragments that the nodes render, and those that they render, once
+  # each, in the order of their first call.
+  defp called_fragments(nodes, fragments, seen) do
+    Template.reduce(nodes, seen, fn
+      %FragmentCall{name: name}, acc ->
+        if name in acc,
+          do: acc,
+          else: called_fragments(Map.fetch!(fragments, name).nodes, fragments, acc ++ [name])
+
+      _, acc ->
+        acc
     end)
   end
 
-  defp one_parts(%Pyro.Template.For{body: b}, fragments, seen, ctx),
-    do: one_parts(b, fragments, seen, ctx)
+  defp node_parts(nodes, fragments, ctx) do
+    Enum.reduce(nodes, [], fn node, acc ->
+      merge_parts!(acc, one_parts(node, fragments, ctx), ctx)
+    end)
+  end
 
-  defp one_parts(%If{then: t, else: e}, fragments, seen, ctx) do
-    yes = one_parts(t, fragments, seen, ctx)
-    no = if e, do: one_parts(e, fragments, seen, ctx), else: []
+  defp one_parts(%Pyro.Template.For{body: b}, fragments, ctx), do: one_parts(b, fragments, ctx)
+
+  defp one_parts(%If{then: t, else: e}, fragments, ctx) do
+    yes = one_parts(t, fragments, ctx)
+    no = if e, do: one_parts(e, fragments, ctx), else: []
     yes ++ Enum.reject(no, fn p -> Enum.any?(yes, &(&1.name == p.name)) end)
   end
 
-  defp one_parts(%Element{} = el, fragments, seen, ctx) do
-    inner = node_parts(el.children, fragments, seen, ctx)
+  defp one_parts(%Element{} = el, fragments, ctx) do
+    inner = node_parts(el.children, fragments, ctx)
 
     if el.part do
       own = %IR.Part{
@@ -4893,8 +4950,8 @@ defmodule Pyro.Component.Transformers.BuildIR do
     end
   end
 
-  defp one_parts(%Component{} = c, fragments, seen, ctx) do
-    inner = node_parts(c.children ++ Enum.flat_map(c.slots, & &1.children), fragments, seen, ctx)
+  defp one_parts(%Component{} = c, fragments, ctx) do
+    inner = node_parts(c.children ++ Enum.flat_map(c.slots, & &1.children), fragments, ctx)
 
     if c.part,
       do:
@@ -4912,16 +4969,11 @@ defmodule Pyro.Component.Transformers.BuildIR do
       else: inner
   end
 
-  defp one_parts(%Slot{children: c}, fragments, seen, ctx),
-    do: node_parts(c, fragments, seen, ctx)
+  defp one_parts(%Slot{children: c}, fragments, ctx),
+    do: node_parts(c, fragments, ctx)
 
-  defp one_parts(%FragmentCall{name: name}, fragments, seen, ctx) do
-    if name in seen,
-      do: [],
-      else: node_parts(Map.fetch!(fragments, name).nodes, fragments, [name | seen], ctx)
-  end
-
-  defp one_parts(_node, _fragments, _seen, _ctx), do: []
+  # A fragment's parts are counted once, apart (`parts!/4`).
+  defp one_parts(_node, _fragments, _ctx), do: []
 
   defp merge_parts!(acc, new, ctx) do
     # A shared name that is already there is the same part.
@@ -4935,7 +4987,7 @@ defmodule Pyro.Component.Transformers.BuildIR do
         path: [:component, :template],
         location: p.location || dup.location,
         why:
-          "two elements have `:part=\"#{p.name}\"`. A part name is used once, or in the two branches of an `:if`."
+          "two elements have `:part=\"#{p.name}\"`. A part name is used once, or in the two branches of an `:if` (a fragment's parts count once, wherever it renders)."
       )
     end
 
@@ -5571,8 +5623,30 @@ defmodule Pyro.Component.Transformers.BuildIR do
   defp slot_item!({module, props}, e, ctx) when is_atom(module),
     do: slot_item!({module, props, []}, e, ctx)
 
-  defp slot_item!({module, props, slots}, e, ctx) when is_atom(module) and is_list(props) do
+  defp slot_item!({module, props, slots}, e, ctx) when is_atom(module) and is_list(props),
+    do: slot_item!({module, props, slots, []}, e, ctx)
+
+  # `{Module, props, slots, handles: [:run]}`: the child's events that the
+  # story handles.
+  defp slot_item!({module, props, slots, opts}, e, ctx)
+       when is_atom(module) and is_list(props) and is_list(opts) do
+    handles =
+      case Keyword.split(opts, [:handles]) do
+        {handles, []} ->
+          Keyword.get(handles, :handles, [])
+
+        {_, other} ->
+          story_error!(
+            e,
+            :slots,
+            "#{label(e)} gives #{inspect(module)} the options #{inspect(Keyword.keys(other))}; a component in a slot takes only `handles:`.",
+            [],
+            ctx
+          )
+      end
+
     %IR.Story.Child{
+      handles: List.wrap(handles),
       module: module,
       props:
         Map.new(props, fn
@@ -5699,9 +5773,12 @@ defmodule Pyro.Component.Transformers.BuildIR do
       # `attrs part: :trigger, aria_expanded: "true"`: the element's key,
       # then the attributes.
       %D.Step{kind: :attrs, target: [element | attrs]} ->
+        # `where:` belongs to the element.
+        {where, attrs} = Keyword.split(attrs, [:where])
+
         %{
           "kind" => "attrs",
-          "target" => behavior_target!([element], ir, story, b, ctx),
+          "target" => behavior_target!([element | where], ir, story, b, ctx),
           "attrs" =>
             Map.new(attrs, fn {k, v} ->
               {Names.kebab(k), if(v == true, do: "", else: v && to_string(v))}
@@ -5728,15 +5805,29 @@ defmodule Pyro.Component.Transformers.BuildIR do
           "outside" => outside == true
         }
 
+      # `drag part: :event, to: [part: :hours], at: {0.5, 0.25}`: the
+      # element, where it goes, and the point of it (fractions of its box).
+      %D.Step{kind: :drag, target: target} when is_list(target) ->
+        drag_step!(target, ir, story, b, ctx)
+
+      %D.Step{kind: :drop, target: target} when is_list(target) ->
+        {at, target} = Keyword.pop(target, :at, {0.5, 0.5})
+
+        %{
+          "kind" => "drop",
+          "target" => behavior_target!(target, ir, story, b, ctx),
+          "at" => behavior_point!(at, b, ctx)
+        }
+
       %D.Step{kind: kind, target: target}
-      when kind in [:focus, :focused, :open, :closed, :hover, :visible, :not_visible] ->
+      when kind in [:focus, :focused, :open, :closed, :hover, :visible, :not_visible, :in_view] ->
         %{
           "kind" => Atom.to_string(kind),
           "target" => behavior_target!(target, ir, story, b, ctx)
         }
 
-      %D.Step{kind: :press, key: key} ->
-        %{"kind" => "press", "key" => key}
+      %D.Step{kind: kind, key: key} when kind in [:press, :selection] ->
+        %{"kind" => Atom.to_string(kind), "key" => key}
 
       %D.Step{kind: :wait, ms: ms} ->
         %{"kind" => "wait", "ms" => ms}
@@ -5795,6 +5886,39 @@ defmodule Pyro.Component.Transformers.BuildIR do
   defp behavior_target!(target, ir, story, b, ctx),
     do: element_target!(target, ir, story, b, ctx)
 
+  defp drag_step!(target, ir, story, b, ctx) do
+    {to, target} = Keyword.pop(target, :to)
+    {at, target} = Keyword.pop(target, :at, {0.5, 0.5})
+
+    unless Keyword.keyword?(to) and to != [],
+      do:
+        behavior_error!(
+          b,
+          "`drag` takes the element where it goes, `to: [part: :x]` (or another element).",
+          ctx
+        )
+
+    %{
+      "kind" => "drag",
+      "target" => behavior_target!(target, ir, story, b, ctx),
+      "to" => behavior_target!(to, ir, story, b, ctx),
+      "at" => behavior_point!(at, b, ctx)
+    }
+  end
+
+  # `at: {0.5, 0.25}`: a point of an element, as fractions of its width and
+  # height.
+  defp behavior_point!({x, y}, _b, _ctx) when is_number(x) and is_number(y),
+    do: %{"x" => x, "y" => y}
+
+  defp behavior_point!(at, b, ctx),
+    do:
+      behavior_error!(
+        b,
+        "`at: #{inspect(at)}` is not a point: write `at: {0.5, 0.25}`, fractions of the element's width and height.",
+        ctx
+      )
+
   defp inner_target!(module, value, part, story, b, ctx) do
     inner =
       component_ir(module) ||
@@ -5849,6 +5973,22 @@ defmodule Pyro.Component.Transformers.BuildIR do
         )
 
     %{"part" => Names.kebab(part)}
+  end
+
+  # `part: :day, where: [data_day: "2026-11-12"]`: the first such part
+  # with these attributes.
+  defp element_target!([part: part, where: where], ir, story, b, ctx) do
+    unless Keyword.keyword?(where) and where != [],
+      do:
+        behavior_error!(
+          b,
+          "`where:` takes attributes, such as `where: [data_day: \"2026-11-12\"]`.",
+          ctx
+        )
+
+    [part: part]
+    |> element_target!(ir, story, b, ctx)
+    |> Map.put("where", Map.new(where, fn {k, v} -> {Names.kebab(k), to_string(v)} end))
   end
 
   defp element_target!([{slot, value}], ir, story, b, ctx) do

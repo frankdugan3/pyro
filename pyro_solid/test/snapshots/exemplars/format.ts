@@ -15,6 +15,8 @@ export interface DateOptions {
   day?: Digits;
   /** "keep": an instant in its own offset, not the page's zone. */
   zone?: "keep";
+  /** The fields as a CLDR skeleton ("yMMMd"), which win over a style. */
+  skeleton?: string;
 }
 
 /** The fields of a time, or a style. */
@@ -24,6 +26,8 @@ export interface TimeOptions {
   minute?: Digits;
   second?: Digits;
   zone?: "keep";
+  /** The fields as a CLDR skeleton ("jm"), which win over a style. */
+  skeleton?: string;
 }
 
 /** A date and a time: a style for each, or fields. */
@@ -74,6 +78,14 @@ export interface Format {
   time(value: string | number, options?: TimeOptions): string;
   datetime(value: string, options?: DatetimeOptions): string;
   dateRange(from: string, to: string, options?: DateOptions): string;
+  /**
+   * A range of two ISO dates or date-times, with the fields of
+   * `options` (or a `date` and a `time` style), as `Intl` writes a
+   * range ("Mon, Nov 2, 9:00 – 11:00 AM"); `from` alone when `to` is
+   * before it. An instant shows in `zone`, the page's without one; a
+   * date or a naive date-time as written.
+   */
+  datetimeRange(from: string, to: string, options?: DatetimeOptions, zone?: string): string;
   /** A number, or a decimal as its string (formatted exactly). */
   number(value: number | string, options?: NumberOptions): string;
   currency(value: number | string, options: CurrencyOptions): string;
@@ -90,6 +102,14 @@ export interface Format {
   /** The locale of the page. */
   locale(): string;
 }
+
+/**
+ * The formats that a controller gets (`controller "x.ts", format:
+ * true`): Solid's `useFormat()`, and in LiveView the same functions in
+ * the locale, the zone and the hour cycle that the server wrote on the
+ * root.
+ */
+export type ControllerFormat = Pick<Format, "datetimeRange" | "localMinutes" | "localZone" | "locale">;
 
 const dates = new Map<string, Intl.DateTimeFormat>();
 const numbers = new Map<string, Intl.NumberFormat>();
@@ -194,6 +214,26 @@ function fields(o: DatetimeOptions): Intl.DateTimeFormatOptions {
   return out;
 }
 
+// A CLDR skeleton's fields, as the LiveView runtime reads them: y, M
+// (or L), E, d, j (or H, h), m, s; other letters are ignored.
+function skeletonFields(skeleton: string): DatetimeOptions {
+  const out: DatetimeOptions = {};
+  for (const [run, letter] of skeleton.matchAll(/([A-Za-z])\1*/g)) {
+    const n = run.length;
+    if (letter === "y") out.year = n === 2 ? "two_digit" : "numeric";
+    else if (letter === "M" || letter === "L") out.month = (["numeric", "two_digit", "short", "long"] as const)[n - 1] ?? "narrow";
+    else if (letter === "E") out.weekday = n <= 3 ? "short" : n === 4 ? "long" : "narrow";
+    else if (letter === "d") out.day = n === 1 ? "numeric" : "two_digit";
+    else if (letter === "j" || letter === "H" || letter === "h") out.hour = n === 1 ? "numeric" : "two_digit";
+    else if (letter === "m") out.minute = "two_digit";
+    else if (letter === "s") out.second = "two_digit";
+  }
+  return out;
+}
+
+const withSkeleton = <T extends DatetimeOptions>(o: T): T & DatetimeOptions =>
+  o.skeleton ? { ...o, ...skeletonFields(o.skeleton) } : o;
+
 const hasFields = (o: DatetimeOptions): boolean =>
   [o.weekday, o.year, o.month, o.day, o.hour, o.minute, o.second].some((v) => v !== undefined);
 
@@ -226,6 +266,12 @@ function localParts(at: string, zone: string): { day: string; minutes: number } 
 // A decimal is its string (as AshTypescript sends it): `Intl` formats a
 // numeric string exactly, so it is passed as it is.
 const amount = (value: number | string): number => value as number;
+
+// A date or a time with plain spaces where CLDR has a narrow no-break
+// space (before "AM") or a thin space (around the dash of a range), as
+// Chromium writes it and the LiveView runtime does: the same text in
+// every engine.
+const spaced = (text: string): string => text.replace(/[\u202F\u2009]/g, " ");
 
 type Where = Pick<LocaleContextValue, "locale" | "timeZone" | "hourCycle">;
 
@@ -303,26 +349,29 @@ function formatter(context: Where): Format {
     }
   };
 
-  const date = (value: string, o: DateOptions = {}): string => {
+  const date = (value: string, given: DateOptions = {}): string => {
+    const o = withSkeleton(given);
     const p = parse(value, o.zone === "keep");
     if (!p || (p.kind === "wall" && !p.date)) return "";
     const options: Intl.DateTimeFormatOptions = hasFields(o) ? fields(o) : { dateStyle: o.style ?? "medium" };
-    return safe(() => dateFormat(locale(), { ...options, timeZone: zone(p) }).format(new Date(p.ms)));
+    return spaced(safe(() => dateFormat(locale(), { ...options, timeZone: zone(p) }).format(new Date(p.ms))));
   };
 
   return {
     date,
-    time(value, o = {}) {
+    time(value, given = {}) {
+      const o = withSkeleton(given);
       const p = typeof value === "number" ? (Number.isInteger(value) && value >= 0 ? { kind: "wall" as const, ms: (value % 1440) * 60000, date: false, time: true } : undefined) : parse(value, o.zone === "keep");
       if (!p || (p.kind === "wall" && !p.time)) return "";
       const options: Intl.DateTimeFormatOptions = hasFields(o) ? fields(o) : { timeStyle: o.style ?? "short" };
-      return safe(() => dateFormat(locale(), { ...options, timeZone: zone(p) }).format(new Date(p.ms)));
+      return spaced(safe(() => dateFormat(locale(), { ...options, timeZone: zone(p) }).format(new Date(p.ms))));
     },
-    datetime(value, o = {}) {
+    datetime(value, given = {}) {
+      const o = withSkeleton(given);
       const p = parse(value, o.zone === "keep");
       if (!p || (p.kind === "wall" && !p.date)) return "";
       const options: Intl.DateTimeFormatOptions = hasFields(o) ? fields(o) : { dateStyle: o.date ?? "medium", timeStyle: o.time ?? "short" };
-      return safe(() => dateFormat(locale(), { ...options, timeZone: zone(p) }).format(new Date(p.ms)));
+      return spaced(safe(() => dateFormat(locale(), { ...options, timeZone: zone(p) }).format(new Date(p.ms))));
     },
     dateRange(from, to, o = {}) {
       // The days of the two values, an instant's in the page's zone.
@@ -333,7 +382,21 @@ function formatter(context: Where): Format {
       if (!a || !b) return "";
       if (a.ms === b.ms) return date(da, o);
       const options: Intl.DateTimeFormatOptions = hasFields(o) ? fields(o) : { dateStyle: o.style ?? "medium" };
-      return safe(() => dateFormat(locale(), { ...options, timeZone: "UTC" }).formatRange(new Date(a.ms), new Date(b.ms)));
+      return spaced(safe(() => dateFormat(locale(), { ...options, timeZone: "UTC" }).formatRange(new Date(a.ms), new Date(b.ms))));
+    },
+    datetimeRange(from, to, given = {}, timeZone) {
+      const o = withSkeleton(given);
+      const a = parse(from, o.zone === "keep");
+      const b = parse(to, o.zone === "keep");
+      if (!a || !b || (a.kind === "wall" && !a.date) || (b.kind === "wall" && !b.date)) return "";
+      const options: Intl.DateTimeFormatOptions = hasFields(o) ? fields(o) : { dateStyle: o.date ?? "medium", timeStyle: o.time ?? "short" };
+      const where = a.kind === "instant" ? (timeZone ?? context.timeZone()) : "UTC";
+      return spaced(
+        safe(() => {
+          const f = dateFormat(locale(), { ...options, timeZone: where });
+          return b.ms < a.ms ? f.format(new Date(a.ms)) : f.formatRange(new Date(a.ms), new Date(b.ms));
+        }),
+      );
     },
     number(value, o = {}) {
       return safe(() =>

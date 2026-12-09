@@ -45,7 +45,8 @@ defmodule PyroManiac.NavigationTest do
                filter: filter,
                label: "planned",
                decoration: :neutral,
-               read_action: nil
+               read_action: nil,
+               show_zero?: false
              } = batches.count
 
       refute is_nil(filter)

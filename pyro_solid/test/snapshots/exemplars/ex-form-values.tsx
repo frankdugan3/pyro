@@ -44,6 +44,7 @@ export function ExFormValues(props: ExFormValuesProps): JSX.Element {
         value={p.value}
         onInput={(e) => { const el = e.currentTarget; if (!p.onInput) return; p.onInput({ value: el.value }); onFlush(() => { const want = p.value; if (want !== undefined && el.value !== want) el.value = want; }); }}
       />
+      {" "}
       <select
         data-part="choice"
         aria-label="Choice"
@@ -53,6 +54,7 @@ export function ExFormValues(props: ExFormValuesProps): JSX.Element {
         <option value="a" selected={p.choice === "a"}>A</option>
         <option value="b" selected={p.choice === "b"}>B</option>
       </select>
+      {" "}
       <input
         data-part="toggle"
         type="checkbox"

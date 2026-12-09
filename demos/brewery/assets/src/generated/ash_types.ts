@@ -166,15 +166,17 @@ export type CellarStageAttributesOnlySchema = {
 // CellarTask Schema
 export type CellarTaskResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "assigneeId" | "description" | "dueOn" | "id" | "isOverdue" | "priority" | "rank" | "stageId" | "tankId" | "title";
+  __primitiveFields: "assigneeId" | "description" | "dueOn" | "endsAt" | "id" | "isOverdue" | "priority" | "rank" | "stageId" | "startsAt" | "tankId" | "title";
   assigneeId: UUID | null;
   description: string | null;
   dueOn: AshDate | null;
+  endsAt: UtcDateTime | null;
   id: UUID;
   isOverdue: boolean | null;
   priority: "high" | "low" | "normal" | "urgent";
   rank: string | null;
   stageId: UUID | null;
+  startsAt: UtcDateTime | null;
   tankId: UUID | null;
   title: string;
   assignee: { __type: "Relationship"; __resource: StaffResourceSchema | null; };
@@ -186,14 +188,16 @@ export type CellarTaskResourceSchema = {
 
 export type CellarTaskAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "assigneeId" | "description" | "dueOn" | "id" | "priority" | "rank" | "stageId" | "tankId" | "title";
+  __primitiveFields: "assigneeId" | "description" | "dueOn" | "endsAt" | "id" | "priority" | "rank" | "stageId" | "startsAt" | "tankId" | "title";
   assigneeId: UUID | null;
   description: string | null;
   dueOn: AshDate | null;
+  endsAt: UtcDateTime | null;
   id: UUID;
   priority: "high" | "low" | "normal" | "urgent";
   rank: string | null;
   stageId: UUID | null;
+  startsAt: UtcDateTime | null;
   tankId: UUID | null;
   title: string;
 };
@@ -202,7 +206,7 @@ export type CellarTaskAttributesOnlySchema = {
 // Comment Schema
 export type CommentResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "authorId" | "authorName" | "batchId" | "body" | "bodyHtml" | "deletedAt" | "editedAt" | "id" | "insertedAt" | "mentionedPeople" | "mentions" | "parentId" | "updatedAt";
+  __primitiveFields: "authorId" | "authorName" | "batchId" | "body" | "bodyHtml" | "deletedAt" | "editedAt" | "filesUrls" | "id" | "insertedAt" | "mentionedPeople" | "mentions" | "parentId" | "shipmentId" | "updatedAt";
   authorId: UUID | null;
   authorName: string | null;
   batchId: UUID | null;
@@ -210,22 +214,26 @@ export type CommentResourceSchema = {
   bodyHtml: string | null;
   deletedAt: UtcDateTimeUsec | null;
   editedAt: UtcDateTimeUsec | null;
+  filesUrls: Array<string> | null;
   id: UUID;
   insertedAt: UtcDateTimeUsec;
   mentionedPeople: Array<Record<string, any>> | null;
   mentions: Array<UUID>;
   parentId: UUID | null;
+  shipmentId: UUID | null;
   updatedAt: UtcDateTimeUsec;
   author: { __type: "Relationship"; __resource: UserResourceSchema | null; };
   batch: { __type: "Relationship"; __resource: BatchResourceSchema | null; };
+  files: { __type: "Relationship"; __array: true; __resource: StorageAttachmentResourceSchema; __filterInput: StorageAttachmentFilterInput; __sortField: StorageAttachmentSortField; };
   parent: { __type: "Relationship"; __resource: CommentResourceSchema | null; };
+  shipment: { __type: "Relationship"; __resource: ShipmentResourceSchema | null; };
 };
 
 
 
 export type CommentAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "authorId" | "batchId" | "body" | "deletedAt" | "editedAt" | "id" | "insertedAt" | "mentions" | "parentId" | "updatedAt";
+  __primitiveFields: "authorId" | "batchId" | "body" | "deletedAt" | "editedAt" | "id" | "insertedAt" | "mentions" | "parentId" | "shipmentId" | "updatedAt";
   authorId: UUID | null;
   batchId: UUID | null;
   body: string | null;
@@ -235,6 +243,7 @@ export type CommentAttributesOnlySchema = {
   insertedAt: UtcDateTimeUsec;
   mentions: Array<UUID>;
   parentId: UUID | null;
+  shipmentId: UUID | null;
   updatedAt: UtcDateTimeUsec;
 };
 
@@ -383,30 +392,33 @@ export type IngredientCategoryAttributesOnlySchema = {
 // Notification Schema
 export type NotificationResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "batchId" | "id" | "insertedAt" | "kind" | "readAt" | "recipientId" | "text" | "values";
+  __primitiveFields: "batchId" | "id" | "insertedAt" | "kind" | "readAt" | "recipientId" | "shipmentId" | "text" | "values";
   batchId: UUID | null;
   id: UUID;
   insertedAt: UtcDateTimeUsec;
   kind: string;
   readAt: UtcDateTimeUsec | null;
   recipientId: UUID;
+  shipmentId: UUID | null;
   text: string | null;
   values: Record<string, any>;
   batch: { __type: "Relationship"; __resource: BatchResourceSchema | null; };
   recipient: { __type: "Relationship"; __resource: UserResourceSchema; };
+  shipment: { __type: "Relationship"; __resource: ShipmentResourceSchema | null; };
 };
 
 
 
 export type NotificationAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "batchId" | "id" | "insertedAt" | "kind" | "readAt" | "recipientId" | "values";
+  __primitiveFields: "batchId" | "id" | "insertedAt" | "kind" | "readAt" | "recipientId" | "shipmentId" | "values";
   batchId: UUID | null;
   id: UUID;
   insertedAt: UtcDateTimeUsec;
   kind: string;
   readAt: UtcDateTimeUsec | null;
   recipientId: UUID;
+  shipmentId: UUID | null;
   values: Record<string, any>;
 };
 
@@ -550,6 +562,7 @@ export type ShipmentResourceSchema = {
   steps: Array<string> | null;
   transitionTargets: Record<string, any> | null;
   workflowTerminatedAt: UtcDateTimeUsec | null;
+  comments: { __type: "Relationship"; __array: true; __resource: CommentResourceSchema; __pagination: "offset"; __filterInput: CommentFilterInput; __sortField: CommentSortField; };
   customer: { __type: "Relationship"; __resource: CustomerResourceSchema; };
   lines: { __type: "Relationship"; __array: true; __resource: ShipmentLineResourceSchema; __pagination: "mixed"; __filterInput: ShipmentLineFilterInput; __sortField: ShipmentLineSortField; };
   transitions: { __type: "Relationship"; __array: true; __resource: ShipmentTransitionResourceSchema; __pagination: "mixed"; __filterInput: ShipmentTransitionFilterInput; __sortField: ShipmentTransitionSortField; };
@@ -667,14 +680,17 @@ export type StaffAttributesOnlySchema = {
 // StorageAttachment Schema
 export type StorageAttachmentResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "blobId" | "exportFileId" | "id" | "name" | "recipeId" | "url";
+  __primitiveFields: "blobId" | "commentId" | "exportFileId" | "id" | "insertedAt" | "name" | "recipeId" | "url";
   blobId: UUID;
+  commentId: UUID | null;
   exportFileId: UUID | null;
   id: UUID;
+  insertedAt: UtcDateTimeUsec;
   name: string;
   recipeId: UUID | null;
   url: string | null;
   blob: { __type: "Relationship"; __resource: StorageBlobResourceSchema; };
+  comment: { __type: "Relationship"; __resource: CommentResourceSchema | null; };
   recipe: { __type: "Relationship"; __resource: RecipeResourceSchema | null; };
 };
 
@@ -682,10 +698,12 @@ export type StorageAttachmentResourceSchema = {
 
 export type StorageAttachmentAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "blobId" | "exportFileId" | "id" | "name" | "recipeId";
+  __primitiveFields: "blobId" | "commentId" | "exportFileId" | "id" | "insertedAt" | "name" | "recipeId";
   blobId: UUID;
+  commentId: UUID | null;
   exportFileId: UUID | null;
   id: UUID;
+  insertedAt: UtcDateTimeUsec;
   name: string;
   recipeId: UUID | null;
 };
@@ -776,7 +794,7 @@ export type SupplierAttributesOnlySchema = {
 // Tank Schema
 export type TankResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "activeBatchCount" | "capacityL" | "id" | "kind" | "lastCleanedOn" | "location" | "name" | "status" | "statusTone";
+  __primitiveFields: "activeBatchCount" | "capacityL" | "id" | "kind" | "lastCleanedOn" | "location" | "name" | "status" | "statusTone" | "temperatureAt" | "temperatureC";
   activeBatchCount: number;
   capacityL: Decimal;
   id: UUID;
@@ -785,7 +803,9 @@ export type TankResourceSchema = {
   location: string | null;
   name: string;
   status: "available" | "cleaning" | "in_use" | "maintenance";
-  statusTone: "info" | "success" | "warning" | null;
+  statusTone: "info" | "success" | "warning";
+  temperatureAt: UtcDateTime | null;
+  temperatureC: Decimal | null;
   batches: { __type: "Relationship"; __array: true; __resource: BatchResourceSchema; __pagination: "mixed"; __filterInput: BatchFilterInput; __sortField: BatchSortField; };
 };
 
@@ -793,7 +813,7 @@ export type TankResourceSchema = {
 
 export type TankAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "capacityL" | "id" | "kind" | "lastCleanedOn" | "location" | "name" | "status";
+  __primitiveFields: "capacityL" | "id" | "kind" | "lastCleanedOn" | "location" | "name" | "status" | "temperatureAt" | "temperatureC";
   capacityL: Decimal;
   id: UUID;
   kind: "brite" | "fermenter" | "kettle" | "mash_tun";
@@ -801,6 +821,8 @@ export type TankAttributesOnlySchema = {
   location: string | null;
   name: string;
   status: "available" | "cleaning" | "in_use" | "maintenance";
+  temperatureAt: UtcDateTime | null;
+  temperatureC: Decimal | null;
 };
 
 
@@ -1338,6 +1360,17 @@ export type CellarTaskFilterInput = {
     greaterThanOrEqual?: AshDate;
   };
 
+  endsAt?: {
+    isNil?: boolean;
+    eq?: UtcDateTime;
+    notEq?: UtcDateTime;
+    in?: Array<UtcDateTime>;
+    lessThan?: UtcDateTime;
+    greaterThan?: UtcDateTime;
+    lessThanOrEqual?: UtcDateTime;
+    greaterThanOrEqual?: UtcDateTime;
+  };
+
   id?: {
     eq?: UUID;
     notEq?: UUID;
@@ -1388,6 +1421,17 @@ export type CellarTaskFilterInput = {
     greaterThan?: UUID;
     lessThanOrEqual?: UUID;
     greaterThanOrEqual?: UUID;
+  };
+
+  startsAt?: {
+    isNil?: boolean;
+    eq?: UtcDateTime;
+    notEq?: UtcDateTime;
+    in?: Array<UtcDateTime>;
+    lessThan?: UtcDateTime;
+    greaterThan?: UtcDateTime;
+    lessThanOrEqual?: UtcDateTime;
+    greaterThanOrEqual?: UtcDateTime;
   };
 
   tankId?: {
@@ -1558,6 +1602,17 @@ export type CommentFilterInput = {
     greaterThanOrEqual?: UUID;
   };
 
+  shipmentId?: {
+    isNil?: boolean;
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
   updatedAt?: {
     eq?: UtcDateTimeUsec;
     notEq?: UtcDateTimeUsec;
@@ -1572,7 +1627,11 @@ export type CommentFilterInput = {
 
   batch?: BatchFilterInput;
 
+  files?: StorageAttachmentFilterInput;
+
   parent?: CommentFilterInput;
+
+  shipment?: ShipmentFilterInput;
 
 };
 export type CustomerFilterInput = {
@@ -2149,6 +2208,17 @@ export type NotificationFilterInput = {
     greaterThanOrEqual?: UUID;
   };
 
+  shipmentId?: {
+    isNil?: boolean;
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
   text?: {
     isNil?: boolean;
     eq?: string;
@@ -2176,6 +2246,8 @@ export type NotificationFilterInput = {
   batch?: BatchFilterInput;
 
   recipient?: UserFilterInput;
+
+  shipment?: ShipmentFilterInput;
 
 };
 export type QualityTestFilterInput = {
@@ -2817,6 +2889,8 @@ export type ShipmentFilterInput = {
     greaterThanOrEqual?: UtcDateTimeUsec;
   };
 
+  comments?: CommentFilterInput;
+
   customer?: CustomerFilterInput;
 
   lines?: ShipmentLineFilterInput;
@@ -3116,6 +3190,17 @@ export type StorageAttachmentFilterInput = {
     greaterThanOrEqual?: UUID;
   };
 
+  commentId?: {
+    isNil?: boolean;
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
   exportFileId?: {
     isNil?: boolean;
     eq?: UUID;
@@ -3135,6 +3220,16 @@ export type StorageAttachmentFilterInput = {
     greaterThan?: UUID;
     lessThanOrEqual?: UUID;
     greaterThanOrEqual?: UUID;
+  };
+
+  insertedAt?: {
+    eq?: UtcDateTimeUsec;
+    notEq?: UtcDateTimeUsec;
+    in?: Array<UtcDateTimeUsec>;
+    lessThan?: UtcDateTimeUsec;
+    greaterThan?: UtcDateTimeUsec;
+    lessThanOrEqual?: UtcDateTimeUsec;
+    greaterThanOrEqual?: UtcDateTimeUsec;
   };
 
   name?: {
@@ -3162,6 +3257,8 @@ export type StorageAttachmentFilterInput = {
   };
 
   blob?: StorageBlobFilterInput;
+
+  comment?: CommentFilterInput;
 
   recipe?: RecipeFilterInput;
 
@@ -3572,7 +3669,6 @@ export type TankFilterInput = {
   };
 
   statusTone?: {
-    isNil?: boolean;
     eq?: "info" | "success" | "warning";
     notEq?: "info" | "success" | "warning";
     in?: Array<"info" | "success" | "warning">;
@@ -3580,6 +3676,28 @@ export type TankFilterInput = {
     greaterThan?: "info" | "success" | "warning";
     lessThanOrEqual?: "info" | "success" | "warning";
     greaterThanOrEqual?: "info" | "success" | "warning";
+  };
+
+  temperatureAt?: {
+    isNil?: boolean;
+    eq?: UtcDateTime;
+    notEq?: UtcDateTime;
+    in?: Array<UtcDateTime>;
+    lessThan?: UtcDateTime;
+    greaterThan?: UtcDateTime;
+    lessThanOrEqual?: UtcDateTime;
+    greaterThanOrEqual?: UtcDateTime;
+  };
+
+  temperatureC?: {
+    isNil?: boolean;
+    eq?: Decimal;
+    notEq?: Decimal;
+    in?: Array<Decimal>;
+    lessThan?: Decimal;
+    greaterThan?: Decimal;
+    lessThanOrEqual?: Decimal;
+    greaterThanOrEqual?: Decimal;
   };
 
   batches?: BatchFilterInput;
@@ -3602,10 +3720,10 @@ export type BatchVersionFilterField = (typeof batchVersionFilterFields)[number];
 export const cellarStageFilterFields = ["decoration", "id", "name", "position", "wipLimit", "tasks"] as const;
 export type CellarStageFilterField = (typeof cellarStageFilterFields)[number];
 
-export const cellarTaskFilterFields = ["assigneeId", "description", "dueOn", "id", "isOverdue", "priority", "rank", "stageId", "tankId", "title", "assignee", "stage", "tank"] as const;
+export const cellarTaskFilterFields = ["assigneeId", "description", "dueOn", "endsAt", "id", "isOverdue", "priority", "rank", "stageId", "startsAt", "tankId", "title", "assignee", "stage", "tank"] as const;
 export type CellarTaskFilterField = (typeof cellarTaskFilterFields)[number];
 
-export const commentFilterFields = ["authorId", "authorName", "batchId", "body", "bodyHtml", "deletedAt", "editedAt", "id", "insertedAt", "mentionedPeople", "mentions", "parentId", "updatedAt", "author", "batch", "parent"] as const;
+export const commentFilterFields = ["authorId", "authorName", "batchId", "body", "bodyHtml", "deletedAt", "editedAt", "id", "insertedAt", "mentionedPeople", "mentions", "parentId", "shipmentId", "updatedAt", "author", "batch", "files", "parent", "shipment"] as const;
 export type CommentFilterField = (typeof commentFilterFields)[number];
 
 export const customerFilterFields = ["active", "city", "country", "creditLimit", "email", "id", "kind", "name", "phone", "shipmentCount", "shipments"] as const;
@@ -3620,7 +3738,7 @@ export type IngredientFilterField = (typeof ingredientFilterFields)[number];
 export const ingredientCategoryFilterFields = ["description", "id", "ingredientCount", "name", "parentId", "position", "children", "ingredients", "parent"] as const;
 export type IngredientCategoryFilterField = (typeof ingredientCategoryFilterFields)[number];
 
-export const notificationFilterFields = ["batchId", "id", "insertedAt", "kind", "readAt", "recipientId", "text", "values", "batch", "recipient"] as const;
+export const notificationFilterFields = ["batchId", "id", "insertedAt", "kind", "readAt", "recipientId", "shipmentId", "text", "values", "batch", "recipient", "shipment"] as const;
 export type NotificationFilterField = (typeof notificationFilterFields)[number];
 
 export const qualityTestFilterFields = ["batchId", "id", "kind", "notes", "passed", "summary", "testedAt", "testerId", "unit", "value", "batch", "tester"] as const;
@@ -3632,7 +3750,7 @@ export type RecipeFilterField = (typeof recipeFilterFields)[number];
 export const recipeIngredientFilterFields = ["addition", "id", "ingredientId", "label", "minute", "notes", "position", "quantity", "recipeId", "unit", "ingredient", "recipe"] as const;
 export type RecipeIngredientFilterField = (typeof recipeIngredientFilterFields)[number];
 
-export const shipmentFilterFields = ["availableActions", "carrier", "caseCount", "currentStep", "customerId", "deliveryDate", "id", "kegCount", "notes", "number", "pendingDeadlines", "shipDate", "stateEnteredAt", "status", "statusTone", "steps", "transitionTargets", "workflowTerminatedAt", "customer", "lines", "transitions"] as const;
+export const shipmentFilterFields = ["availableActions", "carrier", "caseCount", "currentStep", "customerId", "deliveryDate", "id", "kegCount", "notes", "number", "pendingDeadlines", "shipDate", "stateEnteredAt", "status", "statusTone", "steps", "transitionTargets", "workflowTerminatedAt", "comments", "customer", "lines", "transitions"] as const;
 export type ShipmentFilterField = (typeof shipmentFilterFields)[number];
 
 export const shipmentLineFilterFields = ["batchId", "cases", "description", "id", "kegs", "shipmentId", "batch", "shipment"] as const;
@@ -3644,7 +3762,7 @@ export type ShipmentTransitionFilterField = (typeof shipmentTransitionFilterFiel
 export const staffFilterFields = ["active", "batchCount", "bio", "email", "hiredOn", "id", "name", "phone", "role", "userId", "batches", "user"] as const;
 export type StaffFilterField = (typeof staffFilterFields)[number];
 
-export const storageAttachmentFilterFields = ["blobId", "exportFileId", "id", "name", "recipeId", "blob", "exportFile", "recipe"] as const;
+export const storageAttachmentFilterFields = ["blobId", "commentId", "exportFileId", "id", "insertedAt", "name", "recipeId", "blob", "comment", "exportFile", "recipe"] as const;
 export type StorageAttachmentFilterField = (typeof storageAttachmentFilterFields)[number];
 
 export const storageBlobFilterFields = ["analyzers", "byteSize", "checksum", "contentType", "filename", "id", "key", "metadata", "pendingAnalyzers", "pendingPurge", "pendingVariants", "serviceName", "serviceOpts", "variantDigest", "variantName", "variantOfBlobId", "sourceBlob", "variants"] as const;
@@ -3653,7 +3771,7 @@ export type StorageBlobFilterField = (typeof storageBlobFilterFields)[number];
 export const supplierFilterFields = ["active", "code", "contactEmail", "country", "id", "ingredientCount", "name", "notes", "phone", "rating", "ingredients"] as const;
 export type SupplierFilterField = (typeof supplierFilterFields)[number];
 
-export const tankFilterFields = ["activeBatchCount", "capacityL", "id", "kind", "lastCleanedOn", "location", "name", "status", "statusTone", "batches"] as const;
+export const tankFilterFields = ["activeBatchCount", "capacityL", "id", "kind", "lastCleanedOn", "location", "name", "status", "statusTone", "temperatureAt", "temperatureC", "batches"] as const;
 export type TankFilterField = (typeof tankFilterFields)[number];
 
 
@@ -3672,10 +3790,10 @@ export type BatchVersionSortField = (typeof batchVersionSortFields)[number];
 export const cellarStageSortFields = ["decoration", "id", "name", "position", "wipLimit"] as const;
 export type CellarStageSortField = (typeof cellarStageSortFields)[number];
 
-export const cellarTaskSortFields = ["assigneeId", "description", "dueOn", "id", "isOverdue", "priority", "rank", "stageId", "tankId", "title"] as const;
+export const cellarTaskSortFields = ["assigneeId", "description", "dueOn", "endsAt", "id", "isOverdue", "priority", "rank", "stageId", "startsAt", "tankId", "title"] as const;
 export type CellarTaskSortField = (typeof cellarTaskSortFields)[number];
 
-export const commentSortFields = ["authorId", "authorName", "batchId", "body", "bodyHtml", "deletedAt", "editedAt", "id", "insertedAt", "mentionedPeople", "mentions", "parentId", "updatedAt"] as const;
+export const commentSortFields = ["authorId", "authorName", "batchId", "body", "bodyHtml", "deletedAt", "editedAt", "id", "insertedAt", "mentionedPeople", "mentions", "parentId", "shipmentId", "updatedAt"] as const;
 export type CommentSortField = (typeof commentSortFields)[number];
 
 export const customerSortFields = ["active", "city", "country", "creditLimit", "email", "id", "kind", "name", "phone", "shipmentCount"] as const;
@@ -3690,7 +3808,7 @@ export type IngredientSortField = (typeof ingredientSortFields)[number];
 export const ingredientCategorySortFields = ["description", "id", "ingredientCount", "name", "parentId", "position"] as const;
 export type IngredientCategorySortField = (typeof ingredientCategorySortFields)[number];
 
-export const notificationSortFields = ["batchId", "id", "insertedAt", "kind", "readAt", "recipientId", "text", "values"] as const;
+export const notificationSortFields = ["batchId", "id", "insertedAt", "kind", "readAt", "recipientId", "shipmentId", "text", "values"] as const;
 export type NotificationSortField = (typeof notificationSortFields)[number];
 
 export const qualityTestSortFields = ["batchId", "id", "kind", "notes", "passed", "summary", "testedAt", "testerId", "unit", "value"] as const;
@@ -3714,7 +3832,7 @@ export type ShipmentTransitionSortField = (typeof shipmentTransitionSortFields)[
 export const staffSortFields = ["active", "batchCount", "bio", "email", "hiredOn", "id", "name", "phone", "role", "userId"] as const;
 export type StaffSortField = (typeof staffSortFields)[number];
 
-export const storageAttachmentSortFields = ["blobId", "exportFileId", "id", "name", "recipeId"] as const;
+export const storageAttachmentSortFields = ["blobId", "commentId", "exportFileId", "id", "insertedAt", "name", "recipeId"] as const;
 export type StorageAttachmentSortField = (typeof storageAttachmentSortFields)[number];
 
 export const storageBlobSortFields = ["analyzers", "byteSize", "checksum", "contentType", "filename", "id", "key", "metadata", "pendingAnalyzers", "pendingPurge", "pendingVariants", "serviceName", "serviceOpts", "variantDigest", "variantName", "variantOfBlobId"] as const;
@@ -3723,7 +3841,7 @@ export type StorageBlobSortField = (typeof storageBlobSortFields)[number];
 export const supplierSortFields = ["active", "code", "contactEmail", "country", "id", "ingredientCount", "name", "notes", "phone", "rating"] as const;
 export type SupplierSortField = (typeof supplierSortFields)[number];
 
-export const tankSortFields = ["activeBatchCount", "capacityL", "id", "kind", "lastCleanedOn", "location", "name", "status", "statusTone"] as const;
+export const tankSortFields = ["activeBatchCount", "capacityL", "id", "kind", "lastCleanedOn", "location", "name", "status", "statusTone", "temperatureAt", "temperatureC"] as const;
 export type TankSortField = (typeof tankSortFields)[number];
 
 

@@ -128,6 +128,51 @@ defmodule Pyro.Template.ErrorsTest do
     assert at(e) == {11, 28}
   end
 
+  @tag dsl_error: :template_syntax
+  test "`:no-format` with a value points at it" do
+    e =
+      error(~S'''
+          template ~PYRO"""
+          <div>
+            <pre :no-format={true}>x</pre>
+          </div>
+          """
+      ''')
+
+    assert e.message =~ "`:no-format` takes no value: `<pre :no-format>`."
+    assert at(e) == {11, 12}
+  end
+
+  @tag dsl_error: :template_syntax
+  test "`:no-format` on a nested component points at the attribute" do
+    e =
+      error(~S'''
+          template ~PYRO"""
+          <div>
+            <Pyro.Exemplars.Leaf :no-format text="x" />
+          </div>
+          """
+      ''')
+
+    assert e.message =~ "`:no-format` goes on an element, not on a nested component"
+    assert at(e) == {11, 28}
+  end
+
+  @tag dsl_error: :template_syntax
+  test "a nested component in a `:no-format` element takes no content" do
+    e =
+      error(~S'''
+          template ~PYRO"""
+          <div :no-format>
+            <Pyro.Exemplars.Leaf text="x">y</Pyro.Exemplars.Leaf>
+          </div>
+          """
+      ''')
+
+    assert e.message =~ "In a `:no-format` element, a nested component takes no content"
+    assert at(e) == {11, 7}
+  end
+
   test "a function outside Expr in a helper points at its call" do
     e =
       error(~S'''
@@ -1315,6 +1360,68 @@ defmodule Pyro.Template.ErrorsTest do
     end
   end
 
+  describe "drag steps" do
+    @dragged ~S'''
+        template ~PYRO'<div><span :part="item">A</span><span :part="zone">B</span></div>'
+
+        stories do
+          story :default do
+          end
+        end
+    '''
+
+    @tag dsl_error: :invalid_expectation
+    test "a drag names where it goes" do
+      e =
+        error(
+          @dragged <>
+            ~S'''
+                conformance do
+                  behavior "drag" do
+                    drag part: :item
+                  end
+                end
+            '''
+        )
+
+      assert e.message =~ "`drag` takes the element where it goes"
+    end
+
+    @tag dsl_error: :invalid_expectation
+    test "a point is two fractions" do
+      e =
+        error(
+          @dragged <>
+            ~S'''
+                conformance do
+                  behavior "drag" do
+                    drag part: :item, to: [part: :zone], at: 0.5
+                  end
+                end
+            '''
+        )
+
+      assert e.message =~ "`at: 0.5` is not a point"
+    end
+
+    @tag dsl_error: :invalid_expectation
+    test "where takes attributes" do
+      e =
+        error(
+          @dragged <>
+            ~S'''
+                conformance do
+                  behavior "attrs" do
+                    attrs part: :zone, where: "x", data_on: true
+                  end
+                end
+            '''
+        )
+
+      assert e.message =~ "`where:` takes attributes"
+    end
+  end
+
   describe "modal" do
     @modal_ok ~S'''
         prop :open, :boolean, default: false, doc: "Open."
@@ -2265,6 +2372,20 @@ defmodule Pyro.Template.ErrorsTest do
         )
 
       assert e.message =~ "sends :pick_up with the detail `{id}`, but the event declares `{card}`"
+
+      e =
+        error(
+          @move <>
+            ~S'''
+                prop :presence, :boolean, default: false, doc: "Shared."
+                prop :moving, {:list, {:map, [id: :string, user: {:map, [id: :string, name: :string, initials: :string]}]}}, default: [], doc: "Moving."
+            ''' <>
+            reorder.(
+              "      presence :presence do\n        move :move\n        moving :moving\n        pick_up :pick_up\n        put_down :put_down\n      end\n"
+            ) <> @list
+        )
+
+      assert e.message =~ "names `move`, but a reorder's items move by its `emit`"
     end
 
     @tag dsl_error: :invalid_reorder

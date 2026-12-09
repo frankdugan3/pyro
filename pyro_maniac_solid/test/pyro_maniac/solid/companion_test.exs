@@ -152,6 +152,21 @@ defmodule PyroManiac.Solid.CompanionTest do
     assert commands == ["new_batch"]
   end
 
+  test "nav/3 gives an item's count badge: its resource, label, decoration, and whether a zero shows" do
+    assert {:ok, %{"tree" => tree}} =
+             Companion.nav(@app, %{"navigation" => "PyroManiac.Solid.Test.Navigation"}, @scope)
+
+    entries = Enum.flat_map(tree, &[&1 | Map.get(&1, "items") || []])
+    batches = Enum.find(entries, &(&1["name"] == "batches"))
+
+    assert batches["count"] == %{
+             "resource" => "PyroManiac.Solid.Test.Batch",
+             "label" => "complete",
+             "decoration" => "warning",
+             "showZero" => false
+           }
+  end
+
   test "nav_counts/3 counts the records of the count badges", ctx do
     nav = %{"navigation" => "PyroManiac.Solid.Test.Navigation"}
 

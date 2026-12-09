@@ -35,6 +35,9 @@ spark_locals_without_parens = [
   image: 1,
   image_alt: 1,
   import?: 1,
+  import_upsert: 1,
+  input: 2,
+  input: 3,
   item: 1,
   item: 2,
   keywords: 1,
@@ -63,6 +66,7 @@ spark_locals_without_parens = [
   rows: 1,
   rpc_name: 1,
   scope: 1,
+  show_zero?: 1,
   sort: 1,
   update_action: 1,
   version: 1

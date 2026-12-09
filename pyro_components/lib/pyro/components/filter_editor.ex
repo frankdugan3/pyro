@@ -2,7 +2,13 @@ defmodule Pyro.Components.FilterEditor do
   @moduledoc "The editor of one filter condition: the field, the operator and the value."
   use Pyro.Component, design: "design.json"
 
-  @option {:map, [value: :string, label: :string, description: {:optional, :string}]}
+  @option {:map,
+           [
+             value: :string,
+             label: :string,
+             description: {:optional, :string},
+             count: {:optional, :integer}
+           ]}
 
   @operator {:map,
              [
@@ -56,6 +62,10 @@ defmodule Pyro.Components.FilterEditor do
     Each item of `fields` has a `key`, a `label`, a `type`, its `options`
     (`%{value, label}`, for an enum or the found records of a relationship)
     and its `operators` (`%{id, label}`, with `valueless` or `multiple`).
+    An option's `count` (the records that it finds, a facet count) shows
+    after its label; a boolean field's options "true" and "false" carry
+    the counts of Yes and No. New options or counts for the chosen field
+    keep its operator and value rows, and the focus in them.
     For a relationship field, typing in its combobox sends `search` with
     the field and the text; put the found records into the options of the
     field.
@@ -517,6 +527,7 @@ defmodule Pyro.Components.FilterEditor do
       </div>
       <div
         :for={chosen <- Enum.filter(fields, &(&1.key == field))}
+        :key={chosen.key}
         :part="predicate"
         hidden={choosing}
       >

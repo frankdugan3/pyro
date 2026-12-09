@@ -66,6 +66,7 @@ export function NewRecipeSteps(props: NewRecipeStepsProps): JSX.Element {
             errors={pyroField(props.form, "errors", "targetOg")}
             onInput={pyroField(props.form, "set", "targetOg")}
           />
+          {" "}
           <TextInput
             type="number"
             label={pyroManiacT("FG")}
@@ -86,6 +87,7 @@ export function NewRecipeSteps(props: NewRecipeStepsProps): JSX.Element {
             errors={pyroField(props.form, "errors", "targetAbv")}
             onInput={pyroField(props.form, "set", "targetAbv")}
           />
+          {" "}
           <TextInput
             type="number"
             label={pyroManiacT("IBU")}
@@ -94,6 +96,7 @@ export function NewRecipeSteps(props: NewRecipeStepsProps): JSX.Element {
             errors={pyroField(props.form, "errors", "ibu")}
             onInput={pyroField(props.form, "set", "ibu")}
           />
+          {" "}
           <TextInput
             type="number"
             label={pyroManiacT("SRM")}
@@ -134,7 +137,7 @@ export function NewRecipeSteps(props: NewRecipeStepsProps): JSX.Element {
                 <span>{format.number(given().targetOg)}</span>
               )}
             </Show>
-            →
+            {" "}→{" "}
             <Show when={props.form.targetFg !== undefined && { targetFg: props.form.targetFg }}>
               {(given) => (
                 <span>{format.number(given().targetFg)}</span>
@@ -160,6 +163,7 @@ export function NewRecipeSteps(props: NewRecipeStepsProps): JSX.Element {
         >
           {pyroManiacT("The beer")}
         </Step>
+        {" "}
         <Step
           value="targets"
           description={pyroManiacT("What the brewer aims for.")}
@@ -167,9 +171,11 @@ export function NewRecipeSteps(props: NewRecipeStepsProps): JSX.Element {
         >
           {pyroManiacT("The targets")}
         </Step>
+        {" "}
         <Step value="tasting" optional status={stepsL15C5.status("tasting")}>
           {pyroManiacT("Tasting")}
         </Step>
+        {" "}
         <Step value="review" status={stepsL15C5.status("review")}>{pyroManiacT("Review")}</Step>
       </Steps>
     </div>

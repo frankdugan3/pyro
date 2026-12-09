@@ -15,6 +15,8 @@ const BatchPage = lazy(() => import("./batch-page").then((m) => ({ default: m.Ba
 const BatchComments = lazy(() => import("./batch-comments").then((m) => ({ default: m.BatchComments })));
 const CellarPage = lazy(() => import("./cellar-page").then((m) => ({ default: m.CellarPage })));
 const CellarTaskPage = lazy(() => import("./cellar-task-page").then((m) => ({ default: m.CellarTaskPage })));
+const CustomersPage = lazy(() => import("./customers-page").then((m) => ({ default: m.CustomersPage })));
+const CustomerPage = lazy(() => import("./customer-page").then((m) => ({ default: m.CustomerPage })));
 const IngredientCategoriesPage = lazy(() => import("./ingredient-categories-page").then((m) => ({ default: m.IngredientCategoriesPage })));
 const IngredientsPage = lazy(() => import("./ingredients-page").then((m) => ({ default: m.IngredientsPage })));
 const QualityTestsPage = lazy(() => import("./quality-tests-page").then((m) => ({ default: m.QualityTestsPage })));
@@ -24,7 +26,14 @@ const NewRecipePage = lazy(() => import("./new-recipe-page").then((m) => ({ defa
 const ReportsPage = lazy(() => import("./reports-page").then((m) => ({ default: m.ReportsPage })));
 const ShipmentsPage = lazy(() => import("./shipments-page").then((m) => ({ default: m.ShipmentsPage })));
 const ShipmentPage = lazy(() => import("./shipment-page").then((m) => ({ default: m.ShipmentPage })));
+const ShipmentComments = lazy(() => import("./shipment-comments").then((m) => ({ default: m.ShipmentComments })));
 const NewShipmentPage = lazy(() => import("./new-shipment-page").then((m) => ({ default: m.NewShipmentPage })));
+const StaffPage = lazy(() => import("./staff-page").then((m) => ({ default: m.StaffPage })));
+const StaffMemberPage = lazy(() => import("./staff-member-page").then((m) => ({ default: m.StaffMemberPage })));
+const SuppliersPage = lazy(() => import("./suppliers-page").then((m) => ({ default: m.SuppliersPage })));
+const SupplierPage = lazy(() => import("./supplier-page").then((m) => ({ default: m.SupplierPage })));
+const TanksPage = lazy(() => import("./tanks-page").then((m) => ({ default: m.TanksPage })));
+const TankPage = lazy(() => import("./tank-page").then((m) => ({ default: m.TankPage })));
 const TodayPage = lazy(() => import("./today-page").then((m) => ({ default: m.TodayPage })));
 
 export const routes: PageRoute[] = [
@@ -34,6 +43,8 @@ export const routes: PageRoute[] = [
   { path: "/batches/:id/comments", title: "Comments", component: (props) => <BatchComments id={props.params.id ?? ""} /> },
   { path: "/cellar", title: "Cellar", component: () => <CellarPage /> },
   { path: "/cellar/:id", title: "Cellar task", component: (props) => <CellarTaskPage id={props.params.id ?? ""} /> },
+  { path: "/customers", title: "Customers", component: () => <CustomersPage /> },
+  { path: "/customers/:id", title: "Customer", component: (props) => <CustomerPage id={props.params.id ?? ""} /> },
   { path: "/ingredient-categories", title: "Ingredient categories", component: () => <IngredientCategoriesPage /> },
   { path: "/ingredients", title: "Ingredients", component: () => <IngredientsPage /> },
   { path: "/quality-tests", title: "Quality tests", component: () => <QualityTestsPage /> },
@@ -43,6 +54,13 @@ export const routes: PageRoute[] = [
   { path: "/reports", title: "Reports", component: () => <ReportsPage /> },
   { path: "/shipments", title: "Shipments", component: () => <ShipmentsPage /> },
   { path: "/shipments/:id", title: "Shipment", component: (props) => <ShipmentPage id={props.params.id ?? ""} /> },
+  { path: "/shipments/:id/comments", title: "Comments", component: (props) => <ShipmentComments id={props.params.id ?? ""} /> },
   { path: "/shipments/new", title: "New shipment", component: () => <NewShipmentPage /> },
+  { path: "/staff", title: "Staff", component: () => <StaffPage /> },
+  { path: "/staff/:id", title: "Staff member", component: (props) => <StaffMemberPage id={props.params.id ?? ""} /> },
+  { path: "/suppliers", title: "Suppliers", component: () => <SuppliersPage /> },
+  { path: "/suppliers/:id", title: "Supplier", component: (props) => <SupplierPage id={props.params.id ?? ""} /> },
+  { path: "/tanks", title: "Tanks", component: () => <TanksPage /> },
+  { path: "/tanks/:id", title: "Tank", component: (props) => <TankPage id={props.params.id ?? ""} /> },
   { path: "/today", title: "Today", component: () => <TodayPage /> },
 ];

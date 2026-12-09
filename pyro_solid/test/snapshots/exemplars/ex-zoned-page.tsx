@@ -39,6 +39,7 @@ export function ExZonedPage(props: ExZonedPageProps): JSX.Element {
         value={zonedWall(props.value, page.timeZone(), false)}
         onChange={(e) => props.onChange?.({ value: zonedValue(e.currentTarget.value, page.timeZone(), false) })}
       />
+      {" "}
       <input
         data-part="canonical"
         type="hidden"

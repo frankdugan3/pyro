@@ -3,7 +3,7 @@
 // of `@pyro/solid`. The behaviour of the components themselves (the keys,
 // the layout of the bars and the lanes) is tested with the library.
 import { afterEach, describe, expect, test } from 'vitest';
-import { cleanup, fireEvent, render } from './support/render';
+import { cleanup, fireEvent, render, text } from './support/render';
 import { createSignal, flush } from 'solid-js';
 import { timeComponents } from '../src/pyro/time';
 import { LocaleProvider } from '@pyro/solid';
@@ -16,7 +16,7 @@ const settle = async () => {
   flush();
 };
 const key = (el: Element, k: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(el, { key: k, bubbles: true, ...init });
-const button = (c: Element, text: string) => Array.from(c.querySelectorAll('button')).find((b) => b.textContent === text)!;
+const button = (c: Element, label: string) => Array.from(c.querySelectorAll('button')).find((b) => text(b) === label)!;
 
 afterEach(() => {
   cleanup();
@@ -56,10 +56,10 @@ describe('the Calendar adapter', () => {
     expect(root.dataset.timeZone).toBe('Europe/Berlin');
     // 0 (Sunday) of the contract is 7 of the Pyro Calendar: the month starts on Sunday Nov 1.
     expect(container.querySelector('[data-part="day"]')!.getAttribute('data-day')).toBe('2026-11-01');
-    const stout = container.querySelector<HTMLElement>('[data-part~="bar-event"][data-id="e1"]')!;
+    const stout = container.querySelector<HTMLElement>('[data-part~="event"][data-place="bar"][data-id="e1"]')!;
     expect(stout.dataset.decoration).toBe('success');
     // `primary` is no status of a calendar event.
-    expect(container.querySelector<HTMLElement>('[data-part~="bar-event"][data-id="e2"]')!.hasAttribute('data-decoration')).toBe(false);
+    expect(container.querySelector<HTMLElement>('[data-part~="event"][data-place="bar"][data-id="e2"]')!.hasAttribute('data-decoration')).toBe(false);
     fireEvent.click(stout);
     fireEvent.click(button(container, 'Day'));
     fireEvent.click(button(container, 'Today'));
@@ -68,7 +68,8 @@ describe('the Calendar adapter', () => {
 });
 
 describe('the KanbanBoard adapter', () => {
-  const lanes = (log: string[]) => [
+  // `movingBy`: who else moves c1 (a card that another user moves is locked).
+  const lanes = (log: string[], movingBy = [{ id: 'u1', name: 'Ana Lee', initials: 'AL' }]) => [
     {
       id: 'a',
       label: 'A',
@@ -81,7 +82,7 @@ describe('the KanbanBoard adapter', () => {
           label: 'One',
           content: <p data-x="c1">One body</p>,
           meta: <em>meta</em>,
-          movingBy: [{ id: 'u1', name: 'Ana Lee', initials: 'AL' }],
+          movingBy,
           menu: [{ id: 'm', label: 'Do', onSelect: () => log.push('select m') }],
         },
       ],
@@ -105,10 +106,10 @@ describe('the KanbanBoard adapter', () => {
     ));
     await settle();
     const card = container.querySelector<HTMLElement>('li[data-part="card"][data-id="c1"]')!;
-    expect(card.querySelector('[data-x="c1"]')!.textContent).toBe('One body');
-    expect(card.querySelector('[data-part="card-meta"]')!.textContent).toBe('meta');
+    expect(text(card.querySelector('[data-x="c1"]')!)).toBe('One body');
+    expect(text(card.querySelector('[data-part="card-meta"]')!)).toBe('meta');
     expect(card.hasAttribute('data-moving')).toBe(true);
-    expect(card.querySelector('[data-part="mover"]')!.textContent).toBe('AL');
+    expect(text(card.querySelector('[data-part="mover"]')!)).toBe('AL');
     expect(card.querySelector('[data-part="mover-label"]')).toBeNull();
     expect(container.querySelector('section[data-id="a"]')!.getAttribute('data-decoration')).toBe('warning');
     fireEvent.click(card.querySelector('[data-x="c1"]')!);
@@ -136,8 +137,8 @@ describe('the KanbanBoard adapter', () => {
     ));
     await settle();
     const mover = container.querySelector('li[data-id="c1"] [data-part="mover"]')!;
-    expect(mover.querySelector('[data-part="mover-initials"]')!.textContent).toBe('AL');
-    expect(mover.querySelector('[data-part="mover-label"]')!.textContent).toBe('Moving');
+    expect(text(mover.querySelector('[data-part="mover-initials"]')!)).toBe('AL');
+    expect(text(mover.querySelector('[data-part="mover-label"]')!)).toBe('Moving');
   });
 
   test('a keyboard move is positional: the card, its lane, the target and the position', async () => {
@@ -146,7 +147,7 @@ describe('the KanbanBoard adapter', () => {
       <timeComponents.KanbanBoard
         label="Board"
         presence
-        lanes={lanes(log)}
+        lanes={lanes(log, [])}
         onActivate={() => {}}
         onMoveCard={(card, lane, target, position) => log.push(`move ${card} ${lane} ${target} ${position}`)}
         onLoadMore={() => {}}
@@ -271,9 +272,9 @@ describe('the Timeline adapter', () => {
       />
     ));
     await settle();
-    expect(container.querySelector('[data-c="t1"]')!.textContent).toBe('Brewed!');
+    expect(text(container.querySelector('[data-c="t1"]')!)).toBe('Brewed!');
     expect(container.querySelector('li[data-id="t1"]')!.getAttribute('data-decoration')).toBe('success');
-    expect(Array.from(container.querySelectorAll('button')).some((b) => b.textContent === 'Load more')).toBe(false);
+    expect(Array.from(container.querySelectorAll('button')).some((b) => text(b) === 'Load more')).toBe(false);
     fireEvent.click(container.querySelector('li[data-id="t1"] [data-part="open"]')!);
     fireEvent.click(container.querySelector('li[data-id="t1"] [role="menuitem"]')!);
     expect(log).toEqual(['activate t1', 'undo']);
@@ -327,13 +328,13 @@ describe('the Gantt adapter', () => {
       />
     ));
     await settle();
-    expect(Array.from(container.querySelectorAll('[data-part="header"]')).map((h) => h.textContent)).toEqual(['Batch', 'Style']);
-    expect(container.querySelector('[data-cell="r1"]')!.textContent).toBe('R1');
-    expect(container.querySelector('[data-part="row"][data-id="r2"]')!.textContent).toContain('Stout');
-    expect(container.querySelector('[data-part="bar"][data-id="r1"]')!.textContent).toBe('R1 · 50%');
-    expect(container.querySelector('[data-part="bar"][data-id="r2"]')!.textContent).toBe('R2 · 75%');
+    expect(Array.from(container.querySelectorAll('[data-part="header"]')).map((h) => text(h))).toEqual(['Batch', 'Style']);
+    expect(text(container.querySelector('[data-cell="r1"]')!)).toBe('R1');
+    expect(text(container.querySelector('[data-part="row"][data-id="r2"]')!)).toContain('Stout');
+    expect(text(container.querySelector('[data-part="bar"][data-id="r1"]')!)).toBe('R1 · 50%');
+    expect(text(container.querySelector('[data-part="bar"][data-id="r2"]')!)).toBe('R2 · 75%');
     // A row without a start shows in the table, with no bar.
-    expect(container.querySelector('[data-part="row"][data-id="r3"]')!.textContent).toContain('Lager');
+    expect(text(container.querySelector('[data-part="row"][data-id="r3"]')!)).toContain('Lager');
     expect(container.querySelector('[data-part="bar"][data-id="r3"]')).toBeNull();
     const toggle = container.querySelector<HTMLElement>('[data-part="group-toggle"]')!;
     expect(toggle.getAttribute('aria-expanded')).toBe('true');

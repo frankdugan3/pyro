@@ -301,13 +301,19 @@ defmodule PyroManiac.Notifications.MarkAllRead do
           strategy: [:stream],
           allow_stream_with: :full_read,
           return_errors?: true,
-          return_records?: true
+          return_records?: true,
+          return_notifications?: true
         )
       )
 
+    # The notifications go back to the action, which sends them (PubSub)
+    # after it commits.
     case result do
-      %Ash.BulkResult{status: :success} = r -> {:ok, length(r.records || [])}
-      %Ash.BulkResult{errors: errors} -> {:error, errors}
+      %Ash.BulkResult{status: :success} = r ->
+        {:ok, length(r.records || []), r.notifications || []}
+
+      %Ash.BulkResult{errors: errors} ->
+        {:error, errors}
     end
   end
 end

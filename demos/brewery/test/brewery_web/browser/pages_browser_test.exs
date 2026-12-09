@@ -104,7 +104,8 @@ defmodule BreweryWeb.Browser.PagesBrowserTest do
       |> click("button[data-part='sort'][data-column='batch_number']")
       |> assert_has("a", text: "B-2026-001", exact: true)
       |> refute_has("a", text: "B-2026-040", exact: true)
-      |> click_button("Next page")
+      # A page is a link (`page_href`), which the app's router follows.
+      |> click("nav a[rel=next]")
       |> assert_has("a", text: "B-2026-040", exact: true)
       |> refute_has("a", text: "B-2026-001", exact: true)
       |> click_button("Columns")

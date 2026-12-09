@@ -50,6 +50,7 @@ export function ExModal(props: ExModalProps): JSX.Element {
         aria-labelledby={`${id}-heading`}
       >
         <h2 data-part="heading" id={`${id}-heading`}>{p.title}</h2>
+        {" "}
         <button
           data-part="close"
           type="button"
@@ -58,6 +59,7 @@ export function ExModal(props: ExModalProps): JSX.Element {
         >
           Close
         </button>
+        {" "}
         {p.children}
       </dialog>
     </div>

@@ -155,6 +155,7 @@ defmodule PyroManiac.Fixtures.Lines do
     prop(:cells, {:list, @cell}, default: [], doc: "The values.")
     prop(:period, {:enum, [:day, :week, :month]}, doc: "The bucket of the dates.")
     prop(:loading, :boolean, default: false, doc: "The lines load.")
+    prop(:zero, :boolean, default: false, doc: "The value axis starts at 0.")
     measure(:cells)
 
     template(~PYRO"""

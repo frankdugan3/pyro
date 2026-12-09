@@ -2,7 +2,10 @@ defmodule BreweryWeb.BatchPage do
   @moduledoc """
   A batch: its stage and its recipe in the header, its actions, its form,
   and its tabs (kept in the URL): the latest quality tests, with a link to
-  all of them, the recipe, and its activity (its changes and its comments). From the batches it opens as a stacked
+  all of them (read ahead, `:eager`, so the tab opens at once), the
+  recipe, and its activity (its changes and its comments); a danger zone,
+  shown only to a user who may dump the batch (`:can`), whose Dump opens
+  the action's form (its notes). From the batches it opens as a stacked
   modal, with Previous and Next in the list; from a direct link it is a
   page.
   """
@@ -50,9 +53,9 @@ defmodule BreweryWeb.BatchPage do
         <Tab value="recipe">Recipe</Tab>
         <Tab value="activity">Activity</Tab>
         <:panel>
-          <div :if={tab == "quality"}>
+          <div :if={tab == "quality"} :eager>
             <DataTable label="Quality tests" :as="tests" :read="
-              t <- {batch}.quality_tests
+              tests_read <- {batch}.quality_tests
                 sort {tests.sort}, -tested_at
                 limit 10
             ">
@@ -75,6 +78,11 @@ defmodule BreweryWeb.BatchPage do
           </div>
         </:panel>
       </Tabs>
+      <Section title="Danger zone" :can={dump(batch)}>
+        <p>A batch that failed is dumped: it cannot be packaged after this.</p>
+        <Button :run={dump(batch)} :open="modal" :draft={:guard} variant={:outline}
+          icon="droplet" :confirm="Dump the batch? It cannot be packaged after this.">Dump the batch</Button>
+      </Section>
     </div>
     """
   end

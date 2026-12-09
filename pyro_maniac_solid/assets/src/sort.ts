@@ -8,7 +8,7 @@
 
 import { createUrlValue, type ListValue } from './list';
 import type { RouterAdapter } from './context';
-import { encodeSort, parseSort } from './state';
+import { encodeSort, parseSort, type Order } from './state';
 import type { SortItem } from './components';
 
 /** A field that the menu sorts by: its Ash name (`key`), its client name, and its label. */
@@ -37,9 +37,19 @@ export interface SortValue extends ListValue<string | undefined> {
   on(): { change: (detail: { value: SortItem[] }) => void };
 }
 
-/** The sort text of menu items (`-brew_date,batch_number`), or `undefined` for none. */
+/**
+ * The order of a menu item: its direction, and where its empty values go
+ * (`nils`). The empty values go last ascending and first descending unless
+ * the item says otherwise, so `asc` with `last` is `asc`.
+ */
+export function itemOrder(item: SortItem): Order {
+  if (item.direction === 'asc') return item.nils === 'first' ? 'asc_nils_first' : 'asc';
+  return item.nils === 'last' ? 'desc_nils_last' : 'desc';
+}
+
+/** The sort text of menu items (`-brew_date,++batch_number`), or `undefined` for none. */
 export function sortText(items: SortItem[]): string | undefined {
-  return encodeSort(items.map((i) => [i.key, i.direction])) ?? undefined;
+  return encodeSort(items.map((i) => [i.key, itemOrder(i)])) ?? undefined;
 }
 
 /** The menu items of a sort text; a field nobody knows is left out. */
@@ -49,7 +59,10 @@ export function sortItems(text: string | undefined, known: (key: string) => bool
   for (const [key, order] of parseSort(text)) {
     if (!known(key) || seen.has(key)) continue;
     seen.add(key);
-    items.push({ key, direction: order.startsWith('desc') ? 'desc' : 'asc' });
+    const direction = order.startsWith('desc') ? 'desc' : 'asc';
+    if (order === 'asc_nils_first') items.push({ key, direction, nils: 'first' });
+    else if (order === 'desc_nils_last') items.push({ key, direction, nils: 'last' });
+    else items.push({ key, direction });
   }
   return items;
 }
@@ -78,7 +91,7 @@ export function createSortValue(options: SortOptions): SortValue {
     items,
     fields: () => fields,
     sortInput: () =>
-      encodeSort(items().map((i) => [clients.get(i.key) as string, i.direction])) ?? undefined,
+      encodeSort(items().map((i) => [clients.get(i.key) as string, itemOrder(i)])) ?? undefined,
     on: () => handlers,
   };
 }

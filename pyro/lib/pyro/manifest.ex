@@ -138,7 +138,8 @@ defmodule Pyro.Manifest do
             "rename_lane" => name(l.rename_lane),
             "cancel_rename" => name(l.cancel_rename),
             "move_lane" => name(l.move_lane),
-            "lane_menu" => name(l.lane_menu)
+            "lane_menu" => name(l.lane_menu),
+            "load_more" => name(l.load_more)
           }
         ),
       "ranges" =>
@@ -148,7 +149,8 @@ defmodule Pyro.Manifest do
             "name" => name(r.name),
             "event" => name(r.event),
             "period" => name(r.period),
-            "date" => name(r.date)
+            "date" => name(r.date),
+            "presence" => presence_json(r.presence)
           }
         ),
       "measures" => for(m <- c.measures, do: %{"name" => name(m.name), "by" => name(m.by)})
@@ -168,6 +170,16 @@ defmodule Pyro.Manifest do
       "doc" => l.doc
     }
   end
+
+  @presence_keys [:prop, :move, :moving, :drops, :pick_up, :put_down, :drop_target, :label]
+
+  defp presence_json(nil), do: nil
+
+  defp presence_json(p),
+    do: Map.new(@presence_keys, &{Atom.to_string(&1), name(Map.get(p, &1))})
+
+  defp presence(%{} = p), do: Map.new(@presence_keys, &{&1, atom(p[Atom.to_string(&1)])})
+  defp presence(_), do: nil
 
   defp navigation_json(nil), do: nil
   defp navigation_json(n), do: %{"prop" => name(n.prop), "event" => name(n.event)}
@@ -309,7 +321,8 @@ defmodule Pyro.Manifest do
             rename_lane: atom(l["rename_lane"]),
             cancel_rename: atom(l["cancel_rename"]),
             move_lane: atom(l["move_lane"]),
-            lane_menu: atom(l["lane_menu"])
+            lane_menu: atom(l["lane_menu"]),
+            load_more: atom(l["load_more"])
           }
         ),
       ranges:
@@ -319,7 +332,8 @@ defmodule Pyro.Manifest do
             name: atom(r["name"]),
             event: atom(r["event"]),
             period: atom(r["period"]),
-            date: atom(r["date"])
+            date: atom(r["date"]),
+            presence: presence(r["presence"])
           }
         ),
       measures:

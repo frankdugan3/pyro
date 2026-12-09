@@ -13,6 +13,8 @@ defmodule Pyro.Components.Calendar do
             label: {:optional, :string}
           ], open: true}
 
+  @user {:map, [id: :string, name: :string, initials: :string]}
+
   component :calendar do
     propagate [:color, :cursor, :font, :font_family, :font_size, :text_align, :white_space]
     description "A calendar of events with a month, a week and a day view."
@@ -41,9 +43,43 @@ defmodule Pyro.Components.Calendar do
     does "+2 more". An event that spans days shows as one bar a week. The
     week has seven columns of hours, the day one; the all-day events are
     above the hours.
+
+    An event moves by days: a drag, or Shift and the left and right arrow
+    keys on it (the same times on other days). A drag puts the event's
+    start on the day under the pointer, wherever the event was grabbed. In
+    the week and the day views, a timed event also moves within the day by
+    `step` minutes (15 by default): its start goes to a multiple of the
+    step, counted in the local time of its day (minutes since midnight in
+    `time_zone`), and it keeps its length. A drag in the hours puts its
+    start at the time under the pointer, the nearest multiple of the step;
+    Shift and the up and down arrow keys move it by a step: an event at
+    9:07 moved down starts at 9:15, up at 9:00. Each sends `move` with its
+    new start and end, and the event stays marked pending until the
+    caller's events come back. All-day events and the month view move by
+    days only.
+
+    While an event moves, the calendar shows where it would go: a dashed
+    ghost in the shape of the event on each day of its new range (a bar
+    of each week in the month, a chip in the all-day row of each day, its
+    time in the hours of each day). A tip by it shows the start and the
+    end that it would get: the dates, and the times of a timed event in
+    the week and the day views, in the page's locale and hour cycle, and
+    in `time_zone`. A move by a key or a drop also reads them out (a
+    status), for assistive technology; the ghosts are not read.
+
+    With `presence` on, a drag sends `pick_up`, `drop_target` (the start
+    and the end that the event would get, none off the days) and
+    `put_down`, and the calendar shows other users' drags: an event in
+    `moving` is dashed with the mover's initials (and `moving_label`;
+    their name is its tip), and does not move until they drop it; where
+    it would go (`remote_drops`) shows as their ghost, in their color.
     """
 
-    controller "calendar.ts", emits: [:range]
+    controller "calendar.ts",
+      emits: [:range, :move, :pick_up, :put_down, :drop_target],
+      format: true
+
+    announce :status
 
     roving :days do
       on :month
@@ -80,6 +116,11 @@ defmodule Pyro.Components.Calendar do
     prop :time_zone, :string,
       doc: "The time zone of the events, an IANA name; defaults to the page's (`Pyro.Locale`)."
 
+    prop :step, :integer,
+      default: 15,
+      doc:
+        "The minutes by which a timed event moves within a day, in the week and the day views (a drag in the hours, Shift and the up and down arrows): its start goes to a multiple of it in the local time of its day."
+
     # Whole: the days and the weeks lay out every event.
     collection :events do
       doc "The events, in order of their start."
@@ -92,10 +133,31 @@ defmodule Pyro.Components.Calendar do
       reflect?: true,
       doc: "When true, a bar shows that the events load."
 
+    prop :presence, :boolean,
+      default: false,
+      doc:
+        "When true, the calendar shows other users' drags (`moving`, `remote_drops`) and sends its own (`pick_up`, `drop_target`, `put_down`)."
+
+    prop :moving, {:list, {:map, [id: :string, user: @user]}},
+      default: [],
+      doc:
+        "The events that other users drag now, each with the user (with `presence`): they do not move here until the drag ends."
+
+    prop :moving_label, :string,
+      text?: true,
+      doc:
+        "The text beside the mover's initials on an event that another user drags, such as \"Moving\". Nil or empty: the initials only."
+
+    prop :remote_drops,
+         {:list, {:map, [id: :string, start: :string, end: :string, user: @user]}},
+         default: [],
+         doc:
+           "Where the events that other users drag would go (with `presence`): their new start and end."
+
     slot :content,
       arg: @event,
       doc:
-        "The content of each event, such as a link to its record. It gets the event, with the caller's own fields; the title without it. With it, an event is not a button and sends no `activate`: its content is what the user opens."
+        "The content of each event, such as a link to its record. It gets the event, with the caller's own fields; the title without it. With it, an event is not a button and sends no `activate`: its content is what the user opens. It still moves, by a drag or by Shift and an arrow from its content."
 
     event :period_change,
       detail: [period: {:enum, [:day, :week, :month]}],
@@ -104,10 +166,28 @@ defmodule Pyro.Components.Calendar do
     event :date_change, detail: [date: :string], doc: "The user went to another day."
     event :activate, detail: [id: :string], doc: "The user opened an event."
 
+    event :move,
+      detail: [id: :string, start: :string, end: :string],
+      doc:
+        "The user moved an event: a drag puts its start on the day under the pointer (in the hours, at the time under it, to a multiple of `step`), and Shift and the left or right arrow move it by a day, the up or down arrow a timed event in the week or the day view by `step` minutes. Its new start and end, as its own were (a day or a date-time, in the same offset). The event is marked pending until the caller's events come back."
+
     event :range,
       detail: [start: :string, end: :string],
       doc:
         "The shown days are not all in `range`: the first and the last shown day. Set `range` when their events load."
+
+    event :pick_up,
+      detail: [id: :string],
+      doc: "The user started to drag an event (with `presence`)."
+
+    event :put_down,
+      detail: [id: :string],
+      doc: "The drag of the event ended: a drop or a cancel (with `presence`)."
+
+    event :drop_target,
+      detail: [id: :string, start: {:optional, :string}, end: {:optional, :string}],
+      doc:
+        "The place of the dragged event changed: the start and the end that it would get; none off the days (with `presence`)."
 
     helper :shift do
       arg :day, :string
@@ -241,18 +321,190 @@ defmodule Pyro.Components.Calendar do
       end
     end
 
-    range :range, event: :range, period: :period, date: :date
+    helper :mover do
+      arg :on, :boolean
+      arg :moving, {:list, {:map, [id: :string, user: @user]}}
+      arg :event_id, :string
+      returns {:optional, :string}
+      doc "The initials of the user who drags the event `event_id` (with presence `on`), or nil."
+
+      examples [
+        {[true, [%{id: "e1", user: %{id: "u1", name: "Ada", initials: "A"}}], "e1"], "A"},
+        {[true, [%{id: "e1", user: %{id: "u1", name: "Ada", initials: "A"}}], "e2"], nil},
+        {[false, [%{id: "e1", user: %{id: "u1", name: "Ada", initials: "A"}}], "e1"], nil}
+      ]
+
+      body do
+        if on,
+          do:
+            List.first(
+              Enum.map(Enum.filter(moving, fn mv -> mv.id == event_id end), fn mv ->
+                mv.user.initials
+              end)
+            ),
+          else: nil
+      end
+    end
+
+    helper :week_seg do
+      arg :week, :string
+      arg :from, :string
+      arg :to, :string
+      returns {:map, [col: :integer, span: :integer]}
+
+      doc "The days from `from` to `to` in the week that starts on `week`: the first (`col`, from 0) and how many (`span`, 0 when none)."
+
+      examples [
+        {["2026-11-09", "2026-11-10", "2026-11-17"], %{col: 1, span: 6}},
+        {["2026-11-16", "2026-11-10", "2026-11-17"], %{col: 0, span: 2}},
+        {["2026-11-23", "2026-11-10", "2026-11-17"], %{col: 0, span: 0}}
+      ]
+
+      body do
+        %{
+          col: max(date_diff(from, week), 0),
+          span: max(min(date_diff(to, week), 6) - max(date_diff(from, week), 0) + 1, 0)
+        }
+      end
+    end
+
+    # An event, wherever it shows (the day's popover, a bar of the month,
+    # the all-day row and the hours): a button, or the `content` slot's
+    # content; `place` names where, `from` and `to` are its days, and `time`
+    # the minutes shown before its title (-1 for none). An event that
+    # another user drags shows their initials, with their name as a tip.
+    fragment :event,
+             ~PYRO"""
+             <button
+               :if={not slotted?(:content)}
+               :part="event"
+               type="button"
+               data-place={place}
+               data-id={e.id}
+               data-moving={mover(presence, moving, e.id)}
+               data-start={e.start}
+               data-end={e.end || e.start}
+               data-from={from}
+               data-to={to}
+               data-decoration={e.decoration}
+               title={e.title}
+               :on-click={emit(:activate, id: e.id)}
+               :keys="
+                 Shift+InlineEnd   -> controller(:later)         # Move a day later
+                 Shift+InlineStart -> controller(:earlier)       # Move a day earlier
+                 Shift+ArrowDown   -> controller(:step_later)    # Move a step later in the day
+                 Shift+ArrowUp     -> controller(:step_earlier)  # Move a step earlier in the day
+               "
+             ><.mover_badge event_id={e.id} />{if time >= 0,
+               do: format(time, :time) <> " " <> e.title,
+               else: e.title}</button>
+             <span
+               :else
+               :part="event"
+               data-place={place}
+               data-id={e.id}
+               data-moving={mover(presence, moving, e.id)}
+               data-start={e.start}
+               data-end={e.end || e.start}
+               data-from={from}
+               data-to={to}
+               data-decoration={e.decoration}
+               title={e.title}
+               :keys="
+                 Shift+InlineEnd   -> controller(:later)         # Move a day later
+                 Shift+InlineStart -> controller(:earlier)       # Move a day earlier
+                 Shift+ArrowDown   -> controller(:step_later)    # Move a step later in the day
+                 Shift+ArrowUp     -> controller(:step_earlier)  # Move a step earlier in the day
+               "
+             ><.mover_badge event_id={e.id} />{if time >= 0,
+               do: format(time, :time) <> " ",
+               else: ""}<:slot name="content" arg={e} /></span>
+             """,
+             args: [e: @event, place: :string, from: :string, to: :string, time: :integer]
+
+    fragment :mover_badge,
+             ~PYRO"""
+             <span
+               :for={mv <- Enum.filter(moving, fn mv -> presence and mv.id == event_id end)}
+               :key={mv.user.id}
+               :part="mover"
+               title={mv.user.name}
+               aria-hidden="true"
+             >
+               <span :part="mover_initials">{mv.user.initials}</span>
+               <span :if={moving_label != nil and moving_label != ""} :part="mover_label">
+                 {moving_label}
+               </span>
+             </span>
+             """,
+             args: [event_id: :string]
+
+    # Where an event that the user moves would go (`calendar.ts` shows it
+    # and places it): a dashed ghost in the shape of the event, on each day
+    # of the new range: a bar of a week of the month (`place` "bar", `day`
+    # the week's first day), a chip of the all-day row ("all-day") or the
+    # time in the hours ("timed") of the day `day`.
+    fragment :preview,
+             ~PYRO"""
+             <span
+               :part="preview"
+               :tag={if place == "all-day", do: "li", else: "span"}
+               data-place={place}
+               data-day={day}
+               aria-hidden="true"
+             ></span>
+             """,
+             args: [place: :string, day: :string]
+
+    # Where an event that another user drags would go (`drop_id`), as the
+    # user's own ghost in their color, with their initials (their name as
+    # a tip); `style` places it, as `calendar.ts` places the user's own.
+    fragment :remote_preview,
+             ~PYRO"""
+             <span
+               :part="remote_preview"
+               :tag={if place == "all-day", do: "li", else: "span"}
+               data-place={place}
+               data-id={drop_id}
+               title={user.name}
+               aria-hidden="true"
+               style={style}
+             >
+               <span :part="remote_initials">{user.initials}</span>
+             </span>
+             """,
+             args: [place: :string, drop_id: :string, user: @user, style: {:optional, :string}]
+
+    range :range do
+      event :range
+      period :period
+      date :date
+
+      presence :presence do
+        move :move
+        moving :moving
+        drops :remote_drops
+        pick_up :pick_up
+        put_down :put_down
+        drop_target :drop_target
+        label :moving_label
+      end
+    end
 
     template ~PYRO"""
     <section
       aria-label={label}
       aria-busy={busy}
       data-time-zone={time_zone || local_zone()}
+      data-step={Integer.to_string(step)}
       data-today={today}
       data-start={first_shown(date, period, week_starts_on)}
       data-end={last_shown(date, period, week_starts_on)}
       data-range-start={if range != nil, do: range.start, else: nil}
       data-range-end={if range != nil, do: range.end, else: nil}
+      data-presence={presence and ""}
+      :on-pointerdown={controller(:pointer_down)}
+      :on-focusout={controller(:focus_out)}
     >
       <div :part="toolbar">
         <div :part="nav">
@@ -354,7 +606,7 @@ defmodule Pyro.Components.Calendar do
                   start: if(e.all_day == true, do: -1, else: local_minutes(e.start, time_zone)),
                   stop:
                     if(e.all_day == true, do: -1, else: local_minutes(e.end || e.start, time_zone)),
-                  decoration: e.decoration
+                  event: e
                 }
               end)
             )}
@@ -419,29 +671,17 @@ defmodule Pyro.Components.Calendar do
                   :key={e.id}
                   :part="day_event"
                 >
-                  <button
-                    :if={not slotted?(:content)}
-                    :part="event day_event_button"
-                    type="button"
-                    data-id={e.id}
-                    data-decoration={e.decoration}
-                    title={e.title}
-                    :on-click={emit(:activate, id: e.id)}
-                  >{if e.all_day == true,
-                    do: e.title,
-                    else: format(local_minutes(e.start, time_zone), :time) <> " " <> e.title}</button>
-                  <span
-                    :if={slotted?(:content)}
-                    :part="event day_event_content"
-                    data-id={e.id}
-                    data-decoration={e.decoration}
-                    title={e.title}
-                  >{if e.all_day == true,
-                    do: "",
-                    else: format(local_minutes(e.start, time_zone), :time) <> " "}<:slot
-                    name="content"
-                    arg={e}
-                  /></span>
+                  <.event
+                    e={e}
+                    place="day"
+                    from={local_day(e.start, time_zone)}
+                    to={last_day(
+                      local_day(e.start, time_zone),
+                      local_day(e.end || e.start, time_zone),
+                      if(e.all_day == true, do: -1, else: local_minutes(e.end || e.start, time_zone))
+                    )}
+                    time={if e.all_day == true, do: -1, else: local_minutes(e.start, time_zone)}
+                  />
                 </li>
               </ul>
             </div>
@@ -457,28 +697,54 @@ defmodule Pyro.Components.Calendar do
               data-before={s.before and ""}
               data-after={s.after and ""}
             >
-              <button
-                :if={not slotted?(:content)}
-                :part="event bar_event"
-                type="button"
-                data-id={s.item.id}
-                data-decoration={s.item.decoration}
-                title={s.item.title}
-                :on-click={emit(:activate, id: s.item.id)}
-              >{if s.item.from == s.item.to and s.item.start >= 0,
-                do: format(s.item.start, :time) <> " " <> s.item.title,
-                else: s.item.title}</button>
-              <span
-                :for={e <- Enum.filter(events, fn x -> slotted?(:content) and x.id == s.item.id end)}
-                :key={e.id}
-                :part="event bar_event_content"
-                data-id={e.id}
-                data-decoration={e.decoration}
-                title={e.title}
-              >{if s.item.from == s.item.to and s.item.start >= 0,
-                do: format(s.item.start, :time) <> " ",
-                else: ""}<:slot name="content" arg={e} /></span>
+              <.event
+                e={s.item.event}
+                place="bar"
+                from={s.item.from}
+                to={s.item.to}
+                time={if s.item.from == s.item.to and s.item.start >= 0, do: s.item.start, else: -1}
+              />
             </div>
+            <.preview place="bar" day={w.start} />
+            <.remote_preview
+              :for={g <-
+                Enum.filter(
+                  Enum.map(remote_drops, fn r ->
+                    %{
+                      id: r.id,
+                      user: r.user,
+                      seg:
+                        week_seg(
+                          w.start,
+                          local_day(r.start, time_zone),
+                          last_day(
+                            local_day(r.start, time_zone),
+                            local_day(r.end, time_zone),
+                            if(grapheme_count(r.end) > 10,
+                              do: local_minutes(r.end, time_zone),
+                              else: -1
+                            )
+                          )
+                        ),
+                      lane:
+                        List.first(
+                          Enum.map(Enum.filter(w.segs, fn s -> s.item.id == r.id end), fn s ->
+                            s.lane
+                          end)
+                        ) || 0
+                    }
+                  end),
+                  fn g -> presence and g.seg.span > 0 end
+                )}
+              :key={g.id}
+              place="bar"
+              drop_id={g.id}
+              user={g.user}
+              style={"--_col: " <>
+                Integer.to_string(g.seg.col + 1) <>
+                "; --_span: " <>
+                Integer.to_string(g.seg.span) <> "; --_lane: " <> Integer.to_string(g.lane + 1) <> ";"}
+            />
           </div>
         </div>
       </div>
@@ -491,13 +757,12 @@ defmodule Pyro.Components.Calendar do
                 Enum.map(events, fn e ->
                   %{
                     id: e.id,
-                    title: e.title,
                     from: local_day(e.start, time_zone),
                     to: local_day(e.end || e.start, time_zone),
                     start: if(e.all_day == true, do: -1, else: local_minutes(e.start, time_zone)),
                     stop:
                       if(e.all_day == true, do: -1, else: local_minutes(e.end || e.start, time_zone)),
-                    decoration: e.decoration
+                    event: e
                   }
                 end)
               )}
@@ -523,23 +788,27 @@ defmodule Pyro.Components.Calendar do
                   end)}
                 :key={e.id}
               >
-                <button
-                  :if={not slotted?(:content)}
-                  :part="event all_day_event"
-                  type="button"
-                  data-id={e.id}
-                  data-decoration={e.decoration}
-                  title={e.title}
-                  :on-click={emit(:activate, id: e.id)}
-                >{e.title}</button>
-                <span
-                  :if={slotted?(:content)}
-                  :part="event all_day_event_content"
-                  data-id={e.id}
-                  data-decoration={e.decoration}
-                  title={e.title}
-                ><:slot name="content" arg={e} /></span>
+                <.event
+                  e={e}
+                  place="all-day"
+                  from={local_day(e.start, time_zone)}
+                  to={local_day(e.end || e.start, time_zone)}
+                  time={-1}
+                />
               </li>
+              <.preview place="all-day" day={c.day} />
+              <.remote_preview
+                :for={r <-
+                  Enum.filter(remote_drops, fn r ->
+                    presence and grapheme_count(r.start) <= 10 and
+                      on_day(local_day(r.start, time_zone), local_day(r.end, time_zone), c.day)
+                  end)}
+                :key={r.id}
+                place="all-day"
+                drop_id={r.id}
+                user={r.user}
+                style={nil}
+              />
             </ul>
             <div :part="hours">
               <div
@@ -553,32 +822,55 @@ defmodule Pyro.Components.Calendar do
                   "; --_col: " <>
                   Integer.to_string(t.col) <> "; --_cols: " <> Integer.to_string(t.cols)}
               >
-                <button
-                  :if={not slotted?(:content)}
-                  :part="event timed_event"
-                  type="button"
-                  data-id={t.item.id}
-                  data-decoration={t.item.decoration}
-                  title={t.item.title}
-                  :on-click={emit(:activate, id: t.item.id)}
-                >{if t.top >= 0, do: format(t.top, :time) <> " " <> t.item.title, else: t.item.title}</button>
-                <span
-                  :for={e <- Enum.filter(events, fn x -> slotted?(:content) and x.id == t.item.id end)}
-                  :key={e.id}
-                  :part="event timed_event_content"
-                  data-id={e.id}
-                  data-decoration={e.decoration}
-                  title={e.title}
-                >{if t.top >= 0, do: format(t.top, :time) <> " ", else: ""}<:slot
-                  name="content"
-                  arg={e}
-                /></span>
+                <.event
+                  e={t.item.event}
+                  place="timed"
+                  from={t.item.from}
+                  to={t.item.to}
+                  time={t.top}
+                />
               </div>
+              <.preview place="timed" day={c.day} />
+              <.remote_preview
+                :for={g <-
+                  Enum.filter(
+                    Enum.map(
+                      Enum.filter(remote_drops, fn r -> presence and grapheme_count(r.start) > 10 end),
+                      fn r ->
+                        %{
+                          id: r.id,
+                          user: r.user,
+                          top:
+                            if(local_day(r.start, time_zone) == c.day,
+                              do: local_minutes(r.start, time_zone),
+                              else: 0
+                            ),
+                          stop:
+                            if(local_day(r.end, time_zone) == c.day,
+                              do: local_minutes(r.end, time_zone),
+                              else: 1440
+                            ),
+                          on:
+                            on_day(local_day(r.start, time_zone), local_day(r.end, time_zone), c.day)
+                        }
+                      end
+                    ),
+                    fn g -> g.on and g.stop > g.top end
+                  )}
+                :key={g.id}
+                place="timed"
+                drop_id={g.id}
+                user={g.user}
+                style={"--_top: " <>
+                  Integer.to_string(g.top) <> "; --_len: " <> Integer.to_string(g.stop - g.top) <> ";"}
+              />
               <span :if={c.day == today} :part="now" aria-hidden="true"></span>
             </div>
           </div>
         </div>
       </div>
+      <div :part="tip" popover="manual" aria-hidden="true"></div>
+      <p :part="status" data-moved={msg(:moved, title: "{title}", when: "{when}")}></p>
     </section>
     """
 
@@ -817,6 +1109,119 @@ defmodule Pyro.Components.Calendar do
       cursor: pointer;
     }
 
+    /* Moved, until the caller's events come back. */
+    [part~="event"]:is([data-pending]) {
+      opacity: 0.6;
+    }
+
+    /* While an event is dragged (`calendar.ts` sets its `data-dragging`),
+       nothing in the days is selected; the controller also clears the
+       page's selection as the drag moves. */
+    [part~="month"]:has([data-dragging]), [part~="timegrid"]:has([data-dragging]) {
+      user-select: none;
+    }
+
+    /* An event that is dragged, while the marks show where it would go. */
+    [part~="event"]:is([data-dragging]) {
+      opacity: 0.6;
+      cursor: grabbing;
+    }
+
+    /* Other users (`presence`): an event that they drag is dashed, with
+       their initials, and does not move here; where it would go shows as
+       a ghost in their color. */
+    [part~="event"]:is([data-moving]) {
+      outline: dashed --border-width(control) --color(info, accent);
+      outline-offset: calc(-1 * --border-width(control));
+      cursor: not-allowed;
+    }
+
+    /* The mover's badge: their initials and `moving_label`, before the
+       event's text, with their name as a tip; not read out (the event is
+       still the event). */
+    [part~="mover"] {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      border-radius: --radius(pill);
+      background-color: --color(info, subtle);
+      color: --color(info, contrast);
+      font-weight: --font-weight(strong);
+      white-space: nowrap;
+    }
+
+    [part~="mover-initials"] {
+      padding-inline: --space(1);
+    }
+
+    [part~="mover-label"] {
+      padding-inline-end: --space(1);
+    }
+
+    /* Where an event would go: a ghost in the shape of the event on each
+       day of its new range, dashed, not filled as an event; the user's
+       own (`preview`, which `calendar.ts` shows and places) and other
+       users' (`remote-preview`, in their color). In the month, a bar of
+       each week, at `--_col` for `--_span` days in the lane `--_lane`; in
+       the all-day row, a chip of each day; in the hours, the time of each
+       day, from `--_top` for `--_len` minutes. */
+    [part~="preview"], [part~="remote-preview"] {
+      --_col: 1;
+      --_span: 1;
+      --_lane: 1;
+      --_top: 0;
+      --_len: 60;
+      display: flex;
+      align-items: center;
+      box-sizing: border-box;
+      margin: 0;
+      padding: 1px;
+      border: dashed --border-width(strong) --color(primary, accent);
+      border-radius: --radius(small);
+      pointer-events: none;
+    }
+
+    [part~="preview"] {
+      display: none;
+    }
+
+    [part~="preview"]:is([data-on]) {
+      display: flex;
+    }
+
+    [part~="remote-preview"] {
+      border-color: --color(info, accent);
+    }
+
+    [part~="preview"]:is([data-place="bar"]), [part~="remote-preview"]:is([data-place="bar"]) {
+      grid-row-start: var(--_lane);
+      grid-column-start: var(--_col);
+      grid-column-end: span var(--_span);
+      margin-inline: 2px;
+    }
+
+    [part~="preview"]:is([data-place="all-day"]), [part~="remote-preview"]:is([data-place="all-day"]) {
+      block-size: var(--_calendar-lane);
+    }
+
+    [part~="preview"]:is([data-place="timed"]), [part~="remote-preview"]:is([data-place="timed"]) {
+      position: absolute;
+      inset-inline: 1px;
+      inset-block-start: calc(var(--_top) / 1440 * 100%);
+      align-items: flex-start;
+      block-size: calc(min(var(--_len), 1440 - var(--_top)) / 1440 * 100%);
+    }
+
+    [part~="remote-initials"] {
+      display: inline-block;
+      padding-inline: --space(1);
+      border-radius: --radius(pill);
+      background-color: --color(info, subtle);
+      color: --color(info, contrast);
+      font-size: --font-size(caption);
+      font-weight: --font-weight(strong);
+    }
+
     [part~="event"]:is([data-decoration="info"]) {
       background-color: --color(info, subtle);
       color: --color(info, contrast);
@@ -949,6 +1354,38 @@ defmodule Pyro.Components.Calendar do
       content: "";
       translate: 0 -50%;
     }
+
+    /* The start and the end of a moving event, in the top layer above the
+       pointer or the event (`calendar.ts`). The status says them to
+       assistive technology. */
+    [part~="tip"] {
+      position: fixed;
+      inset: auto;
+      margin: 0;
+      padding: --space(1) --space(2);
+      border: 0;
+      border-radius: --radius(small);
+      background-color: --color(neutral, contrast);
+      color: --color(neutral, surface);
+      box-shadow: --shadow(floating);
+      font-size: --font-size(caption);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.3;
+      white-space: nowrap;
+      pointer-events: none;
+      translate: -50% calc(-100% - --space(2));
+    }
+
+    [part~="status"] {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
     """
 
     messages do
@@ -967,6 +1404,9 @@ defmodule Pyro.Components.Calendar do
 
       message :more, "+{$n :integer} more", doc: "The button of a day with more events than show."
       message :events_of, "Events of {$day}", doc: "The accessible name of the popover of a day."
+
+      message :moved, "{$title}, {$when}. Moved.",
+        doc: "The status after an event moves: its title, and its new start and end."
     end
 
     stories do
@@ -992,7 +1432,7 @@ defmodule Pyro.Components.Calendar do
                 }
               ]
 
-        handles [:period_change, :date_change, :activate, :range]
+        handles [:period_change, :date_change, :activate, :range, :move]
         text :heading, "November 2026"
         part :bar
         root attrs: [data_start: "2026-10-26", data_end: "2026-12-06"]
@@ -1039,7 +1479,7 @@ defmodule Pyro.Components.Calendar do
                 }
               ]
 
-        handles [:period_change, :date_change, :activate]
+        handles [:period_change, :date_change, :activate, :move]
         part :timed
         part :column
       end
@@ -1061,7 +1501,163 @@ defmodule Pyro.Components.Calendar do
               ]
 
         slots content: [{:arg, :batch}]
-        text :all_day_event_content, "B-041"
+        handles [:move]
+        text :event, "B-041"
+      end
+
+      # An event of the slot moves as a plain one: by a drag, or by Shift
+      # and an arrow from its content.
+      story :slotted_move do
+        props label: "Brews",
+              period: :week,
+              date: "2026-11-12",
+              time_zone: "Europe/Berlin",
+              events: [
+                %{
+                  id: "e1",
+                  title: "Mash in",
+                  start: "2026-11-12T08:00:00Z",
+                  end: "2026-11-12T10:00:00Z",
+                  batch: "B-041"
+                }
+              ]
+
+        handles [:move]
+        slots content: [{Pyro.Components.Button, label: {:arg, :batch}, variant: :ghost}]
+        part :event
+      end
+
+      # A timed event moves within the day by an hour.
+      story :hourly do
+        props label: "Brews",
+              period: :day,
+              date: "2026-11-12",
+              step: 60,
+              time_zone: "Europe/Berlin",
+              events: [
+                %{
+                  id: "e1",
+                  title: "Mash in",
+                  start: "2026-11-12T08:00:00Z",
+                  end: "2026-11-12T10:00:00Z"
+                }
+              ]
+
+        handles [:move, :date_change, :period_change, :activate]
+        part :event
+        root attrs: [data_step: "60"]
+      end
+
+      # An event at 9:07 (in the calendar's zone) moves to a quarter hour.
+      story :unaligned do
+        props label: "Brews",
+              period: :day,
+              date: "2026-11-12",
+              time_zone: "Europe/Berlin",
+              events: [
+                %{
+                  id: "e1",
+                  title: "Mash in",
+                  start: "2026-11-12T08:07:00Z",
+                  end: "2026-11-12T10:07:00Z"
+                }
+              ]
+
+        handles [:move, :date_change, :period_change, :activate]
+        part :event
+      end
+
+      # The tip of a move is in the page's locale.
+      story :german_move do
+        locale "de"
+
+        props label: "Sude",
+              period: :day,
+              date: "2026-11-12",
+              time_zone: "Europe/Berlin",
+              events: [
+                %{
+                  id: "e1",
+                  title: "Einmaischen",
+                  start: "2026-11-12T08:00:00Z",
+                  end: "2026-11-12T10:00:00Z"
+                }
+              ]
+
+        handles [:move]
+        part :event
+      end
+
+      # Other users drag: Ada drags Mash in, which would go to 2 PM.
+      story :presence do
+        props label: "Brews",
+              period: :day,
+              date: "2026-11-12",
+              step: 60,
+              time_zone: "Europe/Berlin",
+              presence: true,
+              moving_label: "Moving",
+              moving: [%{id: "e1", user: %{id: "u1", name: "Ada", initials: "A"}}],
+              remote_drops: [
+                %{
+                  id: "e1",
+                  start: "2026-11-12T13:00:00Z",
+                  end: "2026-11-12T15:00:00Z",
+                  user: %{id: "u1", name: "Ada", initials: "A"}
+                }
+              ],
+              events: [
+                %{
+                  id: "e1",
+                  title: "Mash in",
+                  start: "2026-11-12T08:00:00Z",
+                  end: "2026-11-12T10:00:00Z"
+                },
+                %{
+                  id: "e3",
+                  title: "Boil",
+                  start: "2026-11-12T10:00:00Z",
+                  end: "2026-11-12T11:00:00Z"
+                }
+              ]
+
+        handles [:move, :pick_up, :put_down, :drop_target]
+        part :remote_preview
+        text :remote_initials, "A"
+        text :mover_initials, "A"
+        text :mover_label, "Moving"
+      end
+
+      # Other users' drags in the month: Ada drags Fermentation to the 19th.
+      story :presence_month do
+        props label: "Brews",
+              date: "2026-11-12",
+              time_zone: "Europe/Berlin",
+              presence: true,
+              moving: [%{id: "e2", user: %{id: "u1", name: "Ada", initials: "A"}}],
+              remote_drops: [
+                %{
+                  id: "e2",
+                  start: "2026-11-19",
+                  end: "2026-11-20",
+                  user: %{id: "u1", name: "Ada", initials: "A"}
+                }
+              ],
+              events: [
+                %{
+                  id: "e2",
+                  title: "Fermentation",
+                  start: "2026-11-10",
+                  end: "2026-11-17",
+                  all_day: true,
+                  decoration: :info
+                }
+              ]
+
+        handles [:move, :pick_up, :put_down, :drop_target]
+        part :remote_preview
+        text :mover_initials, "A"
+        no_part :mover_label
       end
 
       story :day do
@@ -1104,8 +1700,213 @@ defmodule Pyro.Components.Calendar do
 
       behavior "a press on an event sends activate" do
         story :week
-        click part: :timed_event
+        click part: :event
         emitted :activate, id: "e1"
+      end
+
+      behavior "Shift and an arrow move an event by a day" do
+        story :week
+        focus part: :event
+        press "Shift+ArrowRight"
+        emitted :move, id: "e1", start: "2026-11-13T08:00:00Z", end: "2026-11-13T10:00:00Z"
+        visible text: "Fri, Nov 13, 9:00 – 11:00 AM"
+
+        attrs part: :preview,
+              where: [data_place: "timed", data_day: "2026-11-13"],
+              data_on: true,
+              style: "--_top: 540; --_len: 120;"
+
+        press "Shift+ArrowLeft"
+        emitted :move, id: "e1", start: "2026-11-11T08:00:00Z", end: "2026-11-11T10:00:00Z"
+        visible text: "Wed, Nov 11, 9:00 – 11:00 AM"
+        attrs part: :preview, where: [data_place: "timed", data_day: "2026-11-11"], data_on: true
+        attrs part: :preview, where: [data_place: "timed", data_day: "2026-11-13"], data_on: nil
+      end
+
+      behavior "Shift and an arrow show a ghost of an event on the days it would cover" do
+        story :month
+        focus text: "Fermentation"
+        press "Shift+ArrowRight"
+        emitted :move, id: "e2", start: "2026-11-11", end: "2026-11-18"
+
+        attrs part: :preview,
+              where: [data_place: "bar", data_day: "2026-11-09"],
+              data_on: true,
+              style: "--_col: 3; --_span: 5; --_lane: 2;"
+
+        attrs part: :preview,
+              where: [data_place: "bar", data_day: "2026-11-16"],
+              data_on: true,
+              style: "--_col: 1; --_span: 3; --_lane: 1;"
+
+        attrs part: :preview, where: [data_place: "bar", data_day: "2026-11-23"], data_on: nil
+        attrs part: :day, where: [data_day: "2026-11-11"], data_preview: nil
+        focus label: "Next"
+        attrs part: :preview, where: [data_place: "bar", data_day: "2026-11-09"], data_on: nil
+      end
+
+      behavior "a drag puts the event's start on the day under the pointer and shows its ghost there" do
+        story :month
+        drag text: "Fermentation", to: [label: "November 19, 2026, no events"]
+        selection ""
+
+        attrs part: :preview,
+              where: [data_place: "bar", data_day: "2026-11-16"],
+              data_on: true,
+              style: "--_col: 4; --_span: 4; --_lane: 1;"
+
+        attrs part: :preview,
+              where: [data_place: "bar", data_day: "2026-11-23"],
+              data_on: true,
+              style: "--_col: 1; --_span: 4; --_lane: 1;"
+
+        attrs part: :preview, where: [data_place: "bar", data_day: "2026-11-09"], data_on: nil
+        visible text: "Thu, Nov 19 – Thu, Nov 26"
+        drop label: "November 19, 2026, no events"
+        emitted :move, id: "e2", start: "2026-11-19", end: "2026-11-26"
+        attrs part: :preview, where: [data_place: "bar", data_day: "2026-11-16"], data_on: nil
+        attrs part: :event, where: [data_id: "e2", data_place: "bar"], data_dragging: nil
+        selection ""
+      end
+
+      behavior "a drag of an all-day event shows its ghost in the all-day row of each day" do
+        story :slotted
+        drag text: "B-041", to: [part: :column, where: [data_day: "2026-11-14"]]
+
+        attrs part: :preview,
+              where: [data_place: "all-day", data_day: "2026-11-14"],
+              data_on: true
+
+        attrs part: :preview, where: [data_place: "all-day", data_day: "2026-11-12"], data_on: nil
+        drop part: :column, where: [data_day: "2026-11-14"]
+        attrs part: :preview, where: [data_place: "all-day", data_day: "2026-11-14"], data_on: nil
+      end
+
+      behavior "a drag in the hours puts the event's start at the time under the pointer, to the step" do
+        story :hourly
+        viewport {1280, 1800}
+        drag part: :event, to: [part: :hours], at: {0.5, 0.59}
+        selection ""
+
+        attrs part: :preview,
+              where: [data_place: "timed"],
+              data_on: true,
+              style: "--_top: 840; --_len: 120;"
+
+        visible text: "Thu, Nov 12, 2:00 – 4:00 PM"
+        drop part: :hours, at: {0.5, 0.59}
+        emitted :move, id: "e1", start: "2026-11-12T13:00:00Z", end: "2026-11-12T15:00:00Z"
+        attrs part: :preview, where: [data_place: "timed"], data_on: nil
+      end
+
+      behavior "Shift and the up and down arrows move a timed event by the step, 15 minutes" do
+        story :week
+        focus part: :event
+        press "Shift+ArrowDown"
+        emitted :move, id: "e1", start: "2026-11-12T08:15:00Z", end: "2026-11-12T10:15:00Z"
+        visible text: "Thu, Nov 12, 9:15 – 11:15 AM"
+        press "Shift+ArrowUp"
+        emitted :move, id: "e1", start: "2026-11-12T07:45:00Z", end: "2026-11-12T09:45:00Z"
+        visible text: "Thu, Nov 12, 8:45 – 10:45 AM"
+      end
+
+      behavior "step sets the minutes of a move within the day" do
+        story :hourly
+        focus part: :event
+        press "Shift+ArrowDown"
+        emitted :move, id: "e1", start: "2026-11-12T09:00:00Z", end: "2026-11-12T11:00:00Z"
+        visible text: "Thu, Nov 12, 10:00 AM – 12:00 PM"
+      end
+
+      behavior "a key move snaps the start to a multiple of the step in the calendar's zone and keeps the length" do
+        story :unaligned
+        focus part: :event
+        press "Shift+ArrowDown"
+        emitted :move, id: "e1", start: "2026-11-12T08:15:00Z", end: "2026-11-12T10:15:00Z"
+        visible text: "Thu, Nov 12, 9:15 – 11:15 AM"
+        press "Shift+ArrowUp"
+        emitted :move, id: "e1", start: "2026-11-12T08:00:00Z", end: "2026-11-12T10:00:00Z"
+        visible text: "Thu, Nov 12, 9:00 – 11:00 AM"
+      end
+
+      behavior "the tip of a move is in the page's locale" do
+        story :german_move
+        focus part: :event
+        press "Shift+ArrowDown"
+        emitted :move, id: "e1", start: "2026-11-12T08:15:00Z", end: "2026-11-12T10:15:00Z"
+        visible text: "Do., 12. Nov., 09:15–11:15 Uhr"
+      end
+
+      behavior "the tip of a key move hides when the focus leaves the event" do
+        story :hourly
+        focus part: :event
+        press "Shift+ArrowDown"
+        visible part: :tip
+        focus label: "Next"
+        not_visible part: :tip
+      end
+
+      behavior "another user's drag shows the event dashed and where it would go" do
+        story :presence
+
+        attrs part: :event, where: [data_id: "e1"], data_moving: "A"
+        attrs part: :mover, title: "Ada"
+        attrs part: :event, where: [data_id: "e3"], data_moving: nil
+
+        attrs part: :remote_preview,
+              where: [data_id: "e1", data_place: "timed"],
+              title: "Ada",
+              style: "--_top: 840; --_len: 120;"
+      end
+
+      behavior "an event that another user drags does not move, by a key or a drag" do
+        story :presence
+        focus part: :event, where: [data_id: "e1"]
+        press "Shift+ArrowDown"
+        not_emitted :move
+        press "Shift+ArrowRight"
+        not_emitted :move
+        drag part: :event, where: [data_id: "e1"], to: [part: :hours], at: {0.5, 0.8}
+        not_emitted :pick_up
+        not_visible part: :preview
+        drop part: :hours, at: {0.5, 0.8}
+        not_emitted :move
+        not_emitted :put_down
+      end
+
+      behavior "a drag sends pick_up, the place it would go and put_down" do
+        story :presence
+        drag part: :event, where: [data_id: "e3"], to: [part: :hours], at: {0.5, 0.59}
+        emitted :pick_up, id: "e3"
+
+        emitted :drop_target,
+          id: "e3",
+          start: "2026-11-12T13:00:00Z",
+          end: "2026-11-12T14:00:00Z"
+
+        drop part: :hours, at: {0.5, 0.59}
+        emitted :put_down, id: "e3"
+        emitted :move, id: "e3", start: "2026-11-12T13:00:00Z", end: "2026-11-12T14:00:00Z"
+      end
+
+      behavior "another user's drag in the month shows their ghost on the days where it would go" do
+        story :presence_month
+
+        attrs part: :remote_preview,
+              where: [data_id: "e2", data_place: "bar"],
+              style: "--_col: 4; --_span: 2; --_lane: 1;"
+
+        attrs part: :day, where: [data_day: "2026-11-19"], data_remote: nil
+        attrs part: :event, where: [data_id: "e2", data_place: "bar"], data_moving: "A"
+      end
+
+      behavior "Shift and an arrow move an event of the content slot" do
+        story :slotted_move
+        focus text: "B-041"
+        press "Shift+ArrowRight"
+        emitted :move, id: "e1", start: "2026-11-13T08:00:00Z", end: "2026-11-13T10:00:00Z"
+        press "Shift+ArrowDown"
+        emitted :move, id: "e1", start: "2026-11-12T08:15:00Z", end: "2026-11-12T10:15:00Z"
       end
     end
   end

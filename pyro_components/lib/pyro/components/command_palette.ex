@@ -20,6 +20,11 @@ defmodule Pyro.Components.CommandPalette do
     sends `run` with the item's value. An item whose own `run` you handle
     sends that `run` instead, such as an item that opens a page. Escape or
     a press on the backdrop sends `dismiss` with the reason.
+
+    Set `loading` while the results of a query load, such as from a
+    server search: the search shows a spinner, the results that it has
+    stay, and with none yet the palette says that it searches instead of
+    "No results". Set it back to false with the results.
     """
 
     active_descendant :results do
@@ -47,6 +52,12 @@ defmodule Pyro.Components.CommandPalette do
       default: 0,
       doc: "The number of items in the results. The caller sets it with the results."
 
+    prop :loading, :boolean,
+      default: false,
+      reflect?: true,
+      doc:
+        "When true, the results of the query load: the search shows a spinner, and without results the palette says that it searches."
+
     slot :inner_block, doc: "The results: command groups with their command items, or items."
 
     event :query,
@@ -72,6 +83,9 @@ defmodule Pyro.Components.CommandPalette do
       message :no_results_for, "No results for “{$query}”",
         doc: "The text when nothing matches the query."
 
+      message :searching, "Searching…",
+        doc: "The text and the status while the results load (`loading`)."
+
       message :escape_key, "Esc", doc: "The name of the Escape key on its key cap."
       message :to_move, "to move", doc: "After the arrow keys in the footer."
       message :to_run, "to run", doc: "After the Enter key in the footer."
@@ -85,7 +99,10 @@ defmodule Pyro.Components.CommandPalette do
       <dialog :part="panel" aria-label={label}>
         <div :if={open} :part="surface">
           <div :part="search">
-            <span :part="search_icon"><Pyro.Components.Icon name="search" /></span>
+            <span :part="search_icon">
+              <Pyro.Components.Spinner :if={loading} :part="spinner" />
+              <Pyro.Components.Icon :else name="search" />
+            </span>
             <input
               :part="input"
               type="text"
@@ -109,15 +126,20 @@ defmodule Pyro.Components.CommandPalette do
             id={id_of(:results)}
             role="listbox"
             aria-label={label}
+            aria-busy={loading}
             :on-click={controller(:clicked)}
           >
             <:slot />
           </div>
           <div :else :part="empty">
-            <Pyro.Components.Icon name="search" size={:lg} />
-            <span>{if query != "",
-              do: msg(:no_results_for, query: query),
-              else: msg(:results, count: 0)}</span>
+            <Pyro.Components.Icon :if={not loading} name="search" size={:lg} />
+            <span :part="empty_text">{if loading,
+              do: msg(:searching),
+              else:
+                if(query != "",
+                  do: msg(:no_results_for, query: query),
+                  else: msg(:results, count: 0)
+                )}</span>
           </div>
           <div :part="footer" aria-hidden="true">
             <span><kbd :part="key up_key">↑</kbd> <kbd :part="key down_key">↓</kbd> {msg(:to_move)}</span>
@@ -125,7 +147,7 @@ defmodule Pyro.Components.CommandPalette do
             <span><kbd :part="key escape_key">{msg(:escape_key)}</kbd> {msg(:to_close)}</span>
           </div>
           <div :part="status" :sr-only>
-            {msg(:results, count: count)}
+            {if loading and count == 0, do: msg(:searching), else: msg(:results, count: count)}
           </div>
         </div>
       </dialog>
@@ -290,6 +312,31 @@ defmodule Pyro.Components.CommandPalette do
         locale "de"
         props open: true, label: "Befehle", count: 0
         text :status, "Keine Ergebnisse"
+      end
+
+      story :loading do
+        description "The results of the query load: a spinner in the search."
+        props open: true, label: "Commands", query: "lager", count: 0, loading: true
+        root attrs: [data_loading: true]
+        part :spinner
+        text :empty_text, "Searching…"
+        text :status, "Searching…"
+      end
+
+      story :item_runs do
+        description "An item that handles its own `run`, such as one that opens a page."
+        props open: true, label: "Commands", count: 2
+        handles [:run, :dismiss, :query]
+
+        slots inner_block: [
+                {Pyro.Components.CommandItem, [value: "batches", icon: "flask"],
+                 [inner_block: "Batches"], handles: [:run]},
+                {Pyro.Components.CommandItem, [value: "new_batch", icon: "plus"],
+                 [inner_block: "New batch"]}
+              ]
+
+        part :results
+        text :status, "2 results"
       end
     end
 

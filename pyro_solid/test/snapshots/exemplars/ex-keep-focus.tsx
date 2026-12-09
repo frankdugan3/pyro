@@ -43,12 +43,15 @@ export function ExKeepFocus(props: ExKeepFocusProps): JSX.Element {
           {(i) => (
             <li data-value={i()}>
               {i()}
+              {" "}
               <button data-part="remove" type="button" onClick={() => p.onRemove?.({ id: i() })}>Remove</button>
             </li>
           )}
         </For>
       </ul>
+      {" "}
       <button data-part="add" type="button" onClick={() => p.onAdd?.()}>Add</button>
+      {" "}
       <p
         data-part="count"
         data-pyro-sr-only

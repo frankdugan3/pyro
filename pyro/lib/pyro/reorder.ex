@@ -89,7 +89,9 @@ defmodule Pyro.Reorder do
   - **Presence,** with `presence`: while its prop is true (the latest
     value, from `reorderUpdate`), a move sends `pick_up {id}`, `put_down
     {id}` and `drop_target {id, target, position}` (and `group`) as it
-    happens, so the caller can show it to other users.
+    happens, so the caller can show it to other users. An item with
+    `data-moving` (another user moves it, as the caller marks it) does not
+    move: neither the pointer nor the keyboard picks it up.
   """
 
   @keys [:items, :handle, :groups, :rows, :status, :axis, :event, :drag, :nest, :presence]
@@ -514,6 +516,8 @@ defmodule Pyro.Reorder do
       if (!session || session.item !== item) {
         if (event.key !== " " && event.key !== "Enter") return;
         event.preventDefault();
+        // Another user moves the item: it stays where it is.
+        if (item.hasAttribute("data-moving")) return;
         if (session) reorderEnd(root, false);
         reorderSessions.set(root, { config, item, drop: null, cancel: null });
         reorderTell(root, config, "pickUp", { id: item.dataset.id ?? "" });
@@ -626,7 +630,7 @@ defmodule Pyro.Reorder do
         if (!item || (control && item.contains(control))) return null;
         if (config.drag !== "item" && target.closest(config.drag)?.closest(config.items) !== item) return null;
       }
-      if (!item || item.parentElement?.closest(reorderRoot) !== root) return null;
+      if (!item || item.parentElement?.closest(reorderRoot) !== root || item.hasAttribute("data-moving")) return null;
       for (const other of reorderConfigs) {
         const inner = other === config ? null : target.closest(other.items);
         if (inner && inner !== item && item.contains(inner)) return null;

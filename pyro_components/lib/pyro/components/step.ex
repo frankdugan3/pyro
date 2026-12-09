@@ -113,10 +113,9 @@ defmodule Pyro.Components.Step do
       ></span>
     </span>
     <span :part="text">
-      <span :part="label"><:slot /></span>
+      <span :part="label" :no-format><:slot /><span :sr-only>{", " <> msg(status_key(state(status, current, value)))}</span></span>
       <span :if={optional} :part="optional">{msg(:optional)}</span>
       <span :if={description != nil} :part="description">{description}</span>
-      <span :sr-only>{", " <> msg(status_key(state(status, current, value)))}</span>
     </span>
     """
 

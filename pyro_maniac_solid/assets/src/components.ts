@@ -525,6 +525,8 @@ export interface SelectOption {
   value: string;
   label: string;
   description?: string | null;
+  /** The records that the option finds (a facet count), shown apart from the label. */
+  count?: number;
 }
 
 export interface SelectProps extends InputBase {
@@ -1168,6 +1170,8 @@ export interface FilterEditorProps {
   /** The search of the relationship fields (`type: 'relationship'`). */
   search?: FilterSearch;
   error?: string | null;
+  /** The field of the condition, when the editor opens and each time the user picks another (null: none). */
+  onField?: (field: string | null) => void;
   onApply: (value: { field: string; operator: string; value: unknown }) => void;
   onCancel: () => void;
 }
@@ -1212,6 +1216,8 @@ export interface FilterBuilderProps {
 export interface SortItem {
   key: string;
   direction: 'asc' | 'desc';
+  /** Where the empty values go; none: the direction's default (last ascending, first descending). */
+  nils?: 'first' | 'last';
 }
 
 /** A sort menu: the fields, a direction for each, + Then by, and Manual order. */

@@ -4,7 +4,8 @@ defmodule BreweryWeb.Browser.FiltersBrowserTest do
   demo data (priv/repo/seeds.exs): Filter opens the condition editor in a
   popover, Apply adds a condition (a chip, and `?f[stage]=…` in the URL),
   the chip opens the editor on its condition, and the chip's Remove drops
-  it.
+  it. With `:facets`, a field's values show their counts under the rest of
+  the filter ("Fermenting (3)").
 
       mise run browsers
       npm --prefix assets run build:test
@@ -50,6 +51,31 @@ defmodule BreweryWeb.Browser.FiltersBrowserTest do
     |> Enum.find(&fun.(&1.stage))
   end
 
+  # The label of Fermenting in the editor: its facet count, without a filter.
+  defp fermenting_label(admin) do
+    count =
+      Batch
+      |> Ash.Query.filter(stage == :fermenting)
+      |> Ash.count!(actor: admin)
+
+    "Fermenting (#{count})"
+  end
+
+  test "the editor counts the values of a field under the rest of the filter",
+       %{conn: conn, admin: admin} do
+    conn
+    # A condition on the stage itself does not count: with the list on
+    # Planned, Fermenting keeps its count.
+    |> visit("/batches?f[stage]=planned")
+    |> assert_has("h1", text: "Batches")
+    |> Playwright.click_button(nil, "Filter", exact: true)
+    |> click(~s([role="option"][data-value="stage"]))
+    # The select waits for the option of that label: the count has come.
+    |> select("Value of Stage", option: fermenting_label(admin))
+    |> Playwright.click_button(nil, "Apply", exact: true)
+    |> assert_path("/batches", query_params: %{"f" => %{"stage" => "fermenting"}})
+  end
+
   test "the batches: add a condition, edit it from its chip, and remove it",
        %{conn: conn, admin: admin} do
     fermenting = first_batch(admin, &(&1 == :fermenting))
@@ -62,7 +88,8 @@ defmodule BreweryWeb.Browser.FiltersBrowserTest do
     # Add: Filter, the field, its value, Apply.
     |> Playwright.click_button(nil, "Filter", exact: true)
     |> click(~s([role="option"][data-value="stage"]))
-    |> select("Value of Stage", option: "Fermenting")
+    # `:facets`: each stage with its count, under the rest of the filter.
+    |> select("Value of Stage", option: fermenting_label(admin))
     |> Playwright.click_button(nil, "Apply", exact: true)
     |> assert_path("/batches", query_params: %{"f" => %{"stage" => "fermenting"}})
     |> assert_has("button", text: "Stage is Fermenting", exact: true)
@@ -86,7 +113,7 @@ defmodule BreweryWeb.Browser.FiltersBrowserTest do
   end
 
   test "the editor's focus: the search of the fields for a new condition, the operator for a chip",
-       %{conn: conn} do
+       %{conn: conn, admin: admin} do
     conn
     |> visit("/batches")
     |> assert_has("h1", text: "Batches")
@@ -94,7 +121,7 @@ defmodule BreweryWeb.Browser.FiltersBrowserTest do
     |> assert_has(~s(input[data-part~="search"][role="combobox"]:focus))
     |> click(~s([role="option"][data-value="stage"]))
     |> assert_has(~s(select[data-part~="operator"]:focus))
-    |> select("Value of Stage", option: "Fermenting")
+    |> select("Value of Stage", option: fermenting_label(admin))
     |> Playwright.click_button(nil, "Apply", exact: true)
     |> assert_has("button", text: "Stage is Fermenting", exact: true)
     |> Playwright.click_button(nil, "Stage is Fermenting", exact: true)

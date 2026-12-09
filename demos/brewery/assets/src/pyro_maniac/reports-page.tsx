@@ -15,7 +15,7 @@ export type ReportsPageProps = Own & Omit<ComponentProps<"div">, keyof Own | "ch
 export function ReportsPage(props: ReportsPageProps): JSX.Element {
   const rest = omit(props, "class");
   followPage("BreweryWeb.ReportsPage");
-  const aggregateL27C11 = createAggregate({
+  const aggregateL28C11 = createAggregate({
     action: "aggregateThisMonthBatches",
     resource: "Brewery.Production.Batch",
     measures: [{"columns":null,"field":"volume","kind":"sum","name":"value","rows":null},{"columns":null,"field":"volume","kind":"sum","name":"previous","read":"last_month","rows":null}],
@@ -23,8 +23,8 @@ export function ReportsPage(props: ReportsPageProps): JSX.Element {
     realtime: true,
     channel: "BreweryWeb.ReportsPage",
   });
-  const aggregateL27C11Value = () => aggregateL27C11.value("value") ?? 0;
-  const groupedL29C54 = createAggregate({
+  const aggregateL28C11Value = () => aggregateL28C11.value("value") ?? 0;
+  const groupedL30C54 = createAggregate({
     action: "aggregateReadBatches",
     resource: "Brewery.Production.Batch",
     measures: [{"columns":null,"field":"volume","kind":"sum","name":"value","period":"week","periods":8,"rows":"brew_date"}],
@@ -32,22 +32,22 @@ export function ReportsPage(props: ReportsPageProps): JSX.Element {
     realtime: true,
     channel: "BreweryWeb.ReportsPage",
   });
-  const aggregateL34C11 = createAggregate({
+  const aggregateL35C11 = createAggregate({
     action: "aggregateThisMonthBatches",
     resource: "Brewery.Production.Batch",
     measures: [{"columns":null,"field":null,"kind":"count","name":"value","rows":null},{"columns":null,"field":null,"kind":"count","name":"previous","read":"last_month","rows":null}],
     realtime: true,
     channel: "BreweryWeb.ReportsPage",
   });
-  const aggregateL34C11Value = () => Math.round(aggregateL34C11.value("value") ?? 0);
-  const groupedL36C55 = createAggregate({
+  const aggregateL35C11Value = () => Math.round(aggregateL35C11.value("value") ?? 0);
+  const groupedL37C55 = createAggregate({
     action: "aggregateReadBatches",
     resource: "Brewery.Production.Batch",
     measures: [{"columns":null,"field":null,"kind":"count","name":"value","period":"week","periods":8,"rows":"brew_date"}],
     realtime: true,
     channel: "BreweryWeb.ReportsPage",
   });
-  const aggregateL42C11 = createAggregate({
+  const aggregateL43C11 = createAggregate({
     action: "aggregateReadQualityTests",
     resource: "Brewery.Production.QualityTest",
     measures: [{"columns":null,"field":null,"kind":"count","name":"value","rows":null}],
@@ -55,8 +55,8 @@ export function ReportsPage(props: ReportsPageProps): JSX.Element {
     realtime: true,
     channel: "BreweryWeb.ReportsPage",
   });
-  const aggregateL42C11Value = () => Math.round(aggregateL42C11.value("value") ?? 0);
-  const groupedL45C53 = createAggregate({
+  const aggregateL43C11Value = () => Math.round(aggregateL43C11.value("value") ?? 0);
+  const groupedL46C53 = createAggregate({
     action: "aggregateReadQualityTests",
     resource: "Brewery.Production.QualityTest",
     measures: [{"columns":null,"field":null,"kind":"count","name":"value","period":"week","periods":8,"rows":"tested_at"}],
@@ -64,7 +64,7 @@ export function ReportsPage(props: ReportsPageProps): JSX.Element {
     realtime: true,
     channel: "BreweryWeb.ReportsPage",
   });
-  const aggregateL50C11 = createAggregate({
+  const aggregateL51C11 = createAggregate({
     action: "aggregateThisWeekQualityTests",
     resource: "Brewery.Production.QualityTest",
     measures: [{"columns":null,"field":"value","kind":"avg","name":"value","rows":null},{"columns":null,"field":"value","kind":"avg","name":"previous","read":"last_week","rows":null}],
@@ -72,8 +72,8 @@ export function ReportsPage(props: ReportsPageProps): JSX.Element {
     realtime: true,
     channel: "BreweryWeb.ReportsPage",
   });
-  const aggregateL50C11Value = () => aggregateL50C11.value("value") ?? 0;
-  const groupedL53C51 = createAggregate({
+  const aggregateL51C11Value = () => aggregateL51C11.value("value") ?? 0;
+  const groupedL54C51 = createAggregate({
     action: "aggregateReadQualityTests",
     resource: "Brewery.Production.QualityTest",
     measures: [{"columns":null,"field":"value","kind":"avg","name":"value","period":"week","periods":8,"rows":"tested_at"}],
@@ -81,7 +81,7 @@ export function ReportsPage(props: ReportsPageProps): JSX.Element {
     realtime: true,
     channel: "BreweryWeb.ReportsPage",
   });
-  const groupedL60C52 = createAggregate({
+  const groupedL61C52 = createAggregate({
     action: "aggregateReadBatches",
     resource: "Brewery.Production.Batch",
     measures: [{"columns":null,"field":"volume","kind":"sum","name":"value","period":"week","periods":16,"rows":"brew_date"}],
@@ -89,14 +89,14 @@ export function ReportsPage(props: ReportsPageProps): JSX.Element {
     realtime: true,
     channel: "BreweryWeb.ReportsPage",
   });
-  const groupedL64C46 = createAggregate({
+  const groupedL65C46 = createAggregate({
     action: "aggregateReadBatches",
     resource: "Brewery.Production.Batch",
     measures: [{"columns":null,"field":null,"kind":"count","name":"value","rows":"stage"}],
     realtime: true,
     channel: "BreweryWeb.ReportsPage",
   });
-  const groupedL68C63 = createAggregate({
+  const groupedL69C63 = createAggregate({
     action: "aggregateReadBatches",
     resource: "Brewery.Production.Batch",
     measures: [{"columns":"stage","field":"volume","kind":"sum","name":"value","rows":"recipe"}],
@@ -104,7 +104,7 @@ export function ReportsPage(props: ReportsPageProps): JSX.Element {
     realtime: true,
     channel: "BreweryWeb.ReportsPage",
   });
-  const groupedL73C13 = createAggregate({
+  const groupedL74C13 = createAggregate({
     action: "aggregateReadQualityTests",
     resource: "Brewery.Production.QualityTest",
     measures: [{"columns":null,"field":"value","kind":"min","name":"value_0","period":"week","periods":16,"rows":"tested_at"},{"columns":null,"field":"value","kind":"avg","name":"value_1","period":"week","periods":16,"rows":"tested_at"},{"columns":null,"field":"value","kind":"max","name":"value_2","period":"week","periods":16,"rows":"tested_at"}],
@@ -112,7 +112,16 @@ export function ReportsPage(props: ReportsPageProps): JSX.Element {
     realtime: true,
     channel: "BreweryWeb.ReportsPage",
   });
-  const groupedL78C13 = createAggregate({
+  const groupedL79C13 = createAggregate({
+    action: "aggregateReadQualityTests",
+    resource: "Brewery.Production.QualityTest",
+    measures: [{"columns":null,"field":null,"kind":"count","name":"value","rows":"kind"}],
+    keepEmpty: true,
+    filter: () => allOf([{ passed: { eq: false } }]),
+    realtime: true,
+    channel: "BreweryWeb.ReportsPage",
+  });
+  const groupedL84C13 = createAggregate({
     action: "aggregateReadBatches",
     resource: "Brewery.Production.Batch",
     measures: [{"columns":null,"field":"volume","kind":"sum","name":"value","rows":"tank"}],
@@ -121,21 +130,21 @@ export function ReportsPage(props: ReportsPageProps): JSX.Element {
     realtime: true,
     channel: "BreweryWeb.ReportsPage",
   });
-  const groupedL82C53 = createAggregate({
+  const groupedL88C53 = createAggregate({
     action: "aggregateReadIngredients",
     resource: "Brewery.Production.Ingredient",
     measures: [{"columns":null,"field":"stock_kg","kind":"sum","name":"value","rows":"kind"}],
     realtime: true,
     channel: "BreweryWeb.ReportsPage",
   });
-  const groupedL86C62 = createAggregate({
+  const groupedL92C62 = createAggregate({
     action: "aggregateReadShipments",
     resource: "Brewery.Production.Shipment",
     measures: [{"columns":"customer","field":null,"kind":"count","name":"value","period":"month","periods":6,"rows":"ship_date"}],
     realtime: true,
     channel: "BreweryWeb.ReportsPage",
   });
-  const groupedL90C52 = createAggregate({
+  const groupedL96C52 = createAggregate({
     action: "aggregateReadShipments",
     resource: "Brewery.Production.Shipment",
     measures: [{"columns":null,"field":null,"kind":"count","name":"value","rows":"carrier"}],
@@ -154,35 +163,38 @@ export function ReportsPage(props: ReportsPageProps): JSX.Element {
         />
       </Show></>}
       />
+      {" "}
       <DashboardGrid size="tile" framed={false} label={pyroManiacT("This month")}>
         <Metric
           label={pyroManiacT("Volume brewed this month")}
           icon="beer"
           trendLabel={pyroManiacT("vs. last month")}
-          value={aggregateL27C11.value("value")}
-          previous={aggregateL27C11.value("previous")}
-          unit={aggregateL27C11.unit("value")}
-          loading={aggregateL27C11.busy()}
+          value={aggregateL28C11.value("value")}
+          previous={aggregateL28C11.value("previous")}
+          unit={aggregateL28C11.unit("value")}
+          loading={aggregateL28C11.busy()}
           chart={<><Sparkline
           label={pyroManiacT("Volume brewed by week")}
-          data={groupedL29C54.series("value")}
-          unit={groupedL29C54.unit("value")}
+          data={groupedL30C54.series("value")}
+          unit={groupedL30C54.unit("value")}
           period={"week"}
         /></>}
         />
+        {" "}
         <Metric
           label={pyroManiacT("Batches brewed this month")}
           icon="flask"
           trendLabel={pyroManiacT("vs. last month")}
-          value={aggregateL34C11.value("value")}
-          previous={aggregateL34C11.value("previous")}
-          loading={aggregateL34C11.busy()}
+          value={aggregateL35C11.value("value")}
+          previous={aggregateL35C11.value("previous")}
+          loading={aggregateL35C11.busy()}
           chart={<><Sparkline
           label={pyroManiacT("Batches brewed by week")}
-          data={groupedL36C55.series("value")}
+          data={groupedL37C55.series("value")}
           period={"week"}
         /></>}
         />
+        {" "}
         <Metric
           label={pyroManiacT("Failed tests")}
           icon="thermometer"
@@ -190,99 +202,117 @@ export function ReportsPage(props: ReportsPageProps): JSX.Element {
           higherIsBetter={false}
           warningAt={1.0}
           href={pyroManiacHref("{\"open\":\"page\",\"params\":{},\"route\":\"/quality-tests\",\"with\":[[\"f\",\"passed\",\"eq\",false]]}")}
-          value={aggregateL42C11.value("value")}
-          loading={aggregateL42C11.busy()}
+          value={aggregateL43C11.value("value")}
+          loading={aggregateL43C11.busy()}
           chart={<><Sparkline
           label={pyroManiacT("Failed tests by week")}
-          data={groupedL45C53.series("value")}
+          data={groupedL46C53.series("value")}
           period={"week"}
         /></>}
         />
+        {" "}
         <Metric
           label={pyroManiacT("Average pH, 7 days")}
           icon="droplet"
           trendLabel={pyroManiacT("vs. the 7 before")}
-          value={aggregateL50C11.value("value")}
-          previous={aggregateL50C11.value("previous")}
-          loading={aggregateL50C11.busy()}
+          value={aggregateL51C11.value("value")}
+          previous={aggregateL51C11.value("previous")}
+          loading={aggregateL51C11.busy()}
           chart={<><Sparkline
           label={pyroManiacT("Average pH by week")}
-          data={groupedL53C51.series("value")}
+          data={groupedL54C51.series("value")}
           period={"week"}
         /></>}
         />
       </DashboardGrid>
+      {" "}
       <DashboardGrid>
         <DashboardTile title={pyroManiacT("Volume brewed by week")}>
           <LineChart
             label={pyroManiacT("Volume brewed by week")}
-            rowHeaders={groupedL60C52.rowHeaders("value")}
-            columnHeaders={groupedL60C52.measureHeaders(["value"], [pyroManiacT("Total")])}
-            cells={groupedL60C52.measureCells(["value"])}
-            unit={groupedL60C52.unit("value")}
-            loading={groupedL60C52.busy()}
+            rowHeaders={groupedL61C52.rowHeaders("value")}
+            columnHeaders={groupedL61C52.measureHeaders(["value"], [pyroManiacT("Total")])}
+            cells={groupedL61C52.measureCells(["value"])}
+            unit={groupedL61C52.unit("value")}
+            loading={groupedL61C52.busy()}
             period={"week"}
+            zero={true}
           />
         </DashboardTile>
+        {" "}
         <DashboardTile title={pyroManiacT("Batches by stage")}>
           <BarChart
             label={pyroManiacT("Batches by stage")}
-            data={groupedL64C46.series("value", "{\"href\":\"{\\\"open\\\":\\\"page\\\",\\\"params\\\":{},\\\"route\\\":\\\"/batches\\\",\\\"with\\\":[[\\\"f\\\",\\\"stage\\\",\\\"eq\\\",{\\\"$\\\":0}]]}\",\"skip\":[[\"\"],[]]}")}
-            loading={groupedL64C46.busy()}
+            data={groupedL65C46.series("value", "{\"href\":\"{\\\"open\\\":\\\"page\\\",\\\"params\\\":{},\\\"route\\\":\\\"/batches\\\",\\\"with\\\":[[\\\"f\\\",\\\"stage\\\",\\\"eq\\\",{\\\"$\\\":0}]]}\",\"skip\":[[\"\"],[]]}")}
+            loading={groupedL65C46.busy()}
           />
         </DashboardTile>
+        {" "}
         <DashboardTile title={pyroManiacT("Volume by recipe and stage")}>
           <StackedBarChart
             label={pyroManiacT("Volume by recipe and stage")}
-            rowHeaders={groupedL68C63.rowHeaders("value", "{\"href\":\"{\\\"open\\\":\\\"page\\\",\\\"params\\\":{},\\\"route\\\":\\\"/batches\\\",\\\"with\\\":[[\\\"f\\\",\\\"recipe_id\\\",\\\"eq\\\",{\\\"$\\\":0}],[\\\"f\\\",\\\"stage\\\",\\\"eq\\\",{\\\"$\\\":1}]]}\",\"skip\":[[\"\",\"other\"],[\"\"]]}")}
-            columnHeaders={groupedL68C63.columnHeaders("value", "{\"href\":\"{\\\"open\\\":\\\"page\\\",\\\"params\\\":{},\\\"route\\\":\\\"/batches\\\",\\\"with\\\":[[\\\"f\\\",\\\"recipe_id\\\",\\\"eq\\\",{\\\"$\\\":0}],[\\\"f\\\",\\\"stage\\\",\\\"eq\\\",{\\\"$\\\":1}]]}\",\"skip\":[[\"\",\"other\"],[\"\"]]}")}
-            cells={groupedL68C63.cells("value", "{\"href\":\"{\\\"open\\\":\\\"page\\\",\\\"params\\\":{},\\\"route\\\":\\\"/batches\\\",\\\"with\\\":[[\\\"f\\\",\\\"recipe_id\\\",\\\"eq\\\",{\\\"$\\\":0}],[\\\"f\\\",\\\"stage\\\",\\\"eq\\\",{\\\"$\\\":1}]]}\",\"skip\":[[\"\",\"other\"],[\"\"]]}")}
-            rowTotals={groupedL68C63.rowTotals("value")}
-            unit={groupedL68C63.unit("value")}
-            loading={groupedL68C63.busy()}
+            rowHeaders={groupedL69C63.rowHeaders("value", "{\"href\":\"{\\\"open\\\":\\\"page\\\",\\\"params\\\":{},\\\"route\\\":\\\"/batches\\\",\\\"with\\\":[[\\\"f\\\",\\\"recipe_id\\\",\\\"eq\\\",{\\\"$\\\":0}],[\\\"f\\\",\\\"stage\\\",\\\"eq\\\",{\\\"$\\\":1}]]}\",\"skip\":[[\"\",\"other\"],[\"\"]]}")}
+            columnHeaders={groupedL69C63.columnHeaders("value", "{\"href\":\"{\\\"open\\\":\\\"page\\\",\\\"params\\\":{},\\\"route\\\":\\\"/batches\\\",\\\"with\\\":[[\\\"f\\\",\\\"recipe_id\\\",\\\"eq\\\",{\\\"$\\\":0}],[\\\"f\\\",\\\"stage\\\",\\\"eq\\\",{\\\"$\\\":1}]]}\",\"skip\":[[\"\",\"other\"],[\"\"]]}")}
+            cells={groupedL69C63.cells("value", "{\"href\":\"{\\\"open\\\":\\\"page\\\",\\\"params\\\":{},\\\"route\\\":\\\"/batches\\\",\\\"with\\\":[[\\\"f\\\",\\\"recipe_id\\\",\\\"eq\\\",{\\\"$\\\":0}],[\\\"f\\\",\\\"stage\\\",\\\"eq\\\",{\\\"$\\\":1}]]}\",\"skip\":[[\"\",\"other\"],[\"\"]]}")}
+            rowTotals={groupedL69C63.rowTotals("value")}
+            unit={groupedL69C63.unit("value")}
+            loading={groupedL69C63.busy()}
           />
         </DashboardTile>
+        {" "}
         <DashboardTile title={pyroManiacT("pH by week")}>
           <LineChart
             label={pyroManiacT("Lowest, average and highest pH by week")}
-            rowHeaders={groupedL73C13.rowHeaders("value_0")}
-            columnHeaders={groupedL73C13.measureHeaders(["value_0", "value_1", "value_2"], [pyroManiacT("Lowest"), pyroManiacT("Average"), pyroManiacT("Highest")])}
-            cells={groupedL73C13.measureCells(["value_0", "value_1", "value_2"])}
-            loading={groupedL73C13.busy()}
+            rowHeaders={groupedL74C13.rowHeaders("value_0")}
+            columnHeaders={groupedL74C13.measureHeaders(["value_0", "value_1", "value_2"], [pyroManiacT("Lowest"), pyroManiacT("Average"), pyroManiacT("Highest")])}
+            cells={groupedL74C13.measureCells(["value_0", "value_1", "value_2"])}
+            loading={groupedL74C13.busy()}
             period={"week"}
           />
         </DashboardTile>
+        {" "}
+        <DashboardTile title={pyroManiacT("Failed tests by kind")}>
+          <BarChart
+            label={pyroManiacT("Failed tests by kind")}
+            data={groupedL79C13.series("value")}
+            loading={groupedL79C13.busy()}
+          />
+        </DashboardTile>
+        {" "}
         <DashboardTile title={pyroManiacT("Volume in the tanks")}>
           <BarChart
             label={pyroManiacT("Volume in the tanks")}
-            data={groupedL78C13.series("value", "{\"href\":\"{\\\"open\\\":\\\"page\\\",\\\"params\\\":{},\\\"route\\\":\\\"/batches\\\",\\\"with\\\":[[\\\"f\\\",\\\"tank_id\\\",\\\"eq\\\",{\\\"$\\\":0}]]}\",\"skip\":[[\"\",\"other\"],[]]}")}
-            unit={groupedL78C13.unit("value")}
-            loading={groupedL78C13.busy()}
+            data={groupedL84C13.series("value", "{\"href\":\"{\\\"open\\\":\\\"page\\\",\\\"params\\\":{},\\\"route\\\":\\\"/batches\\\",\\\"with\\\":[[\\\"f\\\",\\\"tank_id\\\",\\\"eq\\\",{\\\"$\\\":0}]]}\",\"skip\":[[\"\",\"other\"],[]]}")}
+            unit={groupedL84C13.unit("value")}
+            loading={groupedL84C13.busy()}
           />
         </DashboardTile>
+        {" "}
         <DashboardTile title={pyroManiacT("Stock by kind")}>
           <BarChart
             label={pyroManiacT("Stock by kind")}
             unit="kg"
-            data={groupedL82C53.series("value", "{\"href\":\"{\\\"open\\\":\\\"page\\\",\\\"params\\\":{},\\\"route\\\":\\\"/ingredients\\\",\\\"with\\\":[[\\\"f\\\",\\\"kind\\\",\\\"eq\\\",{\\\"$\\\":0}]]}\",\"skip\":[[\"\"],[]]}")}
-            loading={groupedL82C53.busy()}
+            data={groupedL88C53.series("value", "{\"href\":\"{\\\"open\\\":\\\"page\\\",\\\"params\\\":{},\\\"route\\\":\\\"/ingredients\\\",\\\"with\\\":[[\\\"f\\\",\\\"kind\\\",\\\"eq\\\",{\\\"$\\\":0}]]}\",\"skip\":[[\"\"],[]]}")}
+            loading={groupedL88C53.busy()}
           />
         </DashboardTile>
+        {" "}
         <DashboardTile title={pyroManiacT("Shipments by month")}>
           <AreaChart
             label={pyroManiacT("Shipments by month and customer")}
-            rowHeaders={groupedL86C62.rowHeaders("value")}
-            columnHeaders={groupedL86C62.columnHeaders("value")}
-            cells={groupedL86C62.cells("value")}
-            loading={groupedL86C62.busy()}
+            rowHeaders={groupedL92C62.rowHeaders("value")}
+            columnHeaders={groupedL92C62.columnHeaders("value")}
+            cells={groupedL92C62.cells("value")}
+            loading={groupedL92C62.busy()}
             period={"month"}
           />
         </DashboardTile>
+        {" "}
         <DashboardTile title={pyroManiacT("Shipments by carrier")}>
           <DonutChart
             label={pyroManiacT("Shipments by carrier")}
-            data={groupedL90C52.series("value", "{\"href\":\"{\\\"open\\\":\\\"page\\\",\\\"params\\\":{},\\\"route\\\":\\\"/shipments\\\",\\\"with\\\":[[\\\"f\\\",\\\"carrier\\\",\\\"eq\\\",{\\\"$\\\":0}]]}\",\"skip\":[[\"\"],[]]}")}
-            loading={groupedL90C52.busy()}
+            data={groupedL96C52.series("value", "{\"href\":\"{\\\"open\\\":\\\"page\\\",\\\"params\\\":{},\\\"route\\\":\\\"/shipments\\\",\\\"with\\\":[[\\\"f\\\",\\\"carrier\\\",\\\"eq\\\",{\\\"$\\\":0}]]}\",\"skip\":[[\"\"],[]]}")}
+            loading={groupedL96C52.busy()}
           />
         </DashboardTile>
       </DashboardGrid>

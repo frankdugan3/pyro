@@ -2186,6 +2186,14 @@
             "value": 0.875
           }
         },
+        "icon-tile": {
+          "$description": "The most size of the square tile of an icon that grows with the content beside it, such as a metric's.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 6
+          }
+        },
         "menu": {
           "$description": "The width of a floating menu.",
           "$type": "dimension",
@@ -4670,6 +4678,14 @@
           "$value": {
             "unit": "rem",
             "value": 0.875
+          }
+        },
+        "icon-tile": {
+          "$description": "The most size of the square tile of an icon that grows with the content beside it, such as a metric's.",
+          "$type": "dimension",
+          "$value": {
+            "unit": "rem",
+            "value": 6
           }
         },
         "menu": {

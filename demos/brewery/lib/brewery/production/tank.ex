@@ -22,12 +22,17 @@ defmodule Brewery.Production.Tank do
   pyro_maniac do
     default_label :name
 
+    # The probe of a tank records its temperature every few minutes: the
+    # pages read it when they load, and the readings send no notification
+    # (a list does not reload for each one).
     realtime do
       mode :auto
       prefix "tank"
+      except [:record_temperature]
     end
 
     expose :read do
+      aggregate? true
       loads [:*, :batches]
       filter [:*]
       sort [:*]
@@ -70,6 +75,12 @@ defmodule Brewery.Production.Tank do
       accept []
       change set_attribute(:status, :available)
       change set_attribute(:last_cleaned_on, &Date.utc_today/0)
+    end
+
+    update :record_temperature do
+      description "A reading of the tank's probe."
+      accept [:temperature_c]
+      change set_attribute(:temperature_at, &DateTime.utc_now/0)
     end
 
     # A generic action of the page (a toolbar button): the number of the
@@ -127,6 +138,16 @@ defmodule Brewery.Production.Tank do
     end
 
     attribute :last_cleaned_on, :date, public?: true
+
+    attribute :temperature_c, :decimal do
+      public? true
+      description "The last reading of the probe, in °C."
+    end
+
+    attribute :temperature_at, :utc_datetime do
+      public? true
+      description "When the probe read the temperature."
+    end
   end
 
   relationships do
@@ -145,6 +166,7 @@ defmodule Brewery.Production.Tank do
                 end
               ) do
       public? true
+      allow_nil? false
       constraints one_of: [:success, :warning, :info]
       description "The status color of the status."
     end

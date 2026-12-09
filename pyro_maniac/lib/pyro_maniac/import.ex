@@ -9,7 +9,9 @@ defmodule PyroManiac.Import do
   - `:preview` checks each row against the action (its validations and
     changes, with the actor) and creates nothing;
   - `:run` creates the rows that pass, in one `Ash.bulk_create/4`, and
-    reports the others. With `upsert: identity` (`import_upsert` of
+    reports the others. Each row succeeds or fails on its own: when the
+    data layer refuses a batch (a unique index), its rows are created one
+    by one. With `upsert: identity` (`import_upsert` of
     `expose`), a row whose identity matches a record updates that record
     with the fields of its columns (an upsert; one `Ash.bulk_create/4` for
     each set of columns that the rows fill).
@@ -119,43 +121,48 @@ defmodule PyroManiac.Import do
     {:ok, %{total: length(rows), ok: ok, errors: Enum.sort_by(errors ++ failed, & &1.row)}}
   end
 
-  defp bulk(resource, action, valid, opts) do
-    result =
-      Ash.bulk_create(
-        Enum.map(valid, &elem(&1, 1)),
-        resource,
-        action,
-        opts ++
-          [
-            return_errors?: true,
-            stop_on_error?: false,
-            return_records?: false,
-            notify?: true,
-            sorted?: true
-          ]
-      )
+  # A row that fails in the data layer (a unique index) fails the whole
+  # INSERT of its batch (each batch is a transaction), and its error does
+  # not name the row. So the rows that are not created are created again
+  # one by one: each succeeds or fails alone, and its errors are its own.
+  # Without a failure, the rows go in one bulk create.
+  defp bulk(resource, action, [{row, _input}] = valid, opts) do
+    result = bulk_create(resource, action, valid, opts)
 
     failed =
-      for error <- List.wrap(result.errors) do
-        %{row: row_of(error, valid), message: BulkRpc.error_message(error)}
-      end
+      for error <- List.wrap(result.errors),
+          do: %{row: row, message: BulkRpc.error_message(error)}
 
-    {max(length(valid) - (result.error_count || length(failed)), 0), failed}
+    {length(List.wrap(result.records)), failed}
   end
 
-  # The row of an error of the bulk create: its index in the batch, when
-  # Ash keeps it on the changeset.
-  defp row_of(error, valid) do
-    index =
-      case error do
-        %{changeset: %{context: %{bulk_create: %{index: i}}}} -> i
-        _ -> nil
-      end
+  defp bulk(resource, action, valid, opts) do
+    result = bulk_create(resource, action, valid, opts)
+    created = MapSet.new(List.wrap(result.records), & &1.__metadata__.bulk_create_index)
 
-    case index && Enum.at(valid, index) do
-      {row, _input} -> row
-      _ -> 0
-    end
+    valid
+    |> Enum.with_index()
+    |> Enum.reject(fn {_row, index} -> MapSet.member?(created, index) end)
+    |> Enum.reduce({MapSet.size(created), []}, fn {one, _index}, {ok, failed} ->
+      {one_ok, one_failed} = bulk(resource, action, [one], opts)
+      {ok + one_ok, failed ++ one_failed}
+    end)
+  end
+
+  defp bulk_create(resource, action, valid, opts) do
+    Ash.bulk_create(
+      Enum.map(valid, &elem(&1, 1)),
+      resource,
+      action,
+      opts ++
+        [
+          return_errors?: true,
+          stop_on_error?: false,
+          return_records?: true,
+          notify?: true,
+          sorted?: true
+        ]
+    )
   end
 
   defp row_input(row, names) when is_map(row) do

@@ -110,7 +110,8 @@ defmodule Pyro.Components.KanbanBoard do
         :put_down,
         :drop_target,
         :pick_up_lane,
-        :put_down_lane
+        :put_down_lane,
+        :drop_target_lane
       ]
 
     state :adding, :boolean, default: false, doc: "Whether the Add lane form shows."
@@ -146,7 +147,7 @@ defmodule Pyro.Components.KanbanBoard do
       items :card
       handle :handle
       groups :lane
-      rows(:row)
+      rows :row
       drag :item
       status :status
       emit :move_card
@@ -171,8 +172,10 @@ defmodule Pyro.Components.KanbanBoard do
 
       presence :presence do
         moving :moving_lanes
+        drops :remote_lane_drops
         pick_up :pick_up_lane
         put_down :put_down_lane
+        drop_target :drop_target_lane
         label :moving_label
       end
     end
@@ -230,6 +233,19 @@ defmodule Pyro.Components.KanbanBoard do
     prop :moving_lanes, {:list, {:map, [id: :string, user: @user]}},
       default: [],
       doc: "The lanes that other users move now, each with the user (with `presence`)."
+
+    prop :remote_lane_drops,
+         {:list,
+          {:map,
+           [
+             id: :string,
+             target: :string,
+             position: {:enum, [:before, :after]},
+             user: @user
+           ]}},
+         default: [],
+         doc:
+           "Where the lanes that other users move would drop (with `presence`): a line before or after the lane `target`."
 
     prop :moving_label, :string,
       text?: true,
@@ -392,6 +408,14 @@ defmodule Pyro.Components.KanbanBoard do
       detail: [id: :string],
       doc: "The lane picked up was put down (a drop or a cancel)."
 
+    event :drop_target_lane,
+      detail: [
+        id: :string,
+        target: {:optional, :string},
+        position: {:optional, {:enum, [:before, :after]}}
+      ],
+      doc: "The drop place of the lane picked up changed; none over no place."
+
     event :drop_target,
       detail: [
         id: :string,
@@ -414,7 +438,8 @@ defmodule Pyro.Components.KanbanBoard do
       rename_lane: :rename_lane,
       cancel_rename: :cancel_rename,
       move_lane: :move_lane,
-      lane_menu: :lane_menu
+      lane_menu: :lane_menu,
+      load_more: :load_more
 
     fragment :cards,
              ~PYRO"""
@@ -465,6 +490,8 @@ defmodule Pyro.Components.KanbanBoard do
                    type="button"
                    aria-label={card.handle_label || msg(:move, label: card.label)}
                    aria-describedby={id_of(:help)}
+                   aria-disabled={presence and Enum.any?(moving, fn mv -> mv.id == card.id end) and
+                     "true"}
                    title={msg(:drag)}
                  >
                    <Pyro.Components.Icon name="grip" size={:sm} />
@@ -643,6 +670,20 @@ defmodule Pyro.Components.KanbanBoard do
             data-remote={presence and
               Enum.any?(remote_drops, fn d -> d.group == lane.id and d.position == :last end) and
               "last"}
+            data-remote-lane={if presence and
+                                   Enum.any?(remote_lane_drops, fn d ->
+                                     d.target == lane.id and d.position == :before
+                                   end),
+                                 do: "before",
+                                 else:
+                                   if(
+                                     presence and
+                                       Enum.any?(remote_lane_drops, fn d ->
+                                         d.target == lane.id and d.position == :after
+                                       end),
+                                     do: "after",
+                                     else: nil
+                                   )}
           >
             <header :part="lane_head">
               <span
@@ -663,6 +704,8 @@ defmodule Pyro.Components.KanbanBoard do
                 type="button"
                 aria-label={msg(:move_lane, label: lane.label)}
                 aria-describedby={id_of(:help)}
+                aria-disabled={presence and Enum.any?(moving_lanes, fn mv -> mv.id == lane.id end) and
+                  "true"}
                 title={msg(:drag)}
               >
                 <Pyro.Components.Icon name="grip" size={:sm} />
@@ -1313,6 +1356,32 @@ defmodule Pyro.Components.KanbanBoard do
       outline-offset: calc(-1 * --border-width(strong));
     }
 
+    /* A card or a lane that another user moves stays where it is: no one
+       else moves it until they drop it. */
+    [part~="card"]:is([data-moving]), [part~="lane"]:is([data-moving]) > [part~="lane-head"], [part~="handle"]:is([aria-disabled="true"]), [part~="lane-handle"]:is([aria-disabled="true"]) {
+      cursor: not-allowed;
+    }
+
+    /* Another user's lane would drop before or after this lane: a line in
+       the gap beside it. */
+    [part~="lane"]:is([data-remote-lane="before"])::before, [part~="lane"]:is([data-remote-lane="after"])::after {
+      position: absolute;
+      inset-block: 0;
+      inline-size: --border-width(strong);
+      border-radius: --radius(pill);
+      background-color: --color(info, accent);
+      content: "";
+      pointer-events: none;
+    }
+
+    [part~="lane"]:is([data-remote-lane="before"])::before {
+      inset-inline-start: calc(-1 * --space(2) - --border-width(strong) / 2 - --border-width(control));
+    }
+
+    [part~="lane"]:is([data-remote-lane="after"])::after {
+      inset-inline-end: calc(-1 * --space(2) - --border-width(strong) / 2 - --border-width(control));
+    }
+
     /* The mover of a lane: in its header, before the title (the lanes
        scroll, so nothing may stick out above them). */
     [part~="lane-head"] > [part~="lane-mover"] {
@@ -1585,18 +1654,27 @@ defmodule Pyro.Components.KanbanBoard do
         no_part :mover
       end
 
-      # Another user moves a lane: Ada moves Doing.
+      # Another user moves a lane: Ada moves Doing, which would drop before
+      # To do.
       story :presence_lane do
         props label: "Brew days",
               presence: true,
               moving_label: "Moving",
               moving_lanes: [%{id: "doing", user: %{id: "u1", name: "Ada", initials: "A"}}],
+              remote_lane_drops: [
+                %{
+                  id: "doing",
+                  target: "todo",
+                  position: :before,
+                  user: %{id: "u1", name: "Ada", initials: "A"}
+                }
+              ],
               lanes: [
                 %{id: "todo", label: "To do", cards: [%{id: "c1", label: "Order malt"}]},
                 %{id: "doing", label: "Doing", cards: [%{id: "c3", label: "Mash in"}]}
               ]
 
-        handles [:move_card, :move_lane, :pick_up_lane, :put_down_lane]
+        handles [:move_card, :move_lane, :pick_up_lane, :put_down_lane, :drop_target_lane]
         text :lane_mover_initials, "A"
         text :lane_mover_label, "Moving"
       end
@@ -1857,13 +1935,49 @@ defmodule Pyro.Components.KanbanBoard do
         emitted :put_down, id: "c1"
       end
 
-      behavior "a lane's pick-up and put-down go to the caller" do
+      behavior "a lane's pick-up, drop place and put-down go to the caller" do
         story :presence_lane
         focus label: "Move lane To do"
         press " "
         emitted :pick_up_lane, id: "todo"
+        press "ArrowRight"
+        emitted :drop_target_lane, id: "todo", target: "doing", position: "after"
         press "Escape"
         emitted :put_down_lane, id: "todo"
+      end
+
+      behavior "another user's lane shows where it would drop" do
+        story :presence_lane
+        attrs part: :lane, where: [data_id: "todo"], data_remote_lane: "before"
+        attrs part: :lane, where: [data_id: "doing"], data_moving: true, data_remote_lane: nil
+      end
+
+      behavior "a lane that another user moves does not move" do
+        story :presence_lane
+        attrs label: "Move lane Doing", aria_disabled: "true"
+        focus label: "Move lane Doing"
+        press " "
+        not_emitted :pick_up_lane
+        attrs label: "Move lane Doing", aria_pressed: nil
+        press "ArrowLeft"
+        press " "
+        not_emitted :move_lane
+      end
+
+      behavior "a card that another user moves does not move, by the keyboard or the pointer" do
+        story :presence
+        attrs label: "Move Mash in", aria_disabled: "true"
+        focus label: "Move Mash in"
+        press " "
+        not_emitted :pick_up
+        press "ArrowLeft"
+        press " "
+        not_emitted :move_card
+        drag label: "Mash in", to: [label: "To do"]
+        attrs label: "Mash in", data_dragging: nil
+        drop label: "To do"
+        not_emitted :move_card
+        not_emitted :pick_up
       end
 
       behavior "with presence off, a pick-up sends nothing to the caller" do

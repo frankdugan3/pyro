@@ -18,7 +18,10 @@ defmodule PyroManiac.Template.Ash.Collab do
       that the component's `search` sends (the `people` action of the
       comment resource: its label contains the query, ignoring case, 10 at
       a time), and its `busy`; the component's `post`, `edit` and `delete` run the
-      comment actions.
+      comment actions. When the comments have files (a `has_many_attached`),
+      the component's `attach` uploads each file at once through
+      `PyroManiac.Storage.Plug` (`upload`), `pending_files` shows them, and
+      `post` attaches the uploaded ones (`PyroManiac.Storage.AttachBlobs`).
     * On another component (Timeline), `<Timeline label="Comments"
       :comments={batch} />` fills its `collection` with the comments as
       events (`id`, `date`, `label`), oldest first, and its `busy`.
@@ -26,10 +29,18 @@ defmodule PyroManiac.Template.Ash.Collab do
       `collection` with the record's activity, oldest first: its changes
       (the AshPaperTrail versions of its resource: who ran which action,
       and what changed, by the labels of the fields and of the enum
-      values) and its comments (when its resource has a comment resource,
-      or `:activity={{batch, MyApp.Comment}}` names it). The version
+      values), its files (the AshStorage attachments of its resource: "Ana
+      attached recipe.pdf" when the blob has the mark of who uploaded it,
+      `pyro_maniac_uploader` of `PyroManiac.Storage`, named by the app's
+      `actor:` resource through the RPC of its primary read; else
+      "recipe.pdf attached") and
+      its comments (when its resource has a comment resource, or
+      `:activity={{batch, MyApp.Comment}}` names it). The version
       resource is exposed (`expose :read`, through `version_extensions`
-      and a mixin) and its read loads the actor.
+      and a mixin) and its read loads the actor. The attachment resource
+      has `create_timestamp :inserted_at, public?: true` (AshStorage adds
+      no timestamp), and the `expose :read` of the record's resource loads
+      the attachments.
     * `<Notifications :notifications={{[batch: BatchPage], MyApp.Notification}} />`
       fills the component's `collection` with the user's unread
       notifications (the `unread` action, `PyroManiac.Notifications`); a
@@ -51,16 +62,44 @@ defmodule PyroManiac.Template.Ash.Collab do
               edited: {:optional, :boolean},
               deleted: {:optional, :boolean},
               mine: {:optional, :boolean},
-              reply_to: {:optional, :string}
+              reply_to: {:optional, :string},
+              attachments:
+                {:optional,
+                 {:list,
+                  {:map,
+                   [
+                     id: :string,
+                     name: :string,
+                     size: {:optional, :integer},
+                     content_type: {:optional, :string},
+                     url: {:optional, :string}
+                   ]}}}
             ]}
 
   @person {:map, [id: :string, name: :string]}
   @event {:map, [id: :string, date: :string, label: :string]}
   @notification {:map, [id: :string, text: :string, at: :string]}
 
+  @pending_file {:map,
+                 [
+                   id: :string,
+                   name: :string,
+                   size: {:optional, :integer},
+                   content_type: {:optional, :string},
+                   status: {:enum, [:uploading, :ready, :failed]}
+                 ]}
+
   @doc "The type of the state of `:comments`."
   def comments_state,
-    do: {:map, [items: {:list, @comment}, people: {:list, @person}, busy: :boolean]}
+    do:
+      {:map,
+       [
+         items: {:list, @comment},
+         people: {:list, @person},
+         typing: {:optional, :string},
+         pending_files: {:list, @pending_file},
+         busy: :boolean
+       ]}
 
   @doc "The type of the state of `:comments` on a component without a composer (Timeline)."
   def events_state, do: {:map, [items: {:list, @event}, busy: :boolean]}
@@ -96,13 +135,24 @@ defmodule PyroManiac.Template.Ash.Collab do
 
   defp fill_thread(d, node, env, te, comments, resource, prop, events) do
     with {:ok, info} <- comments_info(d, comments, resource) do
+      # Without files, the composer has no file button: nothing handles `attach`.
+      files = info.attachments != nil
+      events = if files, do: events, else: events -- ["attach", "remove_file"]
       info = Map.put(info, :events, events)
 
-      fill(d, node, env, %{te | typed: {:comments, info, te.typed}}, comments_state(), [
-        {prop, :items},
-        {"people", :people},
-        {"busy", :busy}
-      ])
+      fill(
+        d,
+        node,
+        env,
+        %{te | typed: {:comments, info, te.typed}},
+        comments_state(),
+        [
+          {prop, :items},
+          {"people", :people},
+          {"typing", :typing},
+          {"busy", :busy}
+        ] ++ if(files, do: [{"pending_files", :pending_files}], else: [])
+      )
     end
   end
 
@@ -117,8 +167,8 @@ defmodule PyroManiac.Template.Ash.Collab do
 
   @doc """
   Checks `:activity={record}` (or `{{record, CommentResource}}`): the
-  record's AshPaperTrail versions and its comments, as the events of a
-  component's `collection` (a Timeline).
+  record's AshPaperTrail versions, its AshStorage files and its comments, as
+  the events of a component's `collection` (a Timeline).
   """
   def check_activity(%Directive{value: %Expr{} = e} = d, %Component{} = node, env) do
     {record, named} =
@@ -129,9 +179,15 @@ defmodule PyroManiac.Template.Ash.Collab do
 
     with {:ok, te, resource} <- record(d, %{e | quoted: record}, env),
          {:ok, versions} <- versions_info(d, resource),
-         {:ok, comments} <- activity_comments(d, named, resource, versions),
+         {:ok, files} <- files_info(d, resource, env),
+         {:ok, comments} <- activity_comments(d, named, resource, versions || files),
          {:ok, prop} <- collection(d, node, env) do
-      info = %{resource: inspect(resource), versions: versions, comments: comments}
+      info = %{
+        resource: inspect(resource),
+        versions: versions,
+        files: files,
+        comments: comments
+      }
 
       fill(d, node, env, %{te | typed: {:activity, info, te.typed}}, events_state(), [
         {prop, :items},
@@ -148,24 +204,24 @@ defmodule PyroManiac.Template.Ash.Collab do
       )
 
   # The comments of an activity: the named comment resource, else the one of
-  # a `has_many`, else none (when the record has versions).
-  defp activity_comments(d, nil, resource, versions) do
+  # a `has_many`, else none (when the record has versions or files).
+  defp activity_comments(d, nil, resource, other) do
     case comment_resource(d, nil, resource) do
       {:ok, comments} ->
         comment_events_info(d, comments, resource)
 
-      {:error, _} when versions != nil ->
+      {:error, _} when other != nil ->
         {:ok, nil}
 
       {:error, _} ->
         error(
           d,
-          "#{Schema.short(resource)} has neither versions (AshPaperTrail) nor comments (a `has_many` to a resource with `PyroManiac.Comments`), which `:activity` shows."
+          "#{Schema.short(resource)} has no versions (AshPaperTrail), no files (AshStorage) and no comments (a `has_many` to a resource with `PyroManiac.Comments`), which `:activity` shows."
         )
     end
   end
 
-  defp activity_comments(d, named, resource, _versions) do
+  defp activity_comments(d, named, resource, _other) do
     with {:ok, comments} <- comment_resource(d, named, resource) do
       comment_events_info(d, comments, resource)
     end
@@ -283,6 +339,147 @@ defmodule PyroManiac.Template.Ash.Collab do
         do: {action.name, PyroManiac.Info.field_label(action.name)}
   end
 
+  # The files of the record (its AshStorage attachments, read through the
+  # exposed read of its resource), as events: which file, when (the
+  # attachment's `inserted_at`, which AshStorage does not add), and the
+  # blob's metadata, whose mark (`pyro_maniac_uploader`, `PyroManiac.Storage`)
+  # is the id of who attached it, named by `uploader`. Nil without
+  # attachments.
+  defp files_info(d, resource, env) do
+    case storage_attachments(resource) do
+      [] ->
+        {:ok, nil}
+
+      attachments ->
+        names = Enum.map(attachments, & &1.name)
+        attachment = Ash.Resource.Info.relationship(resource, hd(names)).destination
+
+        with :ok <- stamped(d, resource, names, attachment),
+             {:ok, rpc} <- files_read(d, resource, names) do
+          blob = Ash.Resource.Info.relationship(attachment, :blob).destination
+
+          {:ok,
+           %{
+             rpc: rpc,
+             id: Schema.client(resource, :id),
+             files:
+               for name <- names do
+                 %{
+                   field: Schema.client(resource, name),
+                   id: Schema.client(attachment, :id),
+                   at: Schema.client(attachment, :inserted_at),
+                   blob: Schema.client(attachment, :blob),
+                   name: Schema.client(blob, :filename),
+                   metadata: Schema.client(blob, :metadata)
+                 }
+               end,
+             uploader: uploader_info(env)
+           }}
+        end
+    end
+  end
+
+  # Who uploaded a file: the actor resource of the app (`actor:` of
+  # `PyroManiac.App`) read by the ids of the marks (`keys`: the mark's key
+  # as stored and as the client may format it), through an RPC read of its
+  # primary read, with the field that names the actor. Nil when the app
+  # names no actor resource or it has no RPC read: the files then show
+  # without who attached them.
+  defp uploader_info(env) do
+    with actor when actor != nil <- Map.get(env, :app) && PyroManiac.App.actor_resource(env.app),
+         rpc when is_binary(rpc) <- primary_read_rpc(actor),
+         label when label != nil <- actor_label(actor) do
+      key = "pyro_maniac_uploader"
+
+      %{
+        keys: Enum.uniq([key, Schema.client_name(key)]),
+        rpc: rpc,
+        id: Schema.client(actor, :id),
+        label: Schema.client(actor, label)
+      }
+    else
+      _ -> nil
+    end
+  end
+
+  # The RPC function of a resource's primary read in its domain's
+  # `typescript_rpc` (with or without `PyroManiac.Domain.Typescript`).
+  defp primary_read_rpc(resource) do
+    domain = Ash.Resource.Info.domain(resource)
+    read = Ash.Resource.Info.primary_action(resource, :read)
+
+    cond do
+      domain == nil or read == nil -> nil
+      rpc = Schema.rpc_function(resource, read.name) -> rpc
+      AshTypescript.Rpc in Spark.extensions(domain) -> typescript_rpc(domain, resource, read)
+      true -> nil
+    end
+  end
+
+  defp typescript_rpc(domain, resource, read) do
+    domain
+    |> AshTypescript.Rpc.Info.typescript_rpc()
+    |> Enum.filter(&(&1.resource == resource))
+    |> Enum.flat_map(& &1.rpc_actions)
+    |> Enum.find_value(&(&1.action == read.name && &1.name))
+    |> case do
+      nil -> nil
+      name -> AshTypescript.Rpc.Codegen.FunctionNames.execution(name)
+    end
+  end
+
+  defp storage_attachments(resource) do
+    info = Module.concat([AshStorage, Info])
+
+    if Code.ensure_loaded?(info) and AshStorage in Spark.extensions(resource),
+      do: info.attachments(resource),
+      else: []
+  end
+
+  defp stamped(d, resource, names, attachment) do
+    case Ash.Resource.Info.attribute(attachment, :inserted_at) do
+      %{public?: true} ->
+        :ok
+
+      %{} ->
+        error(
+          d,
+          "The files of #{Schema.short(resource)} (#{code_list(names)}) show in its activity by the time they were attached, which the client cannot read: add `public?: true` to `create_timestamp :inserted_at` of #{inspect(attachment)}."
+        )
+
+      nil ->
+        error(
+          d,
+          "The files of #{Schema.short(resource)} (#{code_list(names)}) show in its activity by the time they were attached, which AshStorage does not keep: add `create_timestamp :inserted_at, public?: true` to the attributes of #{inspect(attachment)}, and generate its migration."
+        )
+    end
+  end
+
+  defp files_read(d, resource, names) do
+    exposed = Schema.exposed(resource, :read)
+    rpc = Schema.rpc_function(resource, :read)
+    missing = if exposed, do: Enum.reject(names, &Schema.in_list?(exposed.loads, [&1]))
+
+    cond do
+      exposed == nil or rpc == nil ->
+        error(
+          d,
+          "The files of #{Schema.short(resource)} (#{code_list(names)}), which its activity shows, are read through its `read`, which has no RPC action: add `expose :read, loads: #{inspect([:* | names])}` to its `pyro_maniac` section, with `PyroManiac.Domain.Typescript` on its domain."
+        )
+
+      missing != [] ->
+        error(
+          d,
+          "The files of #{Schema.short(resource)} (#{code_list(missing)}), which its activity shows, are read through its `read`: add #{code_list(missing)} to the `loads` of its `expose :read`."
+        )
+
+      true ->
+        {:ok, rpc}
+    end
+  end
+
+  defp code_list(names), do: Enum.map_join(names, ", ", &"`#{&1}`")
+
   @doc "Checks `:notifications={{[subject: Page], NotificationResource}}`."
   def check_notifications(
         %Directive{value: %Expr{quoted: {quoted, named}} = e} = d,
@@ -372,9 +569,63 @@ defmodule PyroManiac.Template.Ash.Collab do
              edit: :edit,
              delete: :delete,
              people: :people
-           ) do
-      {:ok, %{resource: inspect(comments), parent: parent_field(comments, rel), rpc: rpcs}}
+           ),
+         {:ok, attachments} <- comment_attachments(d, comments) do
+      {:ok,
+       %{
+         resource: inspect(comments),
+         parent: parent_field(comments, rel),
+         rpc: rpcs,
+         attachments: attachments
+       }}
     end
+  end
+
+  # The files of a comment (an AshStorage `has_many_attached` of the comment
+  # resource, loaded by its `thread`): the client names of the attachment,
+  # its url, and its blob's name, size and type; the attachment's name,
+  # which an upload names, and the create's input of the uploaded blob ids
+  # (`PyroManiac.Comments` adds it). Nil without attachments.
+  defp comment_attachments(d, comments) do
+    info = Module.concat([AshStorage, Info])
+
+    found =
+      if Code.ensure_loaded?(info) and AshStorage in Spark.extensions(comments),
+        do: Enum.find(info.attachments(comments), &(&1.type == :many))
+
+    case found do
+      %{name: name} ->
+        exposed = Schema.exposed(comments, :thread)
+
+        if exposed != nil and Schema.in_list?(exposed.loads, [name]) do
+          {:ok, attachment_fields(comments, name)}
+        else
+          error(
+            d,
+            "The comments of #{Schema.short(comments)} have files (`#{name}`), which the thread shows: add `#{inspect(name)}` to the `loads` of its `expose :thread`."
+          )
+        end
+
+      _ ->
+        {:ok, nil}
+    end
+  end
+
+  defp attachment_fields(comments, name) do
+    attachment = Ash.Resource.Info.relationship(comments, name).destination
+    blob = Ash.Resource.Info.relationship(attachment, :blob).destination
+
+    %{
+      field: Schema.client(comments, name),
+      id: Schema.client(attachment, :id),
+      url: Schema.client(attachment, :url),
+      blob: Schema.client(attachment, :blob),
+      name: Schema.client(blob, :filename),
+      size: Schema.client(blob, :byte_size),
+      type: Schema.client(blob, :content_type),
+      attachment: Atom.to_string(name),
+      input: Schema.client_name(PyroManiac.Comments.blob_ids_argument(name))
+    }
   end
 
   # The comment resource of `:comments`: the one that it names, else the one

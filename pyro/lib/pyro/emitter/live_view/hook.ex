@@ -134,9 +134,14 @@ defmodule Pyro.Emitter.LiveView.Hook do
     end
   end
 
-  @doc "The attrs of the root: the hook, its props and the events that it emits."
-  def root_attrs(c, values \\ %{}) do
-    if hook?(c), do: hook_root_attrs(c, values), else: []
+  @doc """
+  The attrs of the root: the hook, its props, the events that it emits and
+  the messages that it reads (`messages_attr/2`, with the library's Gettext
+  `backend`; without one, no messages).
+  """
+  def root_attrs(c, values \\ %{}, backend \\ nil) do
+    messages = if backend, do: messages_attr(c, backend), else: []
+    if hook?(c), do: hook_root_attrs(c, values) ++ messages, else: []
   end
 
   # `values`: the Elixir of a prop that the hook reads, in place of `@prop`
@@ -191,7 +196,9 @@ defmodule Pyro.Emitter.LiveView.Hook do
 
   defp hook_script(c) do
     state_map = Map.new(c.states, &{&1.name, "s.#{Names.camel(&1.name)}"})
-    o = [props: "p", state: state_map]
+    # A message comes from the root's `data-messages` (`messages()`): `m`
+    # where `apply()` or an action reads it once, else a call.
+    o = [props: "p", state: state_map, messages: "this.messages()"]
     targets = targets(c)
     # Actions keep `this.state` and call `apply()`, even without a state.
     stateful? = c.states != [] or c.actions != []
@@ -386,7 +393,7 @@ defmodule Pyro.Emitter.LiveView.Hook do
       for {target, attrs} <- targets, {name, typed} <- attrs do
         # A property's state goes to its `data-` attribute, as on the server.
         name = if Attributes.kind(name) == :property, do: "data-" <> name, else: name
-        value = attr_value(name, typed, o)
+        value = attr_value(name, typed, Keyword.put(o, :messages, "m"))
         set = "this.attr(el, #{Jason.encode!(name)}, #{value})"
 
         # The values of a row (a loop variable) come from the element's
@@ -411,6 +418,8 @@ defmodule Pyro.Emitter.LiveView.Hook do
         after? = Enum.any?(a.steps, &match?({k, _} when k in [:focus, :select], &1))
         guards = Enum.count(a.steps, &match?({:guard, _}, &1))
         id? = Lower.find(a.steps, :id_of) != nil
+        msg? = Lower.find(a.steps, :msg) != nil
+        o = if msg?, do: Keyword.put(o, :messages, "m"), else: o
 
         {steps, _} =
           a.steps
@@ -481,6 +490,7 @@ defmodule Pyro.Emitter.LiveView.Hook do
           "  const s = this.state;"
         ] ++
           if(id?, do: ["  const id = this.el.id;"], else: []) ++
+          if(msg?, do: ["  const m = this.messages();"], else: []) ++
           if(after?, do: ["  let focus = null;"], else: []) ++
           steps ++
           closes ++
@@ -492,7 +502,7 @@ defmodule Pyro.Emitter.LiveView.Hook do
     clock = if Pyro.Format.live?(c), do: :live, else: nil
 
     ["<script :type={Phoenix.LiveView.ColocatedHook} name=\"#{name(c)}\">"] ++
-      indent(controller_js(c) ++ clock_js(clock) ++ expr_js(c), 2) ++
+      indent(controller_js(c) ++ format_js(c) ++ clock_js(clock) ++ expr_js(c), 2) ++
       ["  export default {"] ++
       indent(
         ["mounted() {"] ++
@@ -565,12 +575,14 @@ defmodule Pyro.Emitter.LiveView.Hook do
             do:
               ["apply() {", "  const p = this.props();", "  const s = this.state;"] ++
                 if(Lower.find(targets, :id_of), do: ["  const id = this.el.id;"], else: []) ++
+                if(Lower.find(targets, :msg), do: ["  const m = this.messages();"], else: []) ++
                 indent(applies, 2) ++ ["},"],
             else: []
           ) ++
           focus_helper(c) ++
           reset_helper(c) ++
           helpers(c) ++
+          messages_helper(c) ++
           restore_helper(c) ++
           context_helper(c) ++
           modal_helper(c) ++ roving_helper(c) ++ active_helper(c) ++ toggle_helper(c),
@@ -730,6 +742,125 @@ defmodule Pyro.Emitter.LiveView.Hook do
           "},"
         ]
 
+  # The messages that the hook reads (a state-driven attribute, an action,
+  # a detail): `IR.Message`s, in the component's order.
+  defp hook_messages(c) do
+    keys = for {:msg, _, {_, key, _, _}} <- Lower.find_all(hook_typed(c), :msg), do: key
+    Enum.filter(c.messages, &(&1.key in keys))
+  end
+
+  @doc """
+  The root's `data-messages`, the translations of the messages that the
+  hook reads, which the server renders in the page's locale: a text by
+  its camelCase key, its variables kept (`"Page %{page}"`), a plural's
+  texts by exact count or CLDR category, and `$locale` for a plural's
+  category. `backend` is the library's Gettext backend.
+  """
+  def messages_attr(c, backend) do
+    case hook_messages(c) do
+      [] ->
+        []
+
+      messages ->
+        locale = ~s|"$locale" => Gettext.get_locale(#{inspect(backend)})|
+        entries = Enum.map(messages, &message_entry(&1, Atom.to_string(c.name)))
+        plural? = Enum.any?(messages, & &1.plural)
+        entries = if plural?, do: entries ++ [locale], else: entries
+        ["data-messages={JSON.encode!(%{#{Enum.join(entries, ", ")}})}"]
+    end
+  end
+
+  # A message's translation in `data-messages`; each variable stays a
+  # placeholder (`page: "%{page}"`), which the hook fills.
+  defp message_entry(m, context) do
+    keep = Enum.map_join(m.variables, "", fn {name, _} -> ~s|, #{name}: "%{#{name}}"| end)
+    text = &~s|dpgettext("pyro", #{inspect(context)}, #{inspect(&1)}#{keep})|
+
+    value =
+      case m.plural do
+        nil ->
+          text.(m.text)
+
+        {_count, texts} ->
+          "%{#{Enum.map_join(texts, ", ", &~s|"#{elem(&1, 0)}" => #{text.(elem(&1, 1))}|)}}"
+      end
+
+    ~s|"#{Names.camel(m.key)}" => #{value}|
+  end
+
+  # `messages()`: the hook's messages, as `useMessages` gives Solid's: a
+  # text, or a function of the variables that fills them; a plural takes
+  # the text of the exact count, else of the count's category.
+  defp messages_helper(c) do
+    case hook_messages(c) do
+      [] ->
+        []
+
+      messages ->
+        fields = Enum.map(messages, &message_field/1)
+        variables? = Enum.any?(messages, &(&1.variables != []))
+        plural? = Enum.any?(messages, & &1.plural)
+
+        ["messages() {", "  const t = JSON.parse(this.el.dataset.messages ?? \"{}\");"] ++
+          if(variables?,
+            do: [
+              "  // A text with its variables: `%{name}` is the value of `name`.",
+              "  const fill = (text, values) => text.replace(/%\\{(\\w+)\\}/g, (all, name) => (name in values ? String(values[name]) : all));"
+            ],
+            else: []
+          ) ++
+          if(plural?,
+            do: [~S|  const rules = new Intl.PluralRules(t.$locale.replace("_", "-"));|],
+            else: []
+          ) ++
+          ["  return {"] ++ fields ++ ["  };", "},"]
+    end
+  end
+
+  # One message of `messages()`, from its translations in `t`.
+  defp message_field(%IR.Message{plural: nil, variables: []} = m),
+    do: "    #{Names.camel(m.key)}: t.#{Names.camel(m.key)},"
+
+  defp message_field(%IR.Message{plural: nil} = m) do
+    key = Names.camel(m.key)
+    "    #{key}: ({ #{message_params(m)} }) => #{message_fill(m, "t.#{key}")},"
+  end
+
+  defp message_field(%IR.Message{plural: {count, texts}} = m) do
+    key = Names.camel(m.key)
+    count = Names.camel(count)
+    {exact, categories} = Enum.split_with(texts, fn {k, _} -> Pyro.Message.exact?(k) end)
+
+    exact =
+      Enum.map_join(exact, fn {n, _} ->
+        "if (#{count} === #{n}) return #{message_fill(m, ~s|t.#{key}["#{n}"]|)}; "
+      end)
+
+    cases =
+      categories
+      |> Enum.sort_by(&(elem(&1, 0) == "other"))
+      |> Enum.map_join(" ", fn
+        {"other", _} -> "default: return #{message_fill(m, "t.#{key}.other")};"
+        {cat, _} -> "case #{Jason.encode!(cat)}: return #{message_fill(m, "t.#{key}.#{cat}")};"
+      end)
+
+    "    #{key}: ({ #{message_params(m)} }) => { #{exact}switch (rules.select(#{count})) { #{cases} } },"
+  end
+
+  defp message_params(m),
+    do: Enum.map_join(m.variables, ", ", fn {name, _} -> Names.camel(name) end)
+
+  # A translation names its variables in snake_case (`%{page_size}`).
+  defp message_fill(m, text) do
+    values =
+      Enum.map_join(m.variables, ", ", fn {name, _} ->
+        camel = Names.camel(name)
+        if Atom.to_string(name) == camel, do: camel, else: "#{name}: #{camel}"
+      end)
+
+    "fill(#{text}, { #{values} })"
+  end
+
   # An action with a step that finds a part: `focus`, `select`, `reset`,
   # or an expression that reads an input (`value_of/1`).
   defp part_steps?(a) do
@@ -818,12 +949,33 @@ defmodule Pyro.Emitter.LiveView.Hook do
             do: ["emit: (name, detail) => this.emit(name, detail)"],
             else: []
           ) ++
-          ["js: this.js()"]
+          ["js: this.js()"] ++
+          if(Pyro.Format.controller_format?(c), do: ["format: this.format()"], else: [])
 
-      ["context() {", "  return { #{Enum.join(fields, ", ")} };", "},"]
+      ["context() {", "  return { #{Enum.join(fields, ", ")} };", "},"] ++ format_helper(c)
     else
       []
     end
+  end
+
+  # `format()`: the page's formats for a controller with `format: true`, in
+  # the locale, the zone and the hour cycle of the root's `data-format`
+  # (which the server renders), as Solid's `useFormat()` gives them.
+  defp format_helper(c) do
+    if Pyro.Format.controller_format?(c),
+      do: [
+        "format() {",
+        "  return pyroFormat(JSON.parse(this.el.dataset.format ?? \"{}\"));",
+        "},"
+      ],
+      else: []
+  end
+
+  # `pyroFormat(page)`, the run time of `format()` (`Pyro.Format`).
+  defp format_js(c) do
+    if Pyro.Format.controller_format?(c),
+      do: js_lines(Pyro.Format.controller_js()),
+      else: []
   end
 
   defp indent(lines, n), do: Enum.map(lines, &(String.duplicate(" ", n) <> &1))
@@ -1115,16 +1267,33 @@ defmodule Pyro.Emitter.LiveView.Hook do
   end
 
   # The value of an attribute as the string to set, or null to remove it.
+  # An `aria-*` attribute turns only a boolean into `"true"`/`"false"`; a
+  # string (`aria-current={...}`) is set as it is, as on the server.
   defp attr_value(name, typed, o) do
     v = Lower.js_source(typed, o)
-    optional? = match?({:optional, _}, Types.type_of(typed))
+    type = Types.type_of(typed)
+    optional? = match?({:optional, _}, type)
+    bool? = Types.base(type) == :boolean
 
     case Attributes.kind(name) do
-      :boolean -> "(#{v}) ? \"\" : null"
-      :aria_bool when optional? -> "(#{v}) === undefined ? null : (#{v}) ? \"true\" : \"false\""
-      :aria_bool -> "(#{v}) ? \"true\" : \"false\""
-      :aria_true -> "(#{v}) ? \"true\" : null"
-      _ -> "(#{v}) == null || (#{v}) === false ? null : String(#{v})"
+      :boolean ->
+        "(#{v}) ? \"\" : null"
+
+      :aria_bool when bool? and optional? ->
+        "(#{v}) === undefined ? null : (#{v}) ? \"true\" : \"false\""
+
+      :aria_bool when bool? ->
+        "(#{v}) ? \"true\" : \"false\""
+
+      :aria_true when bool? ->
+        "(#{v}) ? \"true\" : null"
+
+      # A string that is never nil is the value as it is.
+      _ when type == :string ->
+        v
+
+      _ ->
+        "(#{v}) == null || (#{v}) === false ? null : String(#{v})"
     end
   end
 

@@ -149,6 +149,116 @@ defmodule Pyro.Dsl.DeclarationsTest do
     assert e.message =~ "names :spann as a event"
   end
 
+  @presence_body """
+      prop :presence, :boolean, default: false, doc: "Shows other users' drags."
+      prop :moving, {:list, {:map, [id: :string, user: {:map, [id: :string, name: :string, initials: :string]}]}}, default: [], doc: "Their items."
+      prop :remote_drops, {:list, {:map, [id: :string, start: :string, end: :string, user: {:map, [id: :string, name: :string, initials: :string]}]}}, default: [], doc: "Their drops."
+      prop :moving_label, :string, doc: "Moving."
+      event :shift, detail: [id: :string, start: :string, end: :string], doc: "Moves an item."
+      event :pick_up, detail: [id: :string], doc: "A drag starts."
+      event :put_down, detail: [id: :string], doc: "A drag ends."
+      event :drop_target, detail: [id: :string, start: {:optional, :string}, end: {:optional, :string}], doc: "A drag's place."
+  """
+
+  defp presence_range(presence) do
+    """
+    #{@presence_body}
+        range :range do
+          event :span
+          period :zoom
+
+          presence :presence do
+    #{presence}
+          end
+        end
+    """
+  end
+
+  test "a range's presence block is in the IR and the manifest" do
+    module =
+      compile(
+        presence_range("""
+              move :shift
+              moving :moving
+              drops :remote_drops
+              pick_up :pick_up
+              put_down :put_down
+              drop_target :drop_target
+              label :moving_label
+        """)
+      )
+
+    assert [
+             %Pyro.IR.Range{
+               name: :range,
+               event: :span,
+               period: :zoom,
+               presence: %{
+                 prop: :presence,
+                 move: :shift,
+                 moving: :moving,
+                 drops: :remote_drops,
+                 pick_up: :pick_up,
+                 put_down: :put_down,
+                 drop_target: :drop_target,
+                 label: :moving_label
+               }
+             }
+           ] = Info.ranges(module)
+
+    ir = Info.ir(module)
+    design = Pyro.Design.load!(@design)
+
+    lib = %Pyro.IR.Library{
+      module: Pyro.Exemplars,
+      prefix: design.prefix,
+      design: design,
+      components: [ir]
+    }
+
+    decoded = lib |> Pyro.Manifest.json() |> IO.iodata_to_binary() |> Pyro.Manifest.decode!()
+    assert hd(decoded.components).ranges == ir.ranges
+  end
+
+  @tag dsl_error: :invalid_declaration
+  test "a range's presence names its move and its props and events of the right types" do
+    e =
+      error(
+        presence_range("""
+              moving :moving
+              pick_up :pick_up
+              put_down :put_down
+        """)
+      )
+
+    assert e.message =~ "`range :range`'s `presence` needs `move`"
+
+    e =
+      error(
+        presence_range("""
+              move :shift
+              moving :moving
+              drops :moving
+              pick_up :pick_up
+              put_down :put_down
+        """)
+      )
+
+    assert e.message =~ "reads :moving as `drops`"
+
+    e =
+      error(
+        presence_range("""
+              move :pick_up
+              moving :moving
+              pick_up :pick_up
+              put_down :put_down
+        """)
+      )
+
+    assert e.message =~ "sends :pick_up with the detail `{id, start, end}`"
+  end
+
   @tag dsl_error: :invalid_declaration
   test "a list value names where it is, once" do
     e = error("    list_value :sort")

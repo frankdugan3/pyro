@@ -12,8 +12,9 @@ import { createSignal, untrack } from 'solid-js';
 import { usePyro } from './context';
 import { askConfirm } from './action';
 import { editStart, editStop, followLive, othersEditing } from './live';
-import { laneKeyOf, moveCard, NIL, type Board } from './board';
+import { laneKeyOf, lanePagesOf, moveCard, NIL, pagedLane, type Board } from './board';
 import { errorMessage, type ReadPage } from './rpc';
+import { runOnRecord, type RecordRunner } from './change';
 import { toast } from './pyro';
 import { englishMessages, type MessageKey } from './messages';
 import type { Query } from './query';
@@ -27,6 +28,20 @@ const pad = (n: number): string => String(n).padStart(2, '0');
 /** The ISO day of a date, in the browser's time zone. */
 export function isoDay(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** The ISO day of a date in a time zone (the page's); the browser's if the zone is unknown. */
+export function zoneDay(date: Date, zone: string | undefined): string {
+  try {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(date)
+        .map((part) => [part.type, part.value]),
+    );
+    return `${parts.year}-${parts.month}-${parts.day}`;
+  } catch {
+    return isoDay(date);
+  }
 }
 
 /** The ISO day `n` days after `day`. */
@@ -47,17 +62,19 @@ export function createDays(options: RangeOptions, today: () => string = () => is
     options.window ? { start: addDays(first, -28), end: addDays(first, 56) } : undefined,
   );
   const [loaded, setLoaded] = createSignal<DayRange | undefined>(undefined);
-  const [views, setViews] = createSignal<Record<string, unknown>>({
-    ...(options.period !== undefined ? { period: options.period } : {}),
-    ...(options.date ? { [options.date]: first } : {}),
-  });
+  // The date view follows today (the page's, whose time zone may come
+  // after the read starts) until the user picks a date.
+  const [views, setViews] = createSignal<Record<string, unknown>>(
+    options.period !== undefined ? { period: options.period } : {},
+  );
 
   return {
     wanted,
     setWanted: (days: DayRange) => setWanted((current) => (current && current.start === days.start && current.end === days.end ? current : days)),
     loaded,
     setLoaded: (days: DayRange) => setLoaded(() => days),
-    view: (name: string): any => views()[name === 'zoom' ? 'period' : name] ?? views()[name],
+    view: (name: string): any =>
+      views()[name === 'zoom' ? 'period' : name] ?? views()[name] ?? (options.date && name === options.date ? today() : undefined),
     setView: (name: string, value: unknown) => {
       if (value === undefined) return;
       setViews((current) => ({ ...current, [name === 'zoom' ? 'period' : name]: value }));
@@ -65,23 +82,109 @@ export function createDays(options: RangeOptions, today: () => string = () => is
   };
 }
 
+/** A user who drags an item of a time axis, as Calendar and Gantt show them. */
+interface ItemMover {
+  id: string;
+  name: string;
+  initials: string;
+}
+
+/**
+ * The drags of other users on a time axis (`presence`: the edit topic of
+ * the action of the component's move): the items that they drag and where
+ * each would go; and the user's own steps.
+ */
+export function createItemPresence(resource: string | undefined, presence: RangeOptions['presence']) {
+  if (presence && resource) followLive(presence.channel, { resource, edits: true });
+  const others = () => (presence && resource ? othersEditing(resource, presence.action) : []);
+  const userOf = (u: ItemMover): ItemMover => ({ id: u.id, name: u.name, initials: u.initials });
+
+  return {
+    moving: (): { id: string; user: ItemMover }[] => others().flatMap((u) => u.ids.map((id) => ({ id, user: userOf(u) }))),
+    drops: (): { id: string; start: string; end: string; user: ItemMover }[] =>
+      others().flatMap((u) => {
+        const id = u.ids[0];
+        const drop = u.drop;
+        return id && drop?.start && drop.end ? [{ id, start: drop.start, end: drop.end, user: userOf(u) }] : [];
+      }),
+    pickUp: (detail: { id: string }) => {
+      if (presence && resource) editStart(presence.channel, resource, presence.action, [detail.id]);
+    },
+    putDown: () => {
+      if (presence && resource) editStop(presence.channel, resource, presence.action);
+    },
+    dropTarget: (detail: { id: string; start?: string | null; end?: string | null }) => {
+      if (!presence || !resource) return;
+      const drop = detail.start && detail.end ? { start: detail.start, end: detail.end } : null;
+      editStart(presence.channel, resource, presence.action, [detail.id], drop);
+    },
+  };
+}
+
+/** The offset of `zone` from UTC at the instant `ms`, in minutes. */
+function zoneOffset(ms: number, zone: string): number {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+      .formatToParts(new Date(ms))
+      .map((p) => [p.type, Number(p.value)]),
+  );
+  const wall = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+  return Math.round((wall - Math.floor(ms / 1000) * 1000) / 60000);
+}
+
+/**
+ * The first instant of an ISO day in `zone`, as an ISO date-time with the
+ * zone's offset (`2027-01-03T00:00:00+01:00`); where midnight is skipped,
+ * the first time after it.
+ */
+export function dayStart(day: string, zone: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const midnight = Date.UTC(y, m - 1, d);
+  let where = zone;
+  let offset = 0;
+  try {
+    offset = zoneOffset(midnight, where);
+  } catch {
+    where = 'UTC';
+  }
+  let at = midnight - offset * 60000;
+  const after = zoneOffset(at, where);
+  if (after !== offset && zoneOffset(midnight - after * 60000, where) === after) at = midnight - after * 60000;
+  const local = zoneOffset(at, where);
+  const sign = local < 0 ? '-' : '+';
+  const abs = Math.abs(local);
+  return `${new Date(at + local * 60000).toISOString().slice(0, 19)}${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
+}
+
 /**
  * The filter of the rows of some days: one field in the days, or a start
- * and an end that overlap them (a row without an end is its start day).
+ * and an end that overlap them (a row without an end is its start day). A
+ * date-time field (`datetimes`) is bounded by the instants of the days in
+ * `zone` (the page's): from the first day's start to before the start of
+ * the day after the last.
  */
-export function rangeFilter(days: DayRange, options: Pick<RangeOptions, 'start' | 'end'>): unknown {
+export function rangeFilter(
+  days: DayRange,
+  options: Pick<RangeOptions, 'start' | 'end' | 'datetimes'>,
+  zone: string = new Intl.DateTimeFormat().resolvedOptions().timeZone,
+): unknown {
   const { start, end } = options;
-  if (!end) return { and: [{ [start]: { greaterThanOrEqual: days.start } }, { [start]: { lessThanOrEqual: days.end } }] };
+  const timed = (field: string) => options.datetimes?.includes(field) ?? false;
+  const from = (field: string) => ({ [field]: { greaterThanOrEqual: timed(field) ? dayStart(days.start, zone) : days.start } });
+  const until = (field: string) =>
+    timed(field) ? { [field]: { lessThan: dayStart(addDays(days.end, 1), zone) } } : { [field]: { lessThanOrEqual: days.end } };
+  if (!end) return { and: [from(start), until(start)] };
   return {
-    and: [
-      { [start]: { lessThanOrEqual: days.end } },
-      {
-        or: [
-          { [end]: { greaterThanOrEqual: days.start } },
-          { and: [{ [end]: { isNil: true } }, { [start]: { greaterThanOrEqual: days.start } }] },
-        ],
-      },
-    ],
+    and: [until(start), { or: [from(end), { and: [{ [end]: { isNil: true } }, from(start)] }] }],
   };
 }
 
@@ -191,6 +294,12 @@ interface RunCalls {
   run(name: string | null, args: { input?: Record<string, unknown>; identity?: unknown; fields?: any }): Promise<any>;
 }
 
+/** What runs a move: the read's calls when they run actions (a stand-in), else the provider's. */
+function recordRunner(calls: object, pyro: ReturnType<typeof usePyro> | undefined): RecordRunner | null {
+  const given = 'run' in calls ? (calls as RecordRunner['calls']) : pyro?.calls;
+  return given ? { calls: given, m: pyro?.m ?? englishMessages.m } : null;
+}
+
 const rankOf = (row: Row, rank: string): string | null => {
   const value = row[rank];
   return value === null || value === undefined ? null : String(value);
@@ -219,6 +328,11 @@ export function createLanes<T>(
   query: Query<ReadPage<T>>,
   loading: () => boolean,
   calls: object,
+  more?: {
+    loading: (lane: string) => boolean;
+    /** The values of the companion's lanes when they come (dynamic lanes): the read of a board page by page waits for them. */
+    lanes?: (values: unknown[]) => void;
+  },
 ) {
   const pyro = usePyro();
   const m = (key: MessageKey) => (pyro?.m ?? englishMessages.m)(key);
@@ -233,9 +347,11 @@ export function createLanes<T>(
   const [editing, setEditing] = createSignal<string | null>(null);
 
   const loadLanes = () => {
-    if (!options.dynamic || !pyro?.companion) return;
+    if (!options.dynamic) return;
+    if (!pyro?.companion) return more?.lanes?.([]);
     void pyro.companion.lanes(options.resource).then(
       (data) => {
+        more?.lanes?.(data.lanes.map((l) => l.value));
         setKnown(
           data.lanes.map((l) => ({
             key: laneKeyOf(l.value),
@@ -249,7 +365,10 @@ export function createLanes<T>(
         setCanCreate(Boolean(data.canCreate));
         setLaneOrder(null);
       },
-      () => setKnown([]),
+      () => {
+        more?.lanes?.([]);
+        setKnown([]);
+      },
     );
   };
   loadLanes();
@@ -328,9 +447,11 @@ export function createLanes<T>(
       order.unshift({ key: NIL, value: null, label: m('noLane') });
     }
     let board: Board = {};
+    const pages = lanePagesOf(query.data());
     for (const lane of order) {
       const results = rows.filter((row) => laneKeyOf(row[options.field]) === lane.key).sort(byRank(options.rank));
-      board[lane.key] = { results, count: results.length, hasMore: false };
+      const page = pages?.[lane.key];
+      board[lane.key] = page ? pagedLane(results, page, fields) : { results, count: results.length, hasMore: false };
     }
     for (const move of pending()) {
       board = moveCard(board, move.id, move.lane, move.target ?? null, move.position, move.value, fields);
@@ -339,11 +460,11 @@ export function createLanes<T>(
       id: lane.key,
       label: lane.label,
       decoration: lane.decoration,
-      count: board[lane.key]?.count ?? 0,
+      count: board[lane.key]?.count ?? board[lane.key]?.results.length ?? 0,
       ...(lane.limit !== undefined ? { limit: lane.limit } : {}),
       cards: (board[lane.key]?.results ?? []) as unknown as T[],
-      hasMore: false,
-      loading: loading(),
+      hasMore: board[lane.key]?.hasMore ?? false,
+      loading: loading() || (more?.loading(lane.key) ?? false),
       ...(manage ? { menu: menuOf(lane), editing: editing() === lane.key, movable: lane.key !== NIL && Boolean(manage.move && lane.can?.move) } : {}),
     }));
   };
@@ -396,48 +517,29 @@ export function createLanes<T>(
     setPending((list) => [...list, { ...detail, lane, value, ...rowMove, serial }]);
     const done = () => setPending((list) => list.filter((p) => p.serial !== serial));
 
-    const runner: RunCalls | undefined = 'run' in calls ? (calls as RunCalls) : pyro?.calls;
+    const runner = recordRunner(calls, pyro);
     if (!runner) return done();
-    void runner
-      .run(options.move.rpc, {
-        identity: detail.id,
-        input: {
-          [options.field]: value,
-          [options.move.target]: detail.target ?? null,
-          [options.move.placement]: detail.position,
-          ...(swim && 'rowValue' in rowMove ? { [swim.field]: rowMove.rowValue } : {}),
-        },
-        fields: ['id', options.field, options.rank, ...(swim ? [swim.field] : [])],
-      })
-      .then(
-        (result: { success: boolean; data?: Row; errors?: any[] }) => {
-          if (result.success && result.data) {
-            const saved = result.data;
-            query.mutate((page) =>
-              page && {
-                ...page,
-                results: page.results.map((r) =>
-                  String((r as Row).id) === detail.id
-                    ? ({
-                        ...(r as Row),
-                        [options.field]: saved[options.field] ?? undefined,
-                        [options.rank]: saved[options.rank],
-                        ...(swim ? { [swim.field]: saved[swim.field] ?? undefined } : {}),
-                      } as T)
-                    : r,
-                ),
-              },
-            );
-          } else {
-            toast({ decoration: 'danger', message: result.errors?.length ? errorMessage(result.errors[0]) : m('moveFailed') });
-          }
-          done();
-        },
-        () => {
-          toast({ decoration: 'danger', message: m('moveFailed') });
-          done();
-        },
-      );
+    const input = {
+      [options.field]: value,
+      [options.move.target]: detail.target ?? null,
+      [options.move.placement]: detail.position,
+      ...(swim && 'rowValue' in rowMove ? { [swim.field]: rowMove.rowValue } : {}),
+    };
+    // The answer (the lane, the rank, the version) goes to the reads of the
+    // resource; the order of the move shows until then.
+    void runOnRecord(runner, {
+      resource: options.resource,
+      rpc: options.move.rpc,
+      kind: 'update',
+      id: detail.id,
+      input,
+      prediction: { inputs: { [options.field]: options.field, ...(swim ? { [swim.field]: swim.field } : {}) } },
+      answer: [options.field, options.rank, ...(swim ? [swim.field] : [])],
+      version: options.move.version ?? null,
+      read: options.move.read ?? null,
+      failed: m('moveFailed'),
+      refresh: false,
+    }).then(done, done);
   };
 
   // Presence: the moves of other users (the edit topic of the move action),
@@ -455,7 +557,7 @@ export function createLanes<T>(
       ? othersEditing(options.resource, presence.action).flatMap((u) => {
           const drop = u.drop;
           const id = u.ids[0];
-          if (!drop || !id) return [];
+          if (!drop || !id || !drop.lane || !drop.position) return [];
           return [
             {
               id,
@@ -494,6 +596,24 @@ export function createLanes<T>(
 
   const putDownLane = () => {
     if (manage && lanePresence) editStop(manage.channel, manage.resource, lanePresence.action);
+  };
+
+  // Where the lanes that other users move would drop: before or after a lane.
+  const remoteLaneDrops = (): { id: string; target: string; position: 'before' | 'after'; user: Mover }[] =>
+    manage && lanePresence
+      ? othersEditing(manage.resource, lanePresence.action).flatMap((u) => {
+          const drop = u.drop;
+          const id = u.ids[0];
+          if (!drop || !id || !drop.target || (drop.position !== 'before' && drop.position !== 'after')) return [];
+          return [{ id, target: drop.target, position: drop.position, user: userOf(u) }];
+        })
+      : [];
+
+  const laneDropTarget = (detail: { id: string; target?: string | null; position?: string | null }) => {
+    if (!manage || !lanePresence || detail.id === NIL) return;
+    const drop =
+      detail.target && (detail.position === 'before' || detail.position === 'after') ? { target: detail.target, position: detail.position } : null;
+    editStart(manage.channel, manage.resource, lanePresence.action, [detail.id], drop);
   };
 
   const dropTarget = (detail: { id: string; target?: string | null; position?: string | null; group?: string | null; row?: string | null }) => {
@@ -569,6 +689,8 @@ export function createLanes<T>(
     movingLanes,
     pickUpLane,
     putDownLane,
+    remoteLaneDrops,
+    laneDropTarget,
     canCreate,
     canMoveLanes: () => Boolean(manage?.move) && known().some((l) => l.can?.move),
     addLane,
@@ -659,38 +781,20 @@ export function createTree<T>(options: TreeOptions, query: Query<ReadPage<T>>, c
     // A move inside a closed item opens it, so the item shows where it went.
     if (detail.position === 'inside' && detail.target) toggle({ id: detail.target, expanded: true });
     const done = () => setPending((list) => list.filter((p) => p.serial !== serial));
-    const runner: RunCalls | undefined = 'run' in calls ? (calls as RunCalls) : pyro?.calls;
+    const runner = recordRunner(calls, pyro);
     if (!runner) return done();
-    void runner
-      .run(options.move.rpc, {
-        identity: detail.id,
-        input: { [options.move.target]: detail.target ?? null, [options.move.placement]: detail.position },
-        fields: ['id', options.parent, options.rank],
-      })
-      .then(
-        (result: { success: boolean; data?: Row; errors?: any[] }) => {
-          if (result.success && result.data) {
-            const saved = result.data;
-            query.mutate((page) =>
-              page && {
-                ...page,
-                results: page.results.map((r) =>
-                  String((r as Row).id) === detail.id
-                    ? ({ ...(r as Row), [options.parent]: saved[options.parent] ?? undefined, [options.rank]: saved[options.rank] } as T)
-                    : r,
-                ),
-              },
-            );
-          } else {
-            toast({ decoration: 'danger', message: result.errors?.length ? errorMessage(result.errors[0]) : m('moveFailed') });
-          }
-          done();
-        },
-        () => {
-          toast({ decoration: 'danger', message: m('moveFailed') });
-          done();
-        },
-      );
+    void runOnRecord(runner, {
+      resource: options.resource,
+      rpc: options.move.rpc,
+      kind: 'update',
+      id: detail.id,
+      input: { [options.move.target]: detail.target ?? null, [options.move.placement]: detail.position },
+      answer: [options.parent, options.rank],
+      version: options.move.version ?? null,
+      read: options.move.read ?? null,
+      failed: m('moveFailed'),
+      refresh: false,
+    }).then(done, done);
   };
 
   return { items, toggle, move };

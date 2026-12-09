@@ -7,7 +7,8 @@ defmodule Pyro.Studio.Plans.Blocks do
   `%{index:, kind:, first:, last:, source:, html:, ...}`: its line range in
   the file (1-based, inclusive), its source text and its HTML. A heading
   also has `level` and `id`; a question (`Pyro.Studio.Plans.Question`) has
-  `question` and `answer`.
+  `question` and `answer`. The kinds are `:heading`, `:question`, `:table`
+  (a GFM table, which the reader edits as a grid) and `:block` (the rest).
 
   `replace/3` swaps a block's lines for new source, and an empty source
   deletes the block (and one blank line next to it). When the file changed
@@ -53,6 +54,9 @@ defmodule Pyro.Studio.Plans.Blocks do
     {html, id, seen} = unique_id(render.(block.source), seen)
     {Map.merge(block, %{kind: :heading, level: level, id: id, html: html}), seen}
   end
+
+  defp describe(%MDEx.Table{}, block, render, seen),
+    do: {Map.merge(block, %{kind: :table, html: render.(block.source)}), seen}
 
   defp describe(node, block, render, seen) do
     if Question.question?(node) do

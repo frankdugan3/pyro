@@ -239,6 +239,7 @@ defmodule Pyro.Template.Parser do
 
   defp tag(%{format: true} = state) do
     start = pos(state)
+    before = state.rest
     {name, state} = state |> advance("<") |> read_name()
     {attrs, closed, state} = attrs(state, [])
 
@@ -247,10 +248,16 @@ defmodule Pyro.Template.Parser do
         do: {[], state},
         else: nodes(state, %{name: name, pos: start})
 
+    # `:no-format`: the formatter writes the element as it is written.
+    raw =
+      if Enum.any?(attrs, &(&1.name == ":no-format")),
+        do: binary_part(before, 0, byte_size(before) - byte_size(state.rest))
+
     {%Element{
        tag: name,
        attrs: attrs,
        children: children,
+       raw: raw,
        self_closing: closed,
        line: file_line(state, start),
        column: file_col(state, start)
@@ -602,6 +609,13 @@ defmodule Pyro.Template.Parser do
              "`:sr-only` takes no value or a boolean: `<span :sr-only>`, `:sr-only={hidden}`."
            )}
 
+        # `<pre :no-format>`: the content keeps its whitespace as written.
+        {":no-format", true} ->
+          {Map.put(d, :no_format, at), plain, state}
+
+        {":no-format", _} ->
+          {d, plain, error_at(state, at, "`:no-format` takes no value: `<pre :no-format>`.")}
+
         {":on-" <> event, %Expr{} = e} ->
           {%{d | on: d.on ++ [{event, e}]}, plain, state}
 
@@ -632,7 +646,7 @@ defmodule Pyro.Template.Parser do
      error_at(
        state,
        a,
-       "`#{name}` is not a Pyro attribute. They are `:if`, `:else`, `:for`, `:key`, `:let`, `:part`, `:concept`, `:tag`, `:keep`, `:sr-only` and `:on-<event>`#{extension_names(state.extensions)}."
+       "`#{name}` is not a Pyro attribute. They are `:if`, `:else`, `:for`, `:key`, `:let`, `:part`, `:concept`, `:tag`, `:keep`, `:sr-only`, `:no-format` and `:on-<event>`#{extension_names(state.extensions)}."
      )}
   end
 
@@ -755,6 +769,7 @@ defmodule Pyro.Template.Parser do
   # `:sr-only` is the `data-pyro-sr-only` attribute, first on the element.
   defp apply_directives(%Element{} = node, d, state) do
     attrs = if d[:sr_only], do: [d.sr_only | node.attrs], else: node.attrs
+    state = if d[:no_format], do: no_format_content(node.children, state), else: state
 
     {%{
        node
@@ -763,6 +778,7 @@ defmodule Pyro.Template.Parser do
          concept: d[:concept],
          dynamic_tag: d[:tag],
          keep: Map.get(d, :keep, []),
+         no_format: Map.has_key?(d, :no_format),
          on: d.on,
          attrs: attrs
      }, state}
@@ -791,22 +807,57 @@ defmodule Pyro.Template.Parser do
           ),
         else: state
 
+    state =
+      if d[:no_format],
+        do:
+          error_at(
+            state,
+            d.no_format,
+            "`:no-format` goes on an element, not on a nested component: put it on an element around it, or in it."
+          ),
+        else: state
+
     {%{node | part: d[:part], on: d.on}, state}
   end
 
   defp apply_directives(node, d, state) do
     bad =
-      Enum.filter([:part, :concept, :sr_only, :tag], &Map.has_key?(d, &1)) ++
+      Enum.filter([:part, :concept, :sr_only, :no_format, :tag], &Map.has_key?(d, &1)) ++
         if(d.on != [], do: [:on], else: [])
 
     state =
       case bad do
         [] -> state
         [:sr_only | _] -> error_at(state, node, "`:sr-only` goes on an element.")
+        [:no_format | _] -> error_at(state, d.no_format, "`:no-format` goes on an element.")
         [first | _] -> error_at(state, node, "`:#{first}` goes on an element or a component.")
       end
 
     {node, state}
+  end
+
+  # The content of a `:no-format` element: LiveView lays out the content of
+  # a nested component and a slot's fallback on lines of their own, which
+  # would add whitespace, so they have none there.
+  defp no_format_content(nodes, state) do
+    Pyro.Template.reduce(nodes, state, fn
+      %Component{children: c, slots: s} = n, state when c != [] or s != [] ->
+        error_at(
+          state,
+          n,
+          "In a `:no-format` element, a nested component takes no content: put it outside the element, or give it its content in props."
+        )
+
+      %Slot{children: [_ | _]} = n, state ->
+        error_at(
+          state,
+          n,
+          "In a `:no-format` element, a `<:slot>` has no fallback: put the fallback outside the element."
+        )
+
+      _node, state ->
+        state
+    end)
   end
 
   defp wrap(node, d, start, state) do

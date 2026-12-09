@@ -287,11 +287,14 @@ defmodule Pyro.Component.Dsl do
     `rename_lane:` renames one (`lane`, `name`; a lane's `editing` shows its
     input), `cancel_rename:` leaves the name, `move_lane:` moves one before
     or after another, and `lane_menu:` is an item of a lane's menu (`lane`,
-    `item`; each lane's `menu` lists the items).
+    `item`; each lane's `menu` lists the items). `load_more:` is the event
+    that asks for more records of a lane (`lane`), when a lane has more
+    than it shows.
     """,
     examples: [
       "lanes :lanes, event: :move_card",
       "lanes :lanes, event: :move_card, rows: :rows",
+      "lanes :lanes, event: :move_card, load_more: :load_more",
       "lanes :lanes, event: :move_card, rows: :rows, add_row: :add_row, row_search: :row_search, row_options: :row_options",
       "lanes :lanes, event: :move_card, add_lane: :add_lane, rename_lane: :rename_lane, cancel_rename: :cancel_rename, move_lane: :move_lane, lane_menu: :lane_menu"
     ],
@@ -308,7 +311,89 @@ defmodule Pyro.Component.Dsl do
       rename_lane: [type: :atom, doc: "The event that renames a lane."],
       cancel_rename: [type: :atom, doc: "The event that leaves a lane's name unchanged."],
       move_lane: [type: :atom, doc: "The event that moves a lane before or after another."],
-      lane_menu: [type: :atom, doc: "The event of an item of a lane's menu."]
+      lane_menu: [type: :atom, doc: "The event of an item of a lane's menu."],
+      load_more: [type: :atom, doc: "The event that asks for more records of a lane (`lane`)."]
+    ]
+  }
+
+  @presence %Entity{
+    name: :presence,
+    describe: """
+    Inside a `reorder` or a `range`: the component supports showing other
+    users' moves and sending its own. Its name is the boolean prop that
+    turns it on; off (the prop's default, false), the component sends
+    nothing and the template shows nothing. The app owns the presence (its
+    channel, its key): it turns the events into presence updates and
+    passes back the other users only.
+
+    A reorder's items move by its `emit`, and their drops are lines between
+    items; a range's items move by `move` (the event of a moved item, whose
+    action carries the moves), and their drops are a new start and end.
+    """,
+    examples: [
+      """
+      presence :presence do
+        moving :moving
+        drops :remote_drops
+        pick_up :pick_up
+        put_down :put_down
+        drop_target :drop_target
+        label :moving_label
+      end
+      """,
+      """
+      presence :presence do
+        move :move
+        moving :moving
+        drops :remote_drops
+        pick_up :pick_up
+        put_down :put_down
+        drop_target :drop_target
+        label :moving_label
+      end
+      """
+    ],
+    target: D.Presence,
+    args: [:prop],
+    schema: [
+      prop: [
+        type: :atom,
+        required: true,
+        doc: "The boolean prop (default false) that turns presence on."
+      ],
+      move: [
+        type: :atom,
+        doc:
+          "In a `range`, required: the event `{id, start, end}` that moves an item; its action carries the moves. Not in a `reorder`, whose items move by its `emit`."
+      ],
+      moving: [
+        type: :atom,
+        doc:
+          "Required. The prop of the items that other users hold, `[%{id, user}]` with `user: %{id, name, initials}`."
+      ],
+      drops: [
+        type: :atom,
+        doc:
+          "The prop of where their items would drop. In a `reorder`, `[%{id, target, position, group, user}]` (`group` with `groups`): a line before or after `target`, or at the end of `group`. In a `range`, `[%{id, start, end, user}]`: the new start and end."
+      ],
+      pick_up: [
+        type: :atom,
+        doc: "Required. The event `{id}`, sent while on, when a move starts."
+      ],
+      put_down: [
+        type: :atom,
+        doc: "Required. The event `{id}`, sent when a move ends (a drop or a cancel)."
+      ],
+      drop_target: [
+        type: :atom,
+        doc:
+          "The event sent when the drop place changes (not on every pointer move): in a `reorder`, `{id, target, position}` (and `group` with `groups`); in a `range`, `{id, start, end}`."
+      ],
+      label: [
+        type: :atom,
+        doc:
+          "A string prop: the text beside the mover's initials on an item that another user moves (\"Moving\"). Nil or empty shows the initials only."
+      ]
     ]
   }
 
@@ -317,16 +402,37 @@ defmodule Pyro.Component.Dsl do
     describe: """
     The component shows a range of dates: the name is the prop that holds
     the shown range (or the day it shows around, when there is no range
-    prop). `event:` asks for another range, `period:` is the prop of the
-    range's span or scale (`:day`, `:week`, `:month`), and `date:` the
+    prop). `event` asks for another range, `period` is the prop of the
+    range's span or scale (`:day`, `:week`, `:month`), and `date` the
     prop of the day it shows (a calendar's), which the caller keeps.
+
+    The moves of other users: a `presence` block, as a `reorder`'s, with
+    the `move` event of an item.
     """,
     examples: [
       "range :range, event: :range, period: :zoom",
-      "range :range, event: :range, period: :period, date: :date"
+      "range :range, event: :range, period: :period, date: :date",
+      """
+      range :range do
+        event :range
+        period :zoom
+
+        presence :presence do
+          move :move
+          moving :moving
+          drops :remote_drops
+          pick_up :pick_up
+          put_down :put_down
+          drop_target :drop_target
+          label :moving_label
+        end
+      end
+      """
     ],
     target: D.Range,
     args: [:name],
+    entities: [presence: [@presence]],
+    singleton_entity_keys: [:presence],
     schema: [
       name: [type: :atom, required: true, doc: "The prop of the shown range or day."],
       event: [type: :atom, doc: "The event that asks for another range."],
@@ -353,7 +459,7 @@ defmodule Pyro.Component.Dsl do
   @fragment %Entity{
     name: :fragment,
     describe:
-      "Template nodes that render where `<.name />` names them. A fragment reads the props of its component, and its own `args`, which each call passes (`<.group node={child} />`); a fragment may render itself.",
+      "Template nodes that render where `<.name />` names them. A fragment reads the props of its component, and its own `args`, which each call passes (`<.group node={child} />`); a fragment may render itself. A fragment may render in several places: its parts are one part each wherever it renders, as an element's in a `:for`.",
     examples: [
       ~s(fragment :content, ~PYRO"<span :part=\\"label\\">{label}</span>"),
       ~s(fragment :group, ~PYRO"<li>{node.label}</li>", args: [node: {:map, [label: :string]}])
@@ -610,14 +716,14 @@ defmodule Pyro.Component.Dsl do
       frame: [
         type: :string,
         doc:
-          "The element that Studio renders around the component, for a member whose root must sit in a parent: `\"ul\"`, `\"ol\"` or `\"menu\"`, around an `<li>` root. The previews, the conformance checks, axe and the behavior specs see the component in it. No frame when not set."
+          "The element that Studio renders around the component, for a member whose root must sit in a parent: `\"ul\"`, `\"ol\"` or `\"menu\"`, around an `<li>` root, or `\"listbox\"` (a `<div role=\"listbox\">`) around an option. The previews, the conformance checks, axe and the behavior specs see the component in it. No frame when not set."
       ],
       props: [type: :keyword_list, default: [], doc: "Prop values."],
       slots: [
         type: :keyword_list,
         default: [],
         doc:
-          "Slot content: a string, `{:lorem, words}`, or a list of strings and components (`{Module, props}` or `{Module, props, slots}`). In a slot with an argument, `{:arg, :field}` (or `{:arg, [:path, :to]}`) reads it, as text or as a prop."
+          "Slot content: a string, `{:lorem, words}`, or a list of strings and components (`{Module, props}`, `{Module, props, slots}`, or `{Module, props, slots, handles: [:run]}` for a component whose events the story handles, for its `handled?/1`). In a slot with an argument, `{:arg, :field}` (or `{:arg, [:path, :to]}`) reads it, as text or as a prop."
       ]
     ]
   }
@@ -892,10 +998,16 @@ defmodule Pyro.Component.Dsl do
     names. A controller with `props:` or `emits:` gets a context, `{ props,
     emit, js }`, as the last value that each function takes. One without
     them gets `{ js }` when it imports its type (`import type { Context } from
-    "./<name>.context"`). Solid imports
+    "./<name>.context"`). With `format: true`, the context also has
+    `format`, the page's formats (its locale, time zone and hour cycle):
+    Solid's `useFormat()`, and in LiveView what the server writes on the
+    root (`data-format`). Solid imports
     the module; LiveView runs it in the component's colocated hook.
     """,
-    examples: [~s(controller "popover.ts", props: [:open], emits: [:close])],
+    examples: [
+      ~s(controller "popover.ts", props: [:open], emits: [:close]),
+      ~s(controller "gantt.ts", emits: [:move], format: true)
+    ],
     target: D.Controller,
     args: [:path],
     schema: [
@@ -909,67 +1021,12 @@ defmodule Pyro.Component.Dsl do
         type: {:list, :atom},
         default: [],
         doc: "The events that the controller emits with `context.emit(name, detail)`."
-      ]
-    ]
-  }
-
-  @presence %Entity{
-    name: :presence,
-    describe: """
-    Inside a `reorder`: the component supports showing other users' moves
-    and sending its own. Its name is the boolean prop that turns it on;
-    off (the prop's default, false), the component sends nothing and the
-    template shows nothing. The app owns the presence (its channel, its
-    key): it turns the events into presence updates and passes back the
-    other users only.
-    """,
-    examples: [
-      """
-      presence :presence do
-        moving :moving
-        drops :remote_drops
-        pick_up :pick_up
-        put_down :put_down
-        drop_target :drop_target
-        label :moving_label
-      end
-      """
-    ],
-    target: D.Presence,
-    args: [:prop],
-    schema: [
-      prop: [
-        type: :atom,
-        required: true,
-        doc: "The boolean prop (default false) that turns presence on."
       ],
-      moving: [
-        type: :atom,
+      format: [
+        type: :boolean,
+        default: false,
         doc:
-          "Required. The prop of the items that other users hold, `[%{id, user}]` with `user: %{id, name, initials}`."
-      ],
-      drops: [
-        type: :atom,
-        doc:
-          "The prop of where their items would drop, `[%{id, target, position, group, user}]` (`group` with `groups`): a line before or after `target`, or at the end of `group`."
-      ],
-      pick_up: [
-        type: :atom,
-        doc: "Required. The event `{id}`, sent while on, when a move starts."
-      ],
-      put_down: [
-        type: :atom,
-        doc: "Required. The event `{id}`, sent when a move ends (a drop or a cancel)."
-      ],
-      drop_target: [
-        type: :atom,
-        doc:
-          "The event `{id, target, position}` (and `group` with `groups`), sent when the drop place changes (not on every pointer move)."
-      ],
-      label: [
-        type: :atom,
-        doc:
-          "A string prop: the text beside the mover's initials on an item that another user moves (\"Moving\"). Nil or empty shows the initials only."
+          "When true, the context has `format`, the page's formats: `datetimeRange(from, to, options, zone)`, `locale()` and `localZone()`, in the page's locale, time zone and hour cycle."
       ]
     ]
   }
@@ -1758,7 +1815,7 @@ defmodule Pyro.Component.Dsl do
     entities: [@story, @matrix]
   }
 
-  @target_doc "The element: `part: :toggle`, `root: true`, `text: \"Edit\"` (the innermost element with the text), a family member by its value, such as `tab: \"batches\"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, \"saved\"}`, alone (its root) or with its `part:`."
+  @target_doc "The element: `part: :toggle` (the first such part, or with `where: [data_day: \"2026-11-12\"]` the first with these attributes), `root: true`, `text: \"Edit\"` (the innermost element with the text), `label: \"Next\"` (by its `aria-label`), a family member by its value, such as `tab: \"batches\"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, \"saved\"}`, alone (its root) or with its `part:`."
 
   @step_focus %Entity{
     name: :focus,
@@ -1789,6 +1846,50 @@ defmodule Pyro.Component.Dsl do
     args: [:target],
     auto_set_fields: [kind: :hover],
     schema: [target: [type: :keyword_list, required: true, doc: @target_doc]]
+  }
+
+  @step_drag %Entity{
+    name: :drag,
+    describe: """
+    Presses the mouse on an element and moves it, in small steps, to the
+    element `to:` (its center, or the point `at: {x, y}` of it, as
+    fractions of its width and height), and keeps the button down: the
+    next steps see the drag, such as the place it would drop. `drop` ends
+    it.
+    """,
+    examples: [
+      ~s(drag text: "Mash in", to: [label: "November 19, 2026, no events"]),
+      ~s(drag part: :event, to: [part: :hours], at: {0.5, 0.25})
+    ],
+    target: D.Step,
+    args: [:target],
+    auto_set_fields: [kind: :drag],
+    schema: [
+      target: [
+        type: :keyword_list,
+        required: true,
+        doc: "The element, then `to:` (an element) and maybe `at:`."
+      ]
+    ]
+  }
+
+  @step_drop %Entity{
+    name: :drop,
+    describe: """
+    Moves the mouse of a `drag` to an element (its center, or the point
+    `at: {x, y}` of it, as fractions of its width and height) and releases
+    the button there.
+    """,
+    examples: [
+      ~s(drop label: "November 19, 2026, no events"),
+      ~s(drop part: :hours, at: {0.5, 0.25})
+    ],
+    target: D.Step,
+    args: [:target],
+    auto_set_fields: [kind: :drop],
+    schema: [
+      target: [type: :keyword_list, required: true, doc: "The element, then maybe `at:`."]
+    ]
   }
 
   @step_wait %Entity{
@@ -1909,6 +2010,28 @@ defmodule Pyro.Component.Dsl do
     schema: [target: [type: :keyword_list, required: true, doc: @target_doc]]
   }
 
+  @step_in_view %Entity{
+    name: :in_view,
+    describe:
+      "The element is on the screen and on top: its center and the start of it (in the writing direction) are in the viewport, not clipped by a box around it and not covered, such as by a sticky header.",
+    examples: [~s(in_view part: :bar_label)],
+    target: D.Step,
+    args: [:target],
+    auto_set_fields: [kind: :in_view],
+    schema: [target: [type: :keyword_list, required: true, doc: @target_doc]]
+  }
+
+  @step_selection %Entity{
+    name: :selection,
+    describe:
+      "The page's selected text is this, such as `\"\"` (nothing selected) during or after a drag.",
+    examples: [~s(selection "")],
+    target: D.Step,
+    args: [:key],
+    auto_set_fields: [kind: :selection],
+    schema: [key: [type: :string, required: true, doc: "The selected text."]]
+  }
+
   @step_set_props %Entity{
     name: :set_props,
     describe: """
@@ -1961,6 +2084,8 @@ defmodule Pyro.Component.Dsl do
         @step_focus,
         @step_click,
         @step_hover,
+        @step_drag,
+        @step_drop,
         @step_wait,
         @step_press,
         @step_focused,
@@ -1972,7 +2097,9 @@ defmodule Pyro.Component.Dsl do
         @step_open,
         @step_closed,
         @step_visible,
-        @step_not_visible
+        @step_not_visible,
+        @step_in_view,
+        @step_selection
       ]
     ],
     schema: [

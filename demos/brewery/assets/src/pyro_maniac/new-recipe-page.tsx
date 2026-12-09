@@ -22,7 +22,7 @@ export function NewRecipePage(props: NewRecipePageProps): JSX.Element {
     kind: "create",
     name: "Recipe",
     key: "BreweryWeb.NewRecipePage:formL20C13",
-    fields: { "name": {"kind":"string","label":"Name","name":"name","required":true}, "style": {"default":"ipa","kind":"enum","label":"Style","name":"style","options":[{"label":"Ipa","value":"ipa"},{"label":"Hazy ipa","value":"hazy_ipa"},{"label":"Pale ale","value":"pale_ale"},{"label":"Pilsner","value":"pilsner"},{"label":"Lager","value":"lager"},{"label":"Stout","value":"stout"},{"label":"Porter","value":"porter"},{"label":"Wheat","value":"wheat"},{"label":"Saison","value":"saison"},{"label":"Sour","value":"sour"}],"required":false}, "targetAbv": {"kind":"decimal","label":"Target abv","name":"target_abv","required":false}, "targetOg": {"kind":"decimal","label":"Target og","name":"target_og","required":false}, "targetFg": {"kind":"decimal","label":"Target fg","name":"target_fg","required":false}, "ibu": {"kind":"integer","label":"Ibu","name":"ibu","required":false}, "srm": {"kind":"integer","label":"Srm","name":"srm","required":false}, "batchSizeL": {"kind":"decimal","label":"Batch size l","name":"batch_size_l","required":false}, "description": {"kind":"text","label":"Description","name":"description","required":false}, "tastingNotes": {"kind":"string","label":"Tasting notes","name":"tasting_notes","required":false} },
+    fields: { "name": {"kind":"string","label":"Name","name":"name","required":true}, "style": {"default":"ipa","kind":"enum","label":"Style","name":"style","options":[{"label":"IPA","value":"ipa"},{"label":"Hazy IPA","value":"hazy_ipa"},{"label":"Pale ale","value":"pale_ale"},{"label":"Pilsner","value":"pilsner"},{"label":"Lager","value":"lager"},{"label":"Stout","value":"stout"},{"label":"Porter","value":"porter"},{"label":"Wheat","value":"wheat"},{"label":"Saison","value":"saison"},{"label":"Sour","value":"sour"}],"required":false}, "targetAbv": {"kind":"decimal","label":"Target abv","name":"target_abv","required":false}, "targetOg": {"kind":"decimal","label":"Target og","name":"target_og","required":false}, "targetFg": {"kind":"decimal","label":"Target fg","name":"target_fg","required":false}, "ibu": {"kind":"integer","label":"Ibu","name":"ibu","required":false}, "srm": {"kind":"integer","label":"Srm","name":"srm","required":false}, "batchSizeL": {"kind":"decimal","label":"Batch size l","name":"batch_size_l","required":false}, "description": {"kind":"text","label":"Description","name":"description","required":false}, "tastingNotes": {"kind":"string","label":"Tasting notes","name":"tasting_notes","required":false} },
     draft: "guard",
   });
   const form = lazyForm(formL20C13, undefined);
@@ -30,9 +30,12 @@ export function NewRecipePage(props: NewRecipePageProps): JSX.Element {
   return (
     <div {...rest} class={["pyro-new-recipe-page", props.class]}>
       <PageHeader title={pyroManiacT("New recipe")} />
-      <form onSubmit={pyroField(form, "onSubmit", "")}>
+      {" "}
+      <form onSubmit={pyroField(form, "onSubmit", "")} ref={pyroField(form, "shortcut", "")}>
         {pyroField(form, "notice", "")}
+        {" "}
         <NewRecipeSteps form={form} />
+        {" "}
         <Show when={pyroField(form, "submittable", "")}>
           <Button type="submit" variant="solid">{pyroManiacT("Save the recipe")}</Button>
         </Show>

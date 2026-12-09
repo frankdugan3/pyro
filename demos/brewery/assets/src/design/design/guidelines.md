@@ -139,6 +139,7 @@ The sizes of controls, icons, avatars, floating panels and form tracks. The dens
 - `--size(icon-sm)`: A small icon, in small controls and badges. (`0.875rem`)
 - `--size(icon)`: The size of an icon next to text. (`1.125rem`)
 - `--size(icon-lg)`: A large icon, such as the art of an empty state. (`1.5rem`)
+- `--size(icon-tile)`: The most size of the square tile of an icon that grows with the content beside it, such as a metric's. (`6rem`)
 - `--size(avatar-sm)`: A small avatar, in a list or a table row. (`1.5rem`)
 - `--size(avatar)`: The size of an avatar. (`2rem`)
 - `--size(menu)`: The width of a floating menu. (`14rem`)
@@ -262,6 +263,7 @@ The names that `icon` props take. An unknown name is a compile error.
 - `more`:
 - `more-vertical`:
 - `package`:
+- `paperclip`:
 - `plus`:
 - `refresh`:
 - `rows-2`:

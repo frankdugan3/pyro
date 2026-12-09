@@ -17,6 +17,10 @@ defmodule Pyro.Components.FileInput do
     target, and LiveView does the rest (`accept` and `multiple` come from
     `allow_upload/3`). In Solid, the zone sends `change` with the `File`
     objects, which you keep.
+
+    In a LiveView form, `field={@form[:photo]}` fills the id, the name and,
+    once the user has used the field, its errors, as for the other inputs;
+    pass `upload` as well for a LiveView upload.
     """
 
     prop :label, :string, text?: true, required?: true, doc: "The label of the zone."
@@ -59,6 +63,7 @@ defmodule Pyro.Components.FileInput do
 
     announce :refused
     field on: :control, frame: Pyro.Components.Field, describe: :browse
+    form_field name: :name, errors: :errors
 
     template ~PYRO"""
     <div>

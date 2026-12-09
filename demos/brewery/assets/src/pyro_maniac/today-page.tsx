@@ -83,10 +83,10 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
     realtime: true,
     channel: "BreweryWeb.TodayPage",
   });
-  const readL63C13 = createRead<{ id: string; batchNumber: string; stage: "planned" | "brewing" | "fermenting" | "conditioning" | "packaging" | "complete" | "dumped"; packageDate?: string; stageTone: "success" | "danger" | "neutral" | "warning"; label: string }>({
+  const readL63C13 = createRead<{ id: string; batchNumber: string; stage: "planned" | "brewing" | "fermenting" | "conditioning" | "packaging" | "complete" | "dumped"; packageDate?: string; version: number; stageTone: "success" | "danger" | "neutral" | "warning"; label: string }>({
     action: "batchLate",
     resource: "Brewery.Production.Batch",
-    fields: ["id", "batchNumber", "stage", "stageTone", "packageDate"],
+    fields: ["id", "batchNumber", "stage", "stageTone", "packageDate", "version"],
     labels: {"$":"batchNumber"},
     sort: () => sortInput(["packageDate"]),
     page: () => ({ limit: 5 }),
@@ -96,10 +96,10 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
     channel: "BreweryWeb.TodayPage",
   });
   const readL63C13State = () => readL63C13;
-  const readL80C13 = createRead<{ id: string; batchNumber: string; stage: "planned" | "brewing" | "fermenting" | "conditioning" | "packaging" | "complete" | "dumped"; stageTone: "success" | "danger" | "neutral" | "warning"; label: string }>({
+  const readL80C13 = createRead<{ id: string; batchNumber: string; stage: "planned" | "brewing" | "fermenting" | "conditioning" | "packaging" | "complete" | "dumped"; version: number; stageTone: "success" | "danger" | "neutral" | "warning"; label: string }>({
     action: "listBatches",
     resource: "Brewery.Production.Batch",
-    fields: ["id", "batchNumber", "stage", "stageTone"],
+    fields: ["id", "batchNumber", "stage", "stageTone", "version"],
     labels: {"$":"batchNumber"},
     filter: () => allOf([{ stage: { in: ["brewing", "fermenting", "conditioning", "packaging"] } }]),
     sort: () => sortInput(["brewDate"]),
@@ -150,6 +150,7 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
         />
       </Show></>}
       />
+      {" "}
       <DashboardGrid size="tile" framed={false} label={pyroManiacT("The numbers of the day")}>
         <Metric
           label={pyroManiacT("Late batches")}
@@ -162,6 +163,7 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
           value={aggregateL32C11.value("value")}
           loading={aggregateL32C11.busy()}
         />
+        {" "}
         <Metric
           label={pyroManiacT("In production")}
           icon="flask"
@@ -169,6 +171,7 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
           value={aggregateL34C11.value("value")}
           loading={aggregateL34C11.busy()}
         />
+        {" "}
         <Metric
           label={pyroManiacT("Volume in the tanks")}
           icon="tank"
@@ -176,6 +179,7 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
           unit={aggregateL37C11.unit("value")}
           loading={aggregateL37C11.busy()}
         />
+        {" "}
         <Metric
           label={pyroManiacT("Volume brewed this month")}
           icon="beer"
@@ -185,7 +189,9 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
           unit={aggregateL39C11.unit("value")}
           loading={aggregateL39C11.busy()}
         />
+        {" "}
         <Metric label={pyroManiacT("Tanks ready")} icon="check-circle" value={callL40C57Value()} />
+        {" "}
         <Metric
           label={pyroManiacT("Tests failed, 7 days")}
           icon="thermometer"
@@ -200,6 +206,7 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
           loading={aggregateL44C11.busy()}
         />
       </DashboardGrid>
+      {" "}
       <DashboardGrid>
         <DashboardTile title={pyroManiacT("Batches by brewer and stage")} span="row">
           <PivotTable
@@ -214,6 +221,7 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
             loading={groupedL51C13.busy()}
           />
         </DashboardTile>
+        {" "}
         <DashboardTile title={pyroManiacT("Volume by stage")}>
           <BarChart
             label={pyroManiacT("Volume by stage")}
@@ -222,6 +230,7 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
             loading={groupedL56C13.busy()}
           />
         </DashboardTile>
+        {" "}
         <DashboardTile
           title={pyroManiacT("Late")}
           actions={<><Link
@@ -230,9 +239,11 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
           {pyroManiacT("View all")}
         </Link></>}
         >
+          {" "}
           <Show when={aggregateL32C11Value() === 0}>
             <p data-part="none">{pyroManiacT("No late batches.")}</p>
           </Show>
+          {" "}
           <Show when={aggregateL32C11Value() !== 0}>
             <DataTable
               label={pyroManiacT("Late batches")}
@@ -247,6 +258,7 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
             />
           </Show>
         </DashboardTile>
+        {" "}
         <DashboardTile
           title={pyroManiacT("In production")}
           actions={<><Link
@@ -255,6 +267,7 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
           {pyroManiacT("View all")}
         </Link></>}
         >
+          {" "}
           <DataTable
             label={pyroManiacT("Batches in production")}
             rows={readL80C13.rows}
@@ -263,6 +276,7 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
           >
             {b.batchNumber}
           </Link>
+          {" "}
           <Show when={pyroManiacPresent("BreweryWeb.TodayPage", "Brewery.Production.Batch", b.id)}>
             <AvatarStack
               users={pyroManiacPresence("BreweryWeb.TodayPage", "Brewery.Production.Batch", b.id).users}
@@ -273,6 +287,7 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
           </Badge></> }]}
           />
         </DashboardTile>
+        {" "}
         <DashboardTile
           title={pyroManiacT("Latest quality tests")}
           actions={<><Link
@@ -281,6 +296,7 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
           {pyroManiacT("View all")}
         </Link></>}
         >
+          {" "}
           <DataTable
             label={pyroManiacT("Latest quality tests")}
             rows={readL94C13.rows}
@@ -289,6 +305,7 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
           >
             {t.batch.batchNumber}
           </Link>
+          {" "}
           <Show when={pyroManiacPresent("BreweryWeb.TodayPage", "Brewery.Production.Batch", t.batch.id)}>
             <AvatarStack
               users={pyroManiacPresence("BreweryWeb.TodayPage", "Brewery.Production.Batch", t.batch.id).users}
@@ -297,6 +314,7 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
           </Show></> }, { id: "kind", label: pyroManiacT("Test"), children: (t) => <>{fn.text(t.kind, "enum", ["gravity", "Gravity", "ph", "pH", "abv", "ABV", "sensory", "Sensory", "micro", "Microbiology"])}</> }, { id: "passed", label: pyroManiacT("Result"), children: (t) => <><Badge variant={t.passed ? "success" : "danger"}>{t.passed ? "Passed" : "Failed"}</Badge></> }]}
           />
         </DashboardTile>
+        {" "}
         <DashboardTile title={pyroManiacT("Batches brewed by week")}>
           <LineChart
             label={pyroManiacT("Batches brewed by week")}
@@ -305,8 +323,10 @@ export function TodayPage(props: TodayPageProps): JSX.Element {
             cells={groupedL106C53.measureCells(["value"])}
             loading={groupedL106C53.busy()}
             period={"week"}
+            zero={true}
           />
         </DashboardTile>
+        {" "}
         <DashboardTile title={pyroManiacT("Volume in the tanks")}>
           <BarChart
             label={pyroManiacT("Volume in the tanks")}

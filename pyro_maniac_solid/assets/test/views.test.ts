@@ -1,6 +1,6 @@
 import { createRoot, flush } from 'solid-js';
 import { describe, expect, it } from 'vitest';
-import { addDays, createDays, createGroups, itemsOf, rangeFilter } from '../src/views';
+import { addDays, createDays, createGroups, dayStart, itemsOf, rangeFilter, zoneDay } from '../src/views';
 import type { RangeOptions } from '../src/read';
 
 const range: RangeOptions = {
@@ -14,6 +14,13 @@ describe('views', () => {
   it('adds days across a month', () => {
     expect(addDays('2026-01-30', 3)).toBe('2026-02-02');
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+  });
+
+  it("today is the page's day, in its time zone", () => {
+    // 00:30 in Berlin is still the day before in New York.
+    const instant = new Date('2026-12-08T23:30:00Z');
+    expect(zoneDay(instant, 'Europe/Berlin')).toBe('2026-12-09');
+    expect(zoneDay(instant, 'America/New_York')).toBe('2026-12-08');
   });
 
   it('one field: the rows of the days', () => {
@@ -34,6 +41,41 @@ describe('views', () => {
         },
       ],
     });
+  });
+
+  it('a date-time field: from the first day to before the day after the last, in the zone', () => {
+    const days = { start: '2026-12-28', end: '2027-01-03' };
+    expect(rangeFilter(days, { start: 'startsAt', end: null, datetimes: ['startsAt'] }, 'UTC')).toEqual({
+      and: [{ startsAt: { greaterThanOrEqual: '2026-12-28T00:00:00+00:00' } }, { startsAt: { lessThan: '2027-01-04T00:00:00+00:00' } }],
+    });
+    expect(rangeFilter(days, { start: 'startsAt', end: null, datetimes: ['startsAt'] }, 'Europe/Berlin')).toEqual({
+      and: [{ startsAt: { greaterThanOrEqual: '2026-12-28T00:00:00+01:00' } }, { startsAt: { lessThan: '2027-01-04T00:00:00+01:00' } }],
+    });
+  });
+
+  it('a start and an end that are date-times, in a zone west of UTC', () => {
+    expect(
+      rangeFilter({ start: '2026-07-01', end: '2026-07-31' }, { start: 'startsAt', end: 'endsAt', datetimes: ['startsAt', 'endsAt'] }, 'America/New_York'),
+    ).toEqual({
+      and: [
+        { startsAt: { lessThan: '2026-08-01T00:00:00-04:00' } },
+        {
+          or: [
+            { endsAt: { greaterThanOrEqual: '2026-07-01T00:00:00-04:00' } },
+            { and: [{ endsAt: { isNil: true } }, { startsAt: { greaterThanOrEqual: '2026-07-01T00:00:00-04:00' } }] },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("a day's start across a change of the offset, and where midnight is skipped", () => {
+    expect(dayStart('2026-03-29', 'Europe/Berlin')).toBe('2026-03-29T00:00:00+01:00');
+    expect(dayStart('2026-03-30', 'Europe/Berlin')).toBe('2026-03-30T00:00:00+02:00');
+    expect(dayStart('2026-03-31', 'Asia/Kolkata')).toBe('2026-03-31T00:00:00+05:30');
+    // Santiago skips from 00:00 to 01:00 on the first Sunday of September.
+    expect(dayStart('2026-09-06', 'America/Santiago')).toBe('2026-09-06T01:00:00-03:00');
+    expect(dayStart('2026-01-01', 'Not/AZone')).toBe('2026-01-01T00:00:00+00:00');
   });
 
   it('the items: their days and title, without the rows that have no start', () => {

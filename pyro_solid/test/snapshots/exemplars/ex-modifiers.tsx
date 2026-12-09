@@ -57,6 +57,7 @@ export function ExModifiers(props: ExModifiersProps): JSX.Element {
         aria-label="Search"
         onInput={(e) => { const detail = { text: e.currentTarget.value }; clearTimeout(searchInputRate); searchInputRate = setTimeout(() => p.onSearch?.(detail), 200); }}
       />
+      {" "}
       <button
         data-part="refresh"
         type="button"
@@ -64,11 +65,13 @@ export function ExModifiers(props: ExModifiersProps): JSX.Element {
       >
         Refresh
       </button>
+      {" "}
       <ul data-part="list">
         <For each={p.items} keyed={(item) => item.id}>
           {(item) => (
             <li data-part="item">
               {item().label}
+              {" "}
               <button
                 data-part="raise"
                 type="button"
@@ -77,6 +80,7 @@ export function ExModifiers(props: ExModifiersProps): JSX.Element {
               >
                 Raise
               </button>
+              {" "}
               <button
                 data-part="remove"
                 type="button"

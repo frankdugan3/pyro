@@ -27,6 +27,7 @@ export function ExNested(props: ExNestedProps): JSX.Element {
   return (
     <div {...rest} class={["pyro-ex-nested", p.class]}>
       <ExLeaf data-part="leaf" size={p.size} text="fixed" />
+      {" "}
       <Show when={p.note !== undefined && { note: p.note }}>
         {(given) => (
           <ExLeaf data-part="note" text={given().note} />

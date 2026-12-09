@@ -3,7 +3,7 @@
 // open and close of the popovers is the browser's (the popover API, which
 // jsdom lacks): these tests cover what the components render and send.
 import { describe, expect, test, vi } from 'vitest';
-import { render, fireEvent } from './support/render';
+import { render, fireEvent, text } from './support/render';
 import { createSignal, flush } from 'solid-js';
 import { Button, Icon, IconButton, LiveRegion, Menu, MenuItem, Popover, Section, Spinner } from '@pyro/solid';
 
@@ -35,7 +35,7 @@ describe('generated Pyro components', () => {
     ));
     const root = container.querySelector<HTMLButtonElement>('button.pyro-button')!;
     expect(root.getAttribute('data-variant')).toBe('ghost');
-    expect(root.textContent).toBe('Save');
+    expect(text(root)).toBe('Save');
     fireEvent.click(root);
     expect(pressed).toBe(1);
   });
@@ -62,7 +62,7 @@ describe('Icon', () => {
 describe('Spinner, LiveRegion', () => {
   test('a spinner with a label is a status', () => {
     const { container } = render(() => <Spinner label="Loading" />);
-    expect(container.querySelector('[role="status"]')!.textContent).toBe('Loading');
+    expect(text(container.querySelector('[role="status"]')!)).toBe('Loading');
   });
 
   test('a spinner without a label is decorative', () => {
@@ -80,7 +80,7 @@ describe('Spinner, LiveRegion', () => {
     expect(region.getAttribute('aria-atomic')).toBe('true');
     setMessage('4 results');
     flush();
-    expect(region.textContent).toBe('4 results');
+    expect(text(region)).toBe('4 results');
 
     const assertive = render(() => <LiveRegion message="Too large" politeness="assertive" />);
     expect(assertive.container.querySelector('[aria-live]')!.getAttribute('role')).toBe('alert');
@@ -91,9 +91,9 @@ describe('Button', () => {
   test('label, icon and shortcut', () => {
     const { container } = render(() => <Button label="Search" icon="search" shortcut="⌘K" variant="outline" />);
     const button = container.querySelector('button')!;
-    expect(button.textContent).toContain('Search');
+    expect(text(button)).toContain('Search');
     expect(button.querySelector('[data-part="icon"] .pyro-icon')!.getAttribute('data-icon')).toBe('search');
-    expect(button.querySelector('kbd')!.textContent).toBe('⌘K');
+    expect(text(button.querySelector('kbd')!)).toBe('⌘K');
     expect(button.hasAttribute('aria-pressed')).toBe(false);
     expect(button.hasAttribute('aria-expanded')).toBe(false);
   });
@@ -140,8 +140,8 @@ describe('Button', () => {
       </>
     ));
     const [a, b] = Array.from(container.querySelectorAll('button'));
-    expect(a.textContent).toBe('Slotted');
-    expect(b.textContent).toBe('Save');
+    expect(text(a)).toBe('Slotted');
+    expect(text(b)).toBe('Save');
   });
 });
 
@@ -199,7 +199,7 @@ describe('Menu', () => {
     expect(trigger.getAttribute('popovertarget')).toBe(menu.id);
 
     const menuItems = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]'));
-    expect(menuItems.map((i) => i.textContent?.trim())).toEqual(['Edit', 'Duplicate', 'Archive', 'Delete']);
+    expect(menuItems.map((i) => text(i)?.trim())).toEqual(['Edit', 'Duplicate', 'Archive', 'Delete']);
     // The arrow keys move the focus in the open menu (a popover, which the
     // browser shows; jsdom does not focus into a closed one).
     expect(menu.getAttribute('aria-orientation')).toBe('vertical');
@@ -223,7 +223,7 @@ describe('Menu', () => {
     ));
     const link = container.querySelector<HTMLAnchorElement>('a[role="menuitem"]')!;
     expect(link.getAttribute('href')).toBe('#docs');
-    expect(container.querySelector('[data-part~="trigger"]')!.textContent).toContain('Export');
+    expect(text(container.querySelector('[data-part~="trigger"]')!)).toContain('Export');
     fireEvent.click(link);
     expect(onSelect).not.toHaveBeenCalled();
   });

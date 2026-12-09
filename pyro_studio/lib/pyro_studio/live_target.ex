@@ -218,7 +218,7 @@ defmodule Pyro.Studio.LiveTarget do
     end
   end
 
-  defp call(stories, component, props, slots, handles \\ [], uploads \\ []) do
+  defp call(stories, component, props, slots, handles, uploads \\ []) do
     case component["targets"]["live_view"] do
       %{"module" => module, "function" => function} ->
         types = Map.new(component["props"] || [], &{&1["name"], &1["type"]})
@@ -302,11 +302,17 @@ defmodule Pyro.Studio.LiveTarget do
   end
 
   @doc """
-  `html` in a story's frame: `<ul>html</ul>` for `"ul"`. Only the frames of
+  `html` in a story's frame: `<ul>html</ul>` for `"ul"`, a
+  `<div role="listbox">` for `"listbox"`. Only the frames of
   `Pyro.IR.Story.frames/0`; no frame for nil or another value.
   """
   def framed(html, frame) do
-    if frame in Pyro.IR.Story.frames(), do: "<#{frame}>#{html}</#{frame}>", else: html
+    if frame in Pyro.IR.Story.frames() do
+      {open, close} = Pyro.IR.Story.frame_tags(frame)
+      open <> html <> close
+    else
+      html
+    end
   end
 
   # An entry of a slot with entries. One without content is closed, as an
@@ -363,7 +369,15 @@ defmodule Pyro.Studio.LiveTarget do
             {acc, mods}
 
           c ->
-            {:ok, html, more} = call(stories, c, child["props"] || %{}, child["slots"] || %{})
+            {:ok, html, more} =
+              call(
+                stories,
+                c,
+                child["props"] || %{},
+                child["slots"] || %{},
+                child["handles"] || []
+              )
+
             {acc <> html, mods ++ more}
         end
     end)

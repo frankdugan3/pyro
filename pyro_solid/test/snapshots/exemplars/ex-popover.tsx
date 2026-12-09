@@ -44,6 +44,7 @@ export function ExPopover(props: ExPopoverProps): JSX.Element {
   return (
     <div {...rest} id={id} class={["pyro-ex-popover", props.class]}>
       <button data-part="trigger" type="button" popovertarget={`${id}-panel`}>Open</button>
+      {" "}
       <div
         data-part="panel"
         id={`${id}-panel`}

@@ -2,7 +2,8 @@
 import { For, Show, omit } from "solid-js";
 import type { ComponentProps, JSX } from "@solidjs/web";
 import { AvatarStack, Button, DataTable, FilterBar, Link, PageHeader, FilterChip } from "@pyro/solid";
-import { usePresenter, createFilterValue, followPage, pyroManiacPagePresence, pyroManiacPagePresent, pyroManiacGo, PyroManiacFilterEditor, createAggregate, createRead, followRead, allOf, sortInput, pyroManiacHref, followPresence, pyroManiacPresence, pyroManiacPresent } from "pyro-maniac-solid";
+import * as fn from "./functions";
+import { usePresenter, createFilterValue, createTableValue, followPage, pyroManiacPagePresence, pyroManiacPagePresent, pyroManiacGo, PyroManiacFilterEditor, createAggregate, createRead, followRead, allOf, sortInput, pyroManiacHref, followPresence, pyroManiacPresence, pyroManiacPresent, createFamily, rowsOf } from "pyro-maniac-solid";
 import "./shipments-page.css";
 
 interface Own {
@@ -18,12 +19,21 @@ export function ShipmentsPage(props: ShipmentsPageProps): JSX.Element {
   const f = createFilterValue({
     key: "f",
     store: "BreweryWeb.ShipmentsPage:f",
-    fields: { "id": { client: "id", kind: "id" }, "number": { client: "number", kind: "string", label: pyroManiacT("Number"), type: "string", nullable: false }, "ship_date": { client: "shipDate", kind: "date", label: pyroManiacT("Ship Date"), type: "date", nullable: true }, "delivery_date": { client: "deliveryDate", kind: "date", label: pyroManiacT("Delivery Date"), type: "date", nullable: true }, "carrier": { client: "carrier", kind: "enum", label: pyroManiacT("Carrier"), type: "enum", options: [{ value: "truck", label: pyroManiacT("Our truck") }, { value: "courier", label: pyroManiacT("Courier") }, { value: "pickup", label: pyroManiacT("Pickup") }], nullable: false }, "notes": { client: "notes", kind: "string", label: pyroManiacT("Notes"), type: "string", nullable: true }, "customer_id": { client: "customerId", kind: "id", label: pyroManiacT("Customer"), type: "relationship", nullable: false, relation: { rpc: "listCustomers", label: "name", search: true } }, "state_entered_at": { client: "stateEnteredAt", kind: "datetime", label: pyroManiacT("State Entered At"), type: "datetime", nullable: false }, "status": { client: "status", kind: "enum", label: pyroManiacT("Status"), type: "enum", options: [{ value: "shipped", label: pyroManiacT("shipped") }, { value: "delivered", label: pyroManiacT("delivered") }, { value: "approved", label: pyroManiacT("approved") }, { value: "awaiting_approval", label: pyroManiacT("awaiting approval") }, { value: "rejected", label: pyroManiacT("rejected") }, { value: "draft", label: pyroManiacT("draft") }], nullable: false }, "status_tone": { client: "statusTone", kind: "enum", label: pyroManiacT("Status Tone"), type: "enum", options: [{ value: "success", label: pyroManiacT("success") }, { value: "danger", label: pyroManiacT("danger") }, { value: "warning", label: pyroManiacT("warning") }, { value: "info", label: pyroManiacT("info") }], nullable: true }, "available_actions": { client: "availableActions", kind: "array" }, "transition_targets": { client: "transitionTargets", kind: "other" }, "steps": { client: "steps", kind: "array" }, "current_step": { client: "currentStep", kind: "other" }, "pending_deadlines": { client: "pendingDeadlines", kind: "array" }, "workflow_terminated_at": { client: "workflowTerminatedAt", kind: "datetime", label: pyroManiacT("Workflow Terminated At"), type: "datetime", nullable: true }, "keg_count": { client: "kegCount", kind: "number", label: pyroManiacT("Keg Count"), type: "decimal", nullable: true }, "case_count": { client: "caseCount", kind: "number", label: pyroManiacT("Case Count"), type: "decimal", nullable: true } },
+    fields: { "id": { client: "id", kind: "id" }, "number": { client: "number", kind: "string", label: pyroManiacT("Number"), type: "string", nullable: false }, "ship_date": { client: "shipDate", kind: "date", label: pyroManiacT("Ship Date"), type: "date", nullable: true }, "delivery_date": { client: "deliveryDate", kind: "date", label: pyroManiacT("Delivery Date"), type: "date", nullable: true }, "carrier": { client: "carrier", kind: "enum", label: pyroManiacT("Carrier"), type: "enum", options: [{ value: "truck", label: pyroManiacT("Our truck") }, { value: "courier", label: pyroManiacT("Courier") }, { value: "pickup", label: pyroManiacT("Pickup") }], nullable: false, group: "carrier" }, "notes": { client: "notes", kind: "string", label: pyroManiacT("Notes"), type: "string", nullable: true }, "customer_id": { client: "customerId", kind: "id", label: pyroManiacT("Customer"), type: "relationship", nullable: false, relation: { rpc: "listCustomers", label: "name", search: true }, group: "customer" }, "state_entered_at": { client: "stateEnteredAt", kind: "datetime", label: pyroManiacT("State Entered At"), type: "datetime", nullable: false }, "status": { client: "status", kind: "enum", label: pyroManiacT("Status"), type: "enum", options: [{ value: "shipped", label: pyroManiacT("shipped") }, { value: "delivered", label: pyroManiacT("delivered") }, { value: "approved", label: pyroManiacT("approved") }, { value: "awaiting_approval", label: pyroManiacT("awaiting approval") }, { value: "rejected", label: pyroManiacT("rejected") }, { value: "draft", label: pyroManiacT("draft") }], nullable: false, group: "status" }, "status_tone": { client: "statusTone", kind: "enum", label: pyroManiacT("Status Tone"), type: "enum", options: [{ value: "success", label: pyroManiacT("success") }, { value: "danger", label: pyroManiacT("danger") }, { value: "warning", label: pyroManiacT("warning") }, { value: "info", label: pyroManiacT("info") }], nullable: true }, "available_actions": { client: "availableActions", kind: "array" }, "transition_targets": { client: "transitionTargets", kind: "other" }, "steps": { client: "steps", kind: "array" }, "current_step": { client: "currentStep", kind: "other" }, "pending_deadlines": { client: "pendingDeadlines", kind: "array" }, "workflow_terminated_at": { client: "workflowTerminatedAt", kind: "datetime", label: pyroManiacT("Workflow Terminated At"), type: "datetime", nullable: true }, "keg_count": { client: "kegCount", kind: "number", label: pyroManiacT("Keg Count"), type: "decimal", nullable: true }, "case_count": { client: "caseCount", kind: "number", label: pyroManiacT("Case Count"), type: "decimal", nullable: true } },
     searches: { "to_approve": () => ({ status: { eq: "awaiting_approval" } }), "in_transit": () => ({ status: { eq: "shipped" } }) },
     editor: true,
+    facets: { action: "aggregateReadShipments", resource: "Brewery.Production.Shipment" },
+  });
+  const table = createTableValue({
+    key: "table",
+    store: "BreweryWeb.ShipmentsPage:table",
+    sort: {  },
+    optional: [],
+    columns: ["number", "customer", "ship_date", "carrier", "status"],
+    expand: true,
   });
   followPage("BreweryWeb.ShipmentsPage");
-  const facetsL25C26 = createAggregate({
+  const facetsL26C26 = createAggregate({
     action: "aggregateReadShipments",
     resource: "Brewery.Production.Shipment",
     measures: () => [{ name: "to_approve", kind: "count", filter: f.searchFilter("to_approve") ?? null }, { name: "in_transit", kind: "count", filter: f.searchFilter("in_transit") ?? null }],
@@ -31,7 +41,7 @@ export function ShipmentsPage(props: ShipmentsPageProps): JSX.Element {
     realtime: true,
     channel: "BreweryWeb.ShipmentsPage",
   });
-  const readL29C36 = createRead<{ id: string; number: string; shipDate?: string; carrier: "truck" | "courier" | "pickup"; status: "shipped" | "delivered" | "approved" | "awaiting_approval" | "rejected" | "draft"; customer: { id: string; label: string }; label: string }>({
+  const readL30C48 = createRead<{ id: string; number: string; shipDate?: string; carrier: "truck" | "courier" | "pickup"; status: "shipped" | "delivered" | "approved" | "awaiting_approval" | "rejected" | "draft"; customer: { id: string; label: string }; label: string }>({
     action: "listShipments",
     resource: "Brewery.Production.Shipment",
     fields: ["id", "number", { customer: ["id", "name"] }, "shipDate", "carrier", "status"],
@@ -40,10 +50,18 @@ export function ShipmentsPage(props: ShipmentsPageProps): JSX.Element {
     sort: () => sortInput(["-number"]),
     pageSize: 25,
     count: true,
+    expand: { eager: false, open: () => table.open.value() },
   });
-  const readL29C36State = () => readL29C36;
-  followRead(readL29C36, { resets: [f] });
+  const readL30C48State = () => readL30C48;
+  followRead(readL30C48, { resets: [f] });
   followPresence("BreweryWeb.ShipmentsPage", "Brewery.Production.Shipment");
+  const readL40C42 = createFamily((s: any) => createRead<{ id: string; description?: string; kegs: number }>({
+    action: "listShipmentLines",
+    resource: "Brewery.Production.ShipmentLine",
+    fields: ["id", "description", "kegs"],
+    filter: () => allOf([{ shipmentId: { eq: s.id } }]),
+    enabled: () => s.id !== undefined,
+  }));
 
   return (
     <div {...rest} class={["pyro-shipments-page", props.class]}>
@@ -66,6 +84,7 @@ export function ShipmentsPage(props: ShipmentsPageProps): JSX.Element {
         {pyroManiacT("New shipment")}
       </Button></>}
       />
+      {" "}
       <FilterBar
         value={f.value()}
         onChange={f.on().change}
@@ -73,8 +92,10 @@ export function ShipmentsPage(props: ShipmentsPageProps): JSX.Element {
         onAdd={f.on().add}
         onChipEdit={f.on().chipEdit}
         editor={<><PyroManiacFilterEditor editor={f.editor()} /></>}
-        search={[{ name: "to_approve", label: pyroManiacT("To approve"), count: facetsL25C26.value("to_approve") }, { name: "in_transit", label: pyroManiacT("In transit"), count: facetsL25C26.value("in_transit") }]}
+        search={[{ name: "to_approve", label: pyroManiacT("To approve"), count: facetsL26C26.value("to_approve") }, { name: "in_transit", label: pyroManiacT("In transit"), count: facetsL26C26.value("in_transit") }]}
       >
+        {" "}
+        {" "}
         <For each={f.chips()} keyed={(pyroChip) => pyroChip.id}>
           {(pyroChip) => (
             <FilterChip
@@ -87,14 +108,28 @@ export function ShipmentsPage(props: ShipmentsPageProps): JSX.Element {
           )}
         </For>
       </FilterBar>
+      {" "}
       <DataTable
         label={pyroManiacT("Shipments")}
-        rows={readL29C36.rows}
+        rows={readL30C48.rows}
+        hiddenColumns={table.hidden()}
+        onColumnsChange={table.on().columns}
+        columnOrder={table.order()}
+        onColumnMove={table.on().order}
+        onExpand={table.on().expand}
+        expansion={(s) => <><ul data-part="shipment-lines">
+        <For each={rowsOf(readL40C42.at(s))}>
+          {(l) => (
+            <li data-line={l.id}>{l.description}: {fn.text(l.kegs, "integer", [])} {pyroManiacT("kegs")}</li>
+          )}
+        </For>
+      </ul></>}
         col={[{ label: pyroManiacT("Shipment"), id: "number", children: (s) => <><Link
         href={pyroManiacHref("{\"open\":\"page\",\"params\":{\"id\":{\"$\":0}},\"route\":\"/shipments/:id\",\"with\":[]}", s.id)}
       >
         {s.number}
       </Link>
+      {" "}
       <Show when={pyroManiacPresent("BreweryWeb.ShipmentsPage", "Brewery.Production.Shipment", s.id)}>
         <AvatarStack
           users={pyroManiacPresence("BreweryWeb.ShipmentsPage", "Brewery.Production.Shipment", s.id).users}

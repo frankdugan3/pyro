@@ -1,8 +1,8 @@
 // The controller of Pyro.Components.DataTable: the sort buttons (Shift adds
 // a column, Ctrl or Cmd moves the empty values), a double click on an
 // editable cell in grid mode (Enter and F2 are the template's keys), the
-// focus into a cell's editor
-// and back, the column panel (`columns_change` with the shown ids in
+// end of an edit (Enter or the focus leaving the editor keeps it, Escape
+// drops it), the focus into a cell's editor and back, the column panel (`columns_change` with the shown ids in
 // order, and the hidden ones). The generated rovings move between the rows (or, in grid mode,
 // the cells: the arrow keys, Home, End, Ctrl+Home, Ctrl+End, Page Up and
 // Page Down) and open them; the generated reorders of the rows and the
@@ -46,6 +46,42 @@ export function doubleClicked(table: HTMLElement, event: MouseEvent, { emit }: C
   if (!grid(table) || !(event.target instanceof Element)) return;
   const cell = event.target.closest<HTMLElement>('[role="gridcell"]');
   if (cell && table.contains(cell)) editCell(cell, emit);
+}
+
+// The editors that ended with Enter or Escape: the focus that then leaves
+// them sends nothing more.
+const ended = new WeakSet<HTMLElement>();
+
+function endEdit(editor: HTMLElement, name: "commit-cell" | "cancel-cell", emit: Context["emit"]): void {
+  const cell = editor.closest<HTMLElement>("td[data-column]");
+  const row = cell?.closest<HTMLElement>("tr[data-id]");
+  if (!cell || !row || ended.has(editor)) return;
+  ended.add(editor);
+  emit(name, { id: row.dataset.id ?? "", column: cell.dataset.column ?? "" });
+}
+
+// Enter in a cell's editor (not in a text area, nor with Shift) keeps the
+// edit, and Escape drops it; the table's own keys do not see them.
+export function editorKey(editor: HTMLElement, event: KeyboardEvent, { emit }: Context): void {
+  if (event.isComposing) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    endEdit(editor, "cancel-cell", emit);
+  } else if (event.key === "Enter" && !event.shiftKey && !(event.target instanceof HTMLTextAreaElement)) {
+    event.preventDefault();
+    event.stopPropagation();
+    endEdit(editor, "commit-cell", emit);
+  }
+}
+
+// The focus left the editor (to another element, or out of the page):
+// the edit is kept.
+export function editorLeft(editor: HTMLElement, event: FocusEvent, { emit }: Context): void {
+  const next = event.relatedTarget;
+  if (next instanceof Node && editor.contains(next)) return;
+  if (!editor.isConnected) return;
+  endEdit(editor, "commit-cell", emit);
 }
 
 // The panel's checkboxes: the shown columns, in order, and the hidden ones.

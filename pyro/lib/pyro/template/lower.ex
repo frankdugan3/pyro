@@ -47,6 +47,12 @@ defmodule Pyro.Template.Lower do
   @doc "Lowers to Elixir in a value position."
   def elixir(typed, opts \\ []), do: typed |> ex(Keyword.put_new(opts, :assign, "@")) |> elem(0)
 
+  @doc """
+  Lowers to Elixir as one value among others (a call's argument, a map's
+  or a keyword list's value): an `if` is a call, `if(c, do: x, else: y)`.
+  """
+  def elixir_arg(typed, opts \\ []), do: branch(typed, Keyword.put_new(opts, :assign, "@"))
+
   @doc "Lowers to Elixir in a condition (`:if`): truthiness is used where it is the same."
   def elixir_condition(typed, opts \\ []),
     do: typed |> exc(Keyword.put_new(opts, :assign, "@")) |> elem(0)
@@ -172,7 +178,7 @@ defmodule Pyro.Template.Lower do
           :>= -> {"Decimal.lt?", true}
         end
 
-      text = "#{call}(#{elixir(a, o)}, #{elixir(b, o)})"
+      text = "#{call}(#{branch(a, o)}, #{branch(b, o)})"
       if negated?, do: {"not " <> text, @ex.unary}, else: {text, @ex.atom}
     else
       compare_ex(op, a, b, o)
@@ -199,21 +205,28 @@ defmodule Pyro.Template.Lower do
     do: binary(a, to_string(op), b, @ex.mul, o, :non_assoc)
 
   # A boolean value: `c && a` would be false, not nil, when `c` is false.
+  # A condition that is an `if` itself keeps its parentheses.
   defp ex({:if, _, c, a, {:lit, nil, nil}}, o)
        when elem(a, 1) in [:boolean, {:optional, :boolean}] do
-    {tc, _, _} = exc(c, o)
-    {"if #{tc}, do: #{branch(a, o)}", 0}
+    {tc, pc, _} = exc(c, o)
+    {"if #{par(tc, pc, 1)}, do: #{branch(a, o)}", 0}
   end
 
+  # A helper's value (`value: true`) is nil, not false, when `c` is false.
   defp ex({:if, _, c, a, {:lit, nil, nil}}, o) do
     {tc, pc, _} = exc(c, o)
-    {ta, pa} = ex(a, o)
-    {"#{par(tc, pc, @ex.and)} && #{par(ta, pa, @ex.and + 1)}", @ex.and}
+
+    if Keyword.get(o, :value, false) do
+      {"if #{par(tc, pc, 1)}, do: #{branch(a, o)}", 0}
+    else
+      {ta, pa} = ex(a, o)
+      {"#{par(tc, pc, @ex.and)} && #{par(ta, pa, @ex.and + 1)}", @ex.and}
+    end
   end
 
   defp ex({:if, _, c, a, b}, o) do
-    {tc, _, _} = exc(c, o)
-    {"if #{tc}, do: #{branch(a, o)}, else: #{branch(b, o)}", 0}
+    {tc, pc, _} = exc(c, o)
+    {"if #{par(tc, pc, 1)}, do: #{branch(a, o)}, else: #{branch(b, o)}", 0}
   end
 
   defp ex({:handled, _, name}, o), do: {"#{Keyword.fetch!(o, :assign)}on_#{name} != nil", @ex.eq}
@@ -236,7 +249,7 @@ defmodule Pyro.Template.Lower do
     {"#{par(t, p, @ex.atom)}.#{key}", @ex.atom}
   end
 
-  defp ex({:list_fun, _, :count, l, _, _}, o), do: {"length(#{elixir(l, o)})", @ex.atom}
+  defp ex({:list_fun, _, :count, l, _, _}, o), do: {"length(#{branch(l, o)})", @ex.atom}
 
   defp ex({:list_fun, _, :empty?, l, _, _}, o) do
     {t, p} = ex(l, o)
@@ -244,18 +257,18 @@ defmodule Pyro.Template.Lower do
   end
 
   defp ex({:list_fun, _, fun, l, param, body}, o),
-    do: {"Enum.#{fun}(#{elixir(l, o)}, #{lambda_ex(param, body, o)})", @ex.atom}
+    do: {"Enum.#{fun}(#{branch(l, o)}, #{lambda_ex(param, body, o)})", @ex.atom}
 
   # A helper of the component, a local function of the generated module.
   # The design's preferences and a message by key, from functions of the
   # generated module (`preferences/0`, `message/1`).
   defp ex({:preferences, _, _}, _o), do: {"preferences()", @ex.atom}
-  defp ex({:msg_key, _, {_, key, _}}, o), do: {"message(#{elixir(key, o)})", @ex.atom}
+  defp ex({:msg_key, _, {_, key, _}}, o), do: {"message(#{branch(key, o)})", @ex.atom}
 
   defp ex({:call, _, :integer_to_string, [x], _}, o),
-    do: {"Integer.to_string(#{elixir(x, o)})", @ex.atom}
+    do: {"Integer.to_string(#{branch(x, o)})", @ex.atom}
 
-  defp ex({:call, _, :list_first, [x], _}, o), do: {"List.first(#{elixir(x, o)})", @ex.atom}
+  defp ex({:call, _, :list_first, [x], _}, o), do: {"List.first(#{branch(x, o)})", @ex.atom}
 
   # `format/3` and the zone functions, from the library's `Format` module
   # (`alias <Lib>.Live.Format` in the component), in the page's locale
@@ -275,7 +288,7 @@ defmodule Pyro.Template.Lower do
   end
 
   defp ex({fun, _, at, zone}, o) when fun in [:local_day, :local_minutes],
-    do: {"Format.#{fun}(#{elixir(at, o)}, #{elixir(zone, o)})", @ex.atom}
+    do: {"Format.#{fun}(#{branch(at, o)}, #{branch(zone, o)})", @ex.atom}
 
   defp ex({:local_zone, _, _}, _o), do: {"Format.local_zone()", @ex.atom}
   defp ex({:local_locale, _, _}, _o), do: {"Format.locale()", @ex.atom}
@@ -304,7 +317,7 @@ defmodule Pyro.Template.Lower do
   # The variants of a concept, from the generated module (`Status.icon/1`).
   defp ex({:variant, _, {fun, concept}, a}, o) do
     name = if fun == :variant_icon, do: "icon", else: "prefix"
-    {"#{Pyro.IR.Names.pascal(concept)}.#{name}(#{elixir(a, o)})", @ex.atom}
+    {"#{Pyro.IR.Names.pascal(concept)}.#{name}(#{branch(a, o)})", @ex.atom}
   end
 
   defp ex({:id_of, _, part}, o),
@@ -331,14 +344,16 @@ defmodule Pyro.Template.Lower do
       {"#{Pyro.IR.Names.pascal(component)}.#{name}(#{Enum.map_join(args, ", ", &branch(&1, o))})",
        @ex.atom}
 
-  # A branch that is an `if` itself is a call, `if(c, do: x, else: y)`, so
-  # its keywords are not the outer `if`'s.
-  defp branch({:if, _, c, a, b}, o) when b != {:lit, nil, nil} do
-    {tc, _, _} = exc(c, o)
-    "if(#{tc}, do: #{branch(a, o)}, else: #{branch(b, o)})"
+  # A value among others (an argument, a branch, an item, a binding): an
+  # `if` is a call, `if(c, do: x, else: y)`, so its keywords are not the
+  # outer call's or `if`'s (`Format.local_day(if c, do: x, else: y, @zone)`
+  # does not parse).
+  defp branch(t, o) do
+    case ex(t, o) do
+      {"if " <> rest, 0} -> "if(" <> rest <> ")"
+      {text, _} -> text
+    end
   end
-
-  defp branch(t, o), do: elixir(t, o)
 
   defp lambda_ex(:"&1", body, o), do: "& " <> elixir(body, o)
   defp lambda_ex(param, body, o), do: "fn #{param} -> #{elixir(body, o)} end"
@@ -668,12 +683,14 @@ defmodule Pyro.Template.Lower do
   # `const id = props.id ?? createUniqueId()` in the component.
   defp js_node({:id_of, _, part}, _o), do: {"`${id}-#{Pyro.IR.Names.kebab(part)}`", @js.atom}
 
-  # A message of the locale (`const m = useMessages("notice")`).
-  defp js_node({:msg, _, {_context, key, _text, []}}, _o), do: {"m().#{camel(key)}", @js.atom}
+  # A message of the locale (`const m = useMessages("notice")`), or what
+  # `:messages` names (`m` in LiveView's hook, `const m = this.messages()`).
+  defp js_node({:msg, _, {_context, key, _text, []}}, o),
+    do: {"#{Keyword.get(o, :messages, "m()")}.#{camel(key)}", @js.atom}
 
   defp js_node({:msg, _, {_context, key, _text, args}}, o) do
     values = Enum.map_join(args, ", ", fn {k, v} -> "#{camel(k)}: #{ts(v, o)}" end)
-    {"m().#{camel(key)}({ #{values} })", @js.atom}
+    {"#{Keyword.get(o, :messages, "m()")}.#{camel(key)}({ #{values} })", @js.atom}
   end
 
   defp js_node({:preferences, _, _}, _o), do: {"preferences", @js.atom}

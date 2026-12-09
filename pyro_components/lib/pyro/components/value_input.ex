@@ -24,10 +24,18 @@ defmodule Pyro.Components.ValueInput do
     them (nil when there is none). A combobox shows the chosen values that
     are among `options`, so keep the chosen records (and the typed texts)
     in it. Typing in the combobox sends `search` with the text; set
-    `options` from the results. `label` is the hidden name of the input,
+    `options` from the results. An option's `count` (the records that it
+    finds, a facet count) shows after its label; for "boolean", the options
+    "true" and "false" carry only the counts of Yes and No. `label` is the
+    hidden name of the input,
     such as "Value of Status". `describedby` gives the ids of the caller's
     texts about the value, such as its error, which the control's
     `aria-describedby` names.
+
+    In a form, `name` names the value (`[]` follows it for several values),
+    and `errors` show under the input. In LiveView, `field={@form[:value]}`
+    fills the id, the name, the value and, once the user has used the
+    field, its errors; with `multiple`, pass `values` yourself.
     """
 
     prop :label, :string,
@@ -37,7 +45,11 @@ defmodule Pyro.Components.ValueInput do
 
     prop :name, :string,
       doc:
-        "The name of the Yes, No and Any radios' group, by default `label`; unique on the page."
+        "The name of the value in a form (`[]` follows it for several values). The Yes, No and Any radios' group takes `label` without it; unique on the page."
+
+    prop :errors, {:list, :string},
+      default: [],
+      doc: "The errors of the value, which show under the input."
 
     prop :type, :string,
       default: "string",
@@ -58,7 +70,14 @@ defmodule Pyro.Components.ValueInput do
       doc: "When true, the value is a list (is any of): `values`."
 
     prop :options,
-         {:list, {:map, [value: :string, label: :string, description: {:optional, :string}]}},
+         {:list,
+          {:map,
+           [
+             value: :string,
+             label: :string,
+             description: {:optional, :string},
+             count: {:optional, :integer}
+           ]}},
          default: [],
          doc: "The choices of an enum, or the found records of a relationship."
 
@@ -69,6 +88,8 @@ defmodule Pyro.Components.ValueInput do
     event :search,
       detail: [query: :string],
       doc: "The user typed in the combobox. Search the text and set `options`."
+
+    form_field name: :name, value: :value, errors: :errors
 
     helper :kind_of do
       arg :type, :string
@@ -139,6 +160,8 @@ defmodule Pyro.Components.ValueInput do
         label={label}
         hide_label
         describedby={describedby}
+        errors={errors}
+        name={name}
         options={options}
         value={value}
         prompt={msg(:choose)}
@@ -154,6 +177,8 @@ defmodule Pyro.Components.ValueInput do
         label={label}
         hide_label
         describedby={describedby}
+        errors={errors}
+        name={if name == nil, do: nil, else: name <> "[]"}
         options={options}
         value={values}
         :on-change={emit(:change, value: List.first(detail(:value)), values: detail(:value))}
@@ -165,7 +190,10 @@ defmodule Pyro.Components.ValueInput do
         label={label}
         hide_label
         describedby={describedby}
+        errors={errors}
         name={name || label}
+        yes_count={List.first(Enum.map(Enum.filter(options, &(&1.value == "true")), & &1.count))}
+        no_count={List.first(Enum.map(Enum.filter(options, &(&1.value == "false")), & &1.count))}
         value={if value == nil, do: nil, else: value == "true"}
         :on-change={emit(:change,
           value:
@@ -181,6 +209,8 @@ defmodule Pyro.Components.ValueInput do
         label={label}
         hide_label
         describedby={describedby}
+        errors={errors}
+        name={name}
         value={value}
         :on-input={emit(:change,
           value: if(detail(:value) == "", do: nil, else: detail(:value)),
@@ -194,6 +224,8 @@ defmodule Pyro.Components.ValueInput do
         label={label}
         hide_label
         describedby={describedby}
+        errors={errors}
+        name={name}
         value={value}
         :on-input={emit(:change,
           value: if(detail(:value) == "", do: nil, else: detail(:value)),
@@ -207,6 +239,8 @@ defmodule Pyro.Components.ValueInput do
         label={label}
         hide_label
         describedby={describedby}
+        errors={errors}
+        name={name}
         value={value}
         :on-input={emit(:change,
           value: if(detail(:value) == "", do: nil, else: detail(:value)),
@@ -220,6 +254,8 @@ defmodule Pyro.Components.ValueInput do
         label={label}
         hide_label
         describedby={describedby}
+        errors={errors}
+        name={name}
         type={:number}
         step={if type == "integer", do: "1", else: "any"}
         value={value}
@@ -235,6 +271,8 @@ defmodule Pyro.Components.ValueInput do
         label={label}
         hide_label
         describedby={describedby}
+        errors={errors}
+        name={if name == nil or not multiple, do: name, else: name <> "[]"}
         multiple={multiple}
         free_text={type != "relationship"}
         options={options}
@@ -256,6 +294,8 @@ defmodule Pyro.Components.ValueInput do
         label={label}
         hide_label
         describedby={describedby}
+        errors={errors}
+        name={name}
         value={value}
         :on-input={emit(:change,
           value: if(detail(:value) == "", do: nil, else: detail(:value)),
@@ -303,6 +343,32 @@ defmodule Pyro.Components.ValueInput do
               options: [
                 %{value: "brewing", label: "Brewing"},
                 %{value: "fermenting", label: "Fermenting"}
+              ]
+
+        handles [:change]
+      end
+
+      story :any_of_counts do
+        description "Facet counts after the labels."
+
+        props label: "Value of Status",
+              type: "enum",
+              multiple: true,
+              values: [],
+              options: [
+                %{value: "brewing", label: "Brewing", count: 4},
+                %{value: "fermenting", label: "Fermenting", count: 1250}
+              ]
+
+        handles [:change]
+      end
+
+      story :boolean_counts do
+        props label: "Value of Active",
+              type: "boolean",
+              options: [
+                %{value: "true", label: "Yes", count: 7},
+                %{value: "false", label: "No", count: 2}
               ]
 
         handles [:change]
@@ -371,6 +437,12 @@ defmodule Pyro.Components.ValueInput do
         story :any_of
         click text: "Brewing"
         emitted :change, value: "brewing", values: ["brewing", "fermenting"]
+      end
+
+      behavior "a checkbox with a count sends change with its value" do
+        story :any_of_counts
+        click text: "Fermenting"
+        emitted :change, value: "fermenting", values: ["fermenting"]
       end
 
       behavior "the combobox's choice sends change, and typing sends search" do

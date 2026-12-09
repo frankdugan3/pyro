@@ -129,7 +129,7 @@ defmodule Pyro.Template.ExtensionTest do
       assert {:error, [%{message: with}]} = parse(~S(<b :nope>x</b>))
 
       assert with =~
-               "`:nope` is not a Pyro attribute. They are `:if`, `:else`, `:for`, `:key`, `:let`, `:part`, `:concept`, `:tag`, `:keep`, `:sr-only` and `:on-<event>`, and those of the template's extensions (Pyro.Test.Extension)."
+               "`:nope` is not a Pyro attribute. They are `:if`, `:else`, `:for`, `:key`, `:let`, `:part`, `:concept`, `:tag`, `:keep`, `:sr-only`, `:no-format` and `:on-<event>`, and those of the template's extensions (Pyro.Test.Extension)."
 
       assert {:error, [%{message: without}]} = Parser.parse(~S(<b :greet={x}>x</b>))
 

@@ -2,8 +2,12 @@ defmodule BreweryWeb.RecipePage do
   @moduledoc """
   A recipe, its state (activate, retire, revise), and its tabs (kept in the
   URL): its latest batches (a batch's row opens on its latest tests, read
-  when it opens), with a link to all of them, its ingredients in the order
-  of the brew day, and its tasting notes.
+  when it opens; the open rows are in the URL, `batch_table[open]=...`),
+  with a link to all of them, its ingredients in the order
+  of the brew day (a row's handle moves it, by the pointer or the keys:
+  the recipe's `PyroManiac.Ordering`), its tasting notes (or an empty
+  state without them), and its activity (who attached which photo).
+  Retire asks first only when the recipe has batches.
   """
   use BreweryWeb.UI, :component
   alias Brewery.Production.Recipe
@@ -34,9 +38,12 @@ defmodule BreweryWeb.RecipePage do
         <Tab value="batches">Batches</Tab>
         <Tab value="ingredients">Ingredients</Tab>
         <Tab value="tasting">Tasting</Tab>
+        <Tab value="activity">Activity</Tab>
         <:panel>
           <div :if={tab == "ingredients"}>
-            <DataTable label="Ingredients of the recipe" :read="i <- {recipe}.recipe_ingredients sort position">
+            <DataTable label="Ingredients of the recipe" :realtime="reload"
+              :read="ingredients <- {recipe}.recipe_ingredients sort position"
+              :on-move={run(move(detail(:id)), target_id: detail(:target), placement: detail(:position))}>
               <:col id="ingredient" label="Ingredient" :let={i}>{i.ingredient.name}</:col>
               <:col :field={:quantity} :let={i}>{text(i.quantity)} {text(i.unit)}</:col>
               <:col :field={:addition} />
@@ -44,7 +51,8 @@ defmodule BreweryWeb.RecipePage do
             </DataTable>
           </div>
           <div :if={tab == "batches"}>
-            <DataTable label="Batches of the recipe" :read="batches <- {recipe}.batches sort -brew_date limit 5">
+            <DataTable label="Batches of the recipe" :as="batch_table"
+              :read="batches <- {recipe}.batches sort -brew_date limit 5">
               <:col :field={:batch_number} label="Batch" :let={b}>
                 <Link :to="BatchPage(id: {b.id})" :open="modal">{b.batch_number}</Link>
               </:col>
@@ -64,6 +72,9 @@ defmodule BreweryWeb.RecipePage do
           <div :if={tab == "tasting"}>
             <p :if={recipe.tasting_notes != nil}>{recipe.tasting_notes}</p>
             <EmptyState :if={recipe.tasting_notes == nil} title="No tasting notes yet" />
+          </div>
+          <div :if={tab == "activity"}>
+            <Timeline label="Activity" :activity={recipe} />
           </div>
         </:panel>
       </Tabs>

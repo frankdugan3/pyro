@@ -110,6 +110,7 @@ defmodule PyroManiac.Template.Ash.Solid do
     title? = layer_title?(d, all, ctx)
     paths = if title?, do: Enum.uniq(paths ++ [[:label]]), else: paths
     check_exposed!(d, q, paths, ctx)
+    paths = with_version(paths, q.resolved.resource)
     fields = Fields.selection(q.resolved.resource, paths)
     name = const(d)
 
@@ -187,6 +188,15 @@ defmodule PyroManiac.Template.Ash.Solid do
     do: SolidActions.lower_form(d, node, ctx)
 
   defp lower_one(%Directive{}, node, _ctx), do: %{node: node}
+
+  # A read of a resource with `conflicts` loads the version of its records:
+  # an update outside a form sends the version of the record it shows.
+  defp with_version(paths, resource) do
+    case PyroManiac.Resource.Info.version_attribute(resource) do
+      nil -> paths
+      version -> if [version] in paths, do: paths, else: paths ++ [[version]]
+    end
+  end
 
   # The const lines of a read's or a get's own binding, which a read for
   # each item does not have.
@@ -502,6 +512,38 @@ defmodule PyroManiac.Template.Ash.Solid do
         "give each its own name."
       )
     end
+
+    case Enum.find(variables(ctx), &(elem(&1, 0) == name)) do
+      nil ->
+        :ok
+
+      {_, what} ->
+        raise!(d, ctx, "`#{name}` names a #{d.name} and #{what}.", "give each its own name.")
+    end
+  end
+
+  # The variables of the template's `:for`s and slot entries' `:let`s, with
+  # what names them.
+  defp variables(ctx) do
+    nodes =
+      ctx.component.template ++
+        Enum.flat_map(Map.values(ctx.component.fragments || %{}), & &1.nodes)
+
+    Pyro.Template.reduce(nodes, [], fn
+      %Pyro.Template.For{var: var, index: index}, acc ->
+        acc ++
+          for(v <- [var, index], is_atom(v) and v != nil, do: {v, "the variable of a `:for`"})
+
+      %Component{slots: slots}, acc ->
+        acc ++
+          for %SlotEntry{let: let, name: slot} <- slots,
+              name = let_name(let),
+              name != nil,
+              do: {name, "the `:let` of `<:#{slot}>`"}
+
+      _node, acc ->
+        acc
+    end)
   end
 
   # The variables of a `:for` or of a slot's `:let` that a read takes
@@ -719,19 +761,34 @@ defmodule PyroManiac.Template.Ash.Solid do
   # A component that the caller opens (`open={...}`: a Section, a Popover,
   # a Drawer, a Dialog) closes its content, not its named slots.
   defp conditions([%Component{} = c, next | rest], ctx) do
-    case open_attr(c) do
-      %Expr{} = open when not is_struct(next, SlotEntry) ->
-        if eager?(c),
-          do: conditions([next | rest], ctx),
-          else: ["(#{ctx.ts.(open)})" | conditions([next | rest], ctx)]
+    inner = conditions([next | rest], ctx)
 
-      _ ->
-        conditions([next | rest], ctx)
+    cond do
+      is_struct(next, SlotEntry) or eager?(c) -> inner
+      open = open_attr(c) -> ["(#{ctx.ts.(open)})" | inner]
+      id = browser_popover_id(c) -> ["popoverOpened(#{ctx.ts.(id)})" | inner]
+      true -> inner
     end
   end
 
   defp conditions([_ | rest], ctx), do: conditions(rest, ctx)
   defp conditions([], _ctx), do: []
+
+  # A popover that the browser opens (a Popover without `open`, which a
+  # button's `popovertarget` opens): its `id` (`id_of(:tests)`), by which
+  # the runtime knows when it first opens (`popoverOpened`); nil for
+  # another component.
+  defp browser_popover_id(%Component{module: module, attrs: attrs}) do
+    with true <- Pyro.Component.component?(module),
+         %{toggles: %{toggles: toggles}} <- Pyro.Component.Info.ir(module),
+         true <- Enum.any?(toggles, &(&1.kind == :popover)),
+         %Attr{value: %Expr{typed: typed} = id} when typed != nil <-
+           Enum.find(attrs, &(&1.name == "id")) do
+      id
+    else
+      _ -> nil
+    end
+  end
 
   # The subtree of a get renders once its record is found; its reads wait
   # for the record already.
@@ -739,15 +796,16 @@ defmodule PyroManiac.Template.Ash.Solid do
     do: is_binary(source) and source =~ ~r/^get_l\d+_c\d+\.found$/
 
   # A read that fills a component with row expansions (a DataTable's
-  # `<:expansion>`, with an `expand` event): the read keeps which rows are
-  # open, so a read in an expansion (once per row) runs when its row opens,
-  # or for every row with `:eager` on the `<:expansion>`.
-  defp expand_options(%Component{module: module, slots: slots}, true) do
+  # `<:expansion>`, with an `expand` event): the open rows are a value of the
+  # component's `:as` (`table.open`, in the URL), so a read in an expansion
+  # (once per row) runs when its row opens, or for every row with `:eager`
+  # on the `<:expansion>`.
+  defp expand_options(%Component{module: module, slots: slots} = node, true) do
     with %SlotEntry{} = s <- Enum.find(slots, &(&1.name == :expansion)),
          true <- Pyro.Component.component?(module),
-         ir <- Pyro.Component.Info.ir(module),
-         true <- Enum.any?(ir.events, &(&1.name == :expand)) do
-      if eager?(s), do: ["expand: { eager: true }"], else: ["expand: { eager: false }"]
+         true <- PyroManiac.Template.Ash.Lists.expands?(node, Pyro.Component.Info.ir(module)),
+         as when as != nil <- as_const(node) do
+      ["expand: { eager: #{eager?(s)}, open: () => #{as}.open.value() }"]
     else
       _ -> []
     end
@@ -755,11 +813,20 @@ defmodule PyroManiac.Template.Ash.Solid do
 
   defp expand_options(_node, _collection?), do: []
 
+  defp as_const(%Component{ext: ext}) do
+    case Enum.find(ext, &(&1.name == :as)) do
+      %Directive{value: name} when is_atom(name) -> SolidLists.const(name)
+      _ -> nil
+    end
+  end
+
   defp expand_attr(%Component{} = node, d) do
+    as = as_const(node)
+
     attr = %Attr{
       name: "on_expand",
       value: %Expr{
-        typed: {:helper, :any, :"#{const(d)}.onExpand", []},
+        typed: {:field, :any, {:helper, :any, :"#{as}.on", []}, :expand},
         source: "",
         line: d.line,
         column: d.column
@@ -943,7 +1010,9 @@ defmodule PyroManiac.Template.Ash.Solid do
   defp countable?(p), do: paginated?(p) and p.countable not in [nil, false]
 
   defp helpers_in(text) do
-    for name <- ~w(allOf anyOf sortInput pageOf), String.contains?(text, name <> "("), do: name
+    for name <- ~w(allOf anyOf sortInput pageOf popoverOpened),
+        String.contains?(text, name <> "("),
+        do: name
   end
 
   # Conditions ------------------------------------------------------------------

@@ -20,7 +20,7 @@ defmodule PyroManiac.Template.Ash.Actions do
   """
 
   alias Pyro.Template.{Attr, Component, Directive, Element, Expr, Extension, SlotEntry, Types}
-  alias PyroManiac.Template.Ash.{Check, Lists, Query, Schema}
+  alias PyroManiac.Template.Ash.{Boards, Check, Lists, Query, Schema}
 
   @marker :__resource__
   @form :__form__
@@ -473,7 +473,8 @@ defmodule PyroManiac.Template.Ash.Actions do
     end
   end
 
-  defp read_rpc(resource) do
+  @doc "The RPC function of the exposed primary read of `resource` (an update's record), or nil."
+  def read_rpc(resource) do
     with %{name: read} <- Ash.Resource.Info.primary_action(resource, :read),
          %{} <- Schema.exposed(resource, read) do
       Schema.rpc_function(resource, read)
@@ -482,7 +483,11 @@ defmodule PyroManiac.Template.Ash.Actions do
     end
   end
 
-  defp version(resource, %{type: :update} = action) do
+  @doc """
+  The client name of the version attribute that the update `action`
+  checks (`conflicts`, its argument `expected_version`), or nil.
+  """
+  def version(resource, %{type: :update} = action) do
     with version when not is_nil(version) <-
            PyroManiac.Resource.Info.version_attribute(resource),
          true <- Enum.any?(action.arguments, &(&1.name == :expected_version)) do
@@ -492,7 +497,7 @@ defmodule PyroManiac.Template.Ash.Actions do
     end
   end
 
-  defp version(_resource, _action), do: nil
+  def version(_resource, _action), do: nil
 
   defp title(resource, %{type: :create, name: :create}),
     do: "New " <> String.downcase(Lists.humanize(underscore(resource)))
@@ -512,7 +517,8 @@ defmodule PyroManiac.Template.Ash.Actions do
   argument (but `expected_version` and the `fixed` names), as a field spec
   of `pyro-maniac-solid` (`FieldSpec`): `%{"client" => ..., "name" => ...,
   "kind" => ..., "label" => ..., "required" => ..., "options" => ...,
-  "relation" => ...}`. A field of a type that no input edits is left out.
+  "relation" => ..., "input" => ...}`, `input` the resource's input of
+  the field (`PyroManiac.Resource.Input`). A field of a type that no input edits is left out.
   An argument that a `manage_relationship` change takes (`argument :lines,
   {:array, :map}`) is a field of kind `rows`, whose `rows` are the inputs
   of the related resource's primary create, without the attribute that the
@@ -698,6 +704,16 @@ defmodule PyroManiac.Template.Ash.Actions do
         |> put_relation(relation)
         |> put_default(field)
         |> put_meaning(PyroManiac.Localize.meaning(field.type, field.constraints || []))
+        |> put_input(resource, field)
+    end
+  end
+
+  # The resource's input of the field (`input :kind, :select`), a component
+  # of the runtime's provider.
+  defp put_input(spec, resource, field) do
+    case PyroManiac.Resource.Info.input(resource, field.name) do
+      nil -> spec
+      input -> Map.put(spec, "input", PyroManiac.Resource.Input.component(input))
     end
   end
 
@@ -727,7 +743,8 @@ defmodule PyroManiac.Template.Ash.Actions do
 
   defp put_default(spec, _field), do: spec
 
-  defp label(name) do
+  @doc "The label of an input or a field: `brew_date` is Brew date, `recipe_id` is Recipe."
+  def label(name) do
     text = Atom.to_string(name)
     name = if String.ends_with?(text, "_id"), do: String.slice(text, 0..-4//1), else: text
     Lists.humanize(String.to_atom(name))
@@ -771,14 +788,21 @@ defmodule PyroManiac.Template.Ash.Actions do
   defp put_options(spec, field, "enum") do
     {:enum, values} = Schema.kind(field)
 
-    Map.put(
-      spec,
-      "options",
-      Enum.map(values, &%{"value" => Atom.to_string(&1), "label" => Lists.humanize(&1)})
-    )
+    Map.put(spec, "options", Enum.map(values, &enum_option(field, &1)))
   end
 
   defp put_options(spec, _field, _kind), do: spec
+
+  # The label and the description of an `Ash.Type.Enum`, as a board's lanes
+  # and a filter's options show them.
+  defp enum_option(field, value) do
+    option = %{"value" => Atom.to_string(value), "label" => Boards.value_label(field, value)}
+
+    case Boards.value_description(field, value) do
+      nil -> option
+      description -> Map.put(option, "description", description)
+    end
+  end
 
   defp put_relation(spec, nil), do: spec
   defp put_relation(spec, relation), do: Map.put(spec, "relation", relation)

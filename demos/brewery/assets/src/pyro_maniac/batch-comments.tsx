@@ -16,10 +16,10 @@ export type BatchCommentsProps = Own & Omit<ComponentProps<"div">, keyof Own | "
 /** The comments on a batch. */
 export function BatchComments(props: BatchCommentsProps): JSX.Element {
   const rest = omit(props, "id", "class");
-  const getL20C10 = createGet<{ id: string; batchNumber: string; label: string }>({
+  const getL20C10 = createGet<{ id: string; batchNumber: string; version: number; label: string }>({
     action: "listBatches",
     resource: "Brewery.Production.Batch",
-    fields: ["id", "batchNumber"],
+    fields: ["id", "batchNumber", "version"],
     labels: {"$":"batchNumber"},
     filter: () => allOf([{ id: { eq: props.id } }]),
     page: () => ({ limit: 1 }),
@@ -30,6 +30,7 @@ export function BatchComments(props: BatchCommentsProps): JSX.Element {
     resource: "Brewery.Production.Comment",
     parent: "batchId",
     rpc: {"delete":"commentDelete","create":"createComment","thread":"commentThread","edit":"commentEdit","people":"commentPeople"},
+    attachments: {"id":"id","input":"filesBlobIds","name":"filename","size":"byteSize","type":"contentType","field":"files","url":"url","attachment":"files","blob":"blob"},
     channel: "BreweryWeb.BatchComments",
     record: () => batch.id,
   });
@@ -39,16 +40,22 @@ export function BatchComments(props: BatchCommentsProps): JSX.Element {
       <Show when={getL20C10.found}>
         <PageHeader title={`Comments on ${batch.batchNumber}`} />
       </Show>
+      {" "}
       <Show when={getL20C10.found}>
         <Comments
           label={`Comments on ${batch.batchNumber}`}
           comments={commentsL22C62.items()}
           people={commentsL22C62.people()}
+          typing={commentsL22C62.typing()}
           busy={commentsL22C62.busy()}
+          pendingFiles={commentsL22C62.pendingFiles()}
           onPost={commentsL22C62.onPost()}
           onEdit={commentsL22C62.onEdit()}
           onDelete={commentsL22C62.onDelete()}
           onSearch={commentsL22C62.onSearch()}
+          onAttach={commentsL22C62.onAttach()}
+          onRemoveFile={commentsL22C62.onRemoveFile()}
+          onInput={commentsL22C62.onInput()}
         />
       </Show>
     </div>

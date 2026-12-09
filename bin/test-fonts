@@ -42,6 +42,11 @@ cat > "$dir/fonts.conf" <<EOF
   <alias><family>serif</family><prefer><family>DejaVu Serif</family></prefer></alias>
   <alias><family>monospace</family><prefer><family>DejaVu Sans Mono</family></prefer></alias>
   <alias><family>system-ui</family><prefer><family>DejaVu Sans</family></prefer></alias>
+  <!-- Any other family (an app's own, or Chromium's default Times New Roman)
+       falls back to DejaVu Sans, not to whichever DejaVu sorts first. -->
+  <match target="pattern">
+    <edit name="family" mode="append_last" binding="weak"><string>DejaVu Sans</string></edit>
+  </match>
 </fontconfig>
 EOF
 

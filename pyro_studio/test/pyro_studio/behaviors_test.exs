@@ -95,6 +95,19 @@ defmodule Pyro.Studio.BehaviorsTest do
     {:ok, seen}
   end
 
+  # A press on the element's center, moves to the point `at` of `to`, and
+  # the button stays down for the next steps; `drop` releases it.
+  defp step(page, %{"kind" => "drag", "target" => t, "to" => to, "at" => at}, seen) do
+    from = Spec.center(page, element(t))
+    Browser.hold!(page.page, from, point(page, to, at))
+    {:ok, seen}
+  end
+
+  defp step(page, %{"kind" => "drop", "target" => t, "at" => at}, seen) do
+    Browser.release!(page.page, point(page, t, at))
+    {:ok, seen}
+  end
+
   defp step(_page, %{"kind" => "wait", "ms" => ms}, seen) do
     Process.sleep(ms)
     {:ok, seen}
@@ -106,6 +119,16 @@ defmodule Pyro.Studio.BehaviorsTest do
   defp step(page, %{"kind" => "set_props", "props" => props}, seen) do
     Spec.js(page, "window.__pyroSetProps(#{Jason.encode!(props)})")
     {:ok, seen}
+  end
+
+  defp step(page, %{"kind" => "selection", "key" => text}, seen) do
+    expression = "String(document.getSelection() ?? '') === #{Jason.encode!(text)}"
+
+    if wait(page, expression),
+      do: {:ok, seen},
+      else:
+        {:error,
+         "the selected text is #{inspect(Spec.js(page, "String(document.getSelection() ?? '')"))}"}
   end
 
   defp step(page, %{"kind" => "press", "key" => key}, seen) do
@@ -221,12 +244,46 @@ defmodule Pyro.Studio.BehaviorsTest do
     check(page, if(kind == "visible", do: visible, else: "!" <> visible), seen)
   end
 
+  # The element is on top at its center and near its start (in its writing
+  # direction): in the viewport, not clipped and not covered.
+  defp step(page, %{"kind" => "in_view", "target" => t}, seen) do
+    check(
+      page,
+      """
+      ((el) => {
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1) return false;
+        const y = r.y + r.height / 2;
+        const start = getComputedStyle(el).direction === "rtl" ? r.right - 2 : r.x + 2;
+        return [r.x + r.width / 2, start].every((x) => {
+          const hit = document.elementFromPoint(x, y);
+          return !!hit && (hit === el || el.contains(hit));
+        });
+      })(#{element(t)})
+      """,
+      seen
+    )
+  end
+
   # Marks the element, for the mouse to find it by a selector.
   defp mark(page, t) do
     Spec.js(
       page,
       "(() => { document.querySelectorAll('[data-spec-target]').forEach((e) => e.removeAttribute('data-spec-target')); (#{element(t)}).setAttribute('data-spec-target', ''); })()"
     )
+  end
+
+  # The point `at` (fractions of the width and the height) of an element,
+  # in viewport pixels; it does not scroll, so a drag's start stays put.
+  defp point(page, t, %{"x" => fx, "y" => fy}) do
+    %{"x" => x, "y" => y} =
+      Spec.js(
+        page,
+        "(() => { const r = $spec.rect(#{element(t)}); return { x: r.x + r.width * #{fx}, y: r.y + r.height * #{fy} }; })()"
+      )
+
+    {x, y}
   end
 
   defp check(page, expression, seen) do
@@ -273,6 +330,11 @@ defmodule Pyro.Studio.BehaviorsTest do
   defp element(%{"label" => label}),
     do:
       "((all) => all.find((el) => el.checkVisibility()) ?? all[0])([...$spec.host.querySelectorAll(#{Jason.encode!("[aria-label=#{Jason.encode!(label)}]")})])"
+
+  # The first such part with the attributes of `where`.
+  defp element(%{"part" => part, "where" => where}),
+    do:
+      "((want) => $spec.parts(#{Jason.encode!(part)}).find((el) => Object.entries(want).every(([k, v]) => el.getAttribute(k) === v)) ?? null)(#{Jason.encode!(where)})"
 
   defp element(%{"part" => part}), do: "$spec.part(#{Jason.encode!(part)})"
 

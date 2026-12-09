@@ -3,7 +3,8 @@ defmodule BreweryWeb.ReportsPage do
   The charts of the brewery: the volume and the batches of the month with
   their weekly trend, the volume brewed by week, the batches by stage, the
   volume by recipe and stage, the lowest, average and highest pH by week, the
-  volume in each tank, the stock by kind of ingredient, and the shipments
+  failed tests by kind (every kind, a kind without failures at 0:
+  `empty="show"`), the volume in each tank, the stock by kind of ingredient, and the shipments
   by month and customer and by carrier. A bar, a slice or a segment opens
   its list, filtered by its group.
   """
@@ -72,6 +73,11 @@ defmodule BreweryWeb.ReportsPage do
           <LineChart label="Lowest, average and highest pH by week"
             :read="ph <- QualityTest.read where kind == :ph" by={week(:tested_at, 16)}
             measure={[min(:value), avg(:value), max(:value)]} />
+        </DashboardTile>
+        <DashboardTile title="Failed tests by kind">
+          <BarChart label="Failed tests by kind" empty="show"
+            :read="failed_by_kind <- QualityTest.read where passed == false" by={:kind}
+            measure={count()} />
         </DashboardTile>
         <DashboardTile title="Volume in the tanks">
           <BarChart label="Volume in the tanks"

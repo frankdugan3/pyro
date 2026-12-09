@@ -26,10 +26,11 @@ defmodule Pyro.Components.Icon do
       text?: true,
       doc: "The text alternative. Without it, the icon is decorative."
 
-    prop :size, {:enum, [:sm, :md, :lg]},
+    prop :size, {:enum, [:sm, :md, :lg, :fill]},
       default: :md,
       reflect?: true,
-      doc: "The size of the icon."
+      doc:
+        "The size of the icon. `fill` fills the box that holds it, such as a tile that grows with its content."
 
     template ~PYRO"""
     <span

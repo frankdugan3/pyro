@@ -29,6 +29,17 @@ defmodule Pyro.Components.AppShell do
     wider than a phone send `close_menu` with the reason. The drawer makes
     the page inert, and gives the focus back to the menu button when it
     closes.
+
+    A `collapsible` sidebar has a button at its end that collapses it to a
+    rail of icons and expands it again (its name follows the state,
+    "Collapse sidebar" or "Expand sidebar", and `aria-expanded` says
+    whether the sidebar is full): the nav items and groups then show
+    only their icons (give each one an icon), and their labels stay for
+    assistive technology. Without `collapsed`, the shell keeps its own
+    state, expanded at the start. With `collapsed`, the app owns it: the
+    button sends `toggle_sidebar` with the next value, and the app sets
+    `collapsed` to it and remembers it, such as in the user's settings, so
+    the next page opens the same way. A phone always has the drawer.
     """
 
     controller "app_shell.ts", emits: [:close_menu]
@@ -43,6 +54,15 @@ defmodule Pyro.Components.AppShell do
       doc:
         "When true, the menu shows as a drawer, on a phone. The caller sets it to true on `open_menu` and to false on `close_menu`."
 
+    prop :collapsible, :boolean,
+      default: false,
+      doc:
+        "When true, the sidebar has a button that collapses it to a rail of icons. Only with `layout` sidebar."
+
+    prop :collapsed, :boolean,
+      doc:
+        "Whether a collapsible sidebar is collapsed to icons. Without a value, the shell keeps its own state, expanded at the start."
+
     slot :brand, doc: "The logo or the name of the app, at the top of the sidebar or the top bar."
     slot :nav, doc: "The menu of the app, such as a nav menu."
     slot :header_start, doc: "The start of the header, such as a search or the title of the page."
@@ -56,7 +76,27 @@ defmodule Pyro.Components.AppShell do
       doc:
         "The phone menu should close: the drawer's close button (`close`), Escape (`escape`), a press on the backdrop (`outside`), the Back button (`back`), a link of the menu (`navigate`), or a window wider than a phone (`resize`). Set `menu_open` to false."
 
+    event :toggle_sidebar,
+      detail: [collapsed: :boolean],
+      doc:
+        "The user collapsed or expanded a collapsible sidebar. The detail holds the next value: set `collapsed` to it, and remember it."
+
+    state :own_collapsed, :boolean,
+      default: false,
+      doc: "Whether the sidebar is collapsed, without `collapsed`."
+
+    action :toggle_sidebar do
+      set :own_collapsed, not if(collapsed == nil, do: own_collapsed, else: collapsed)
+      emit :toggle_sidebar, collapsed: own_collapsed
+    end
+
     messages do
+      message :collapse_sidebar, "Collapse sidebar",
+        doc: "The accessible name of the button that collapses the full sidebar to icons."
+
+      message :expand_sidebar, "Expand sidebar",
+        doc: "The accessible name of the button that expands the sidebar from its icons."
+
       message :skip, "Skip to content", doc: "The link that moves the focus to the main content."
 
       message :open_menu, "Open the menu",
@@ -75,9 +115,28 @@ defmodule Pyro.Components.AppShell do
       >
         {msg(:skip)}
       </a>
-      <div :part="sidebar">
+      <div
+        :part="sidebar"
+        data-rail={collapsible and layout == :sidebar and
+          if(collapsed == nil, do: own_collapsed, else: collapsed) and ""}
+      >
         <div :if={slotted?(:brand)} :part="brand"><:slot name="brand" /></div>
         <div :if={slotted?(:nav) and not menu_open} :part="nav"><:slot name="nav" /></div>
+        <div :if={collapsible and layout == :sidebar} :part="rail">
+          <button
+            type="button"
+            :part="collapse"
+            :concept={control(:ghost, nil, :sm)}
+            aria-label={if(if(collapsed == nil, do: own_collapsed, else: collapsed),
+              do: msg(:expand_sidebar),
+              else: msg(:collapse_sidebar)
+            )}
+            aria-expanded={not if(collapsed == nil, do: own_collapsed, else: collapsed)}
+            :on-click={toggle_sidebar()}
+          >
+            <Pyro.Components.Icon name="chevrons-left" size={:sm} />
+          </button>
+        </div>
       </div>
       <div :part="page">
         <header :part="page_header">
@@ -115,9 +174,11 @@ defmodule Pyro.Components.AppShell do
     """
 
     style ~CSS"""
+    /* The sidebar's column is as wide as the sidebar: a rail when it is
+       collapsed. */
     :host {
       display: grid;
-      grid-template-columns: --width(sidebar) minmax(0, 1fr);
+      grid-template-columns: auto minmax(0, 1fr);
       min-block-size: 100dvh;
     }
 
@@ -134,14 +195,55 @@ defmodule Pyro.Components.AppShell do
       translate: none;
     }
 
+    /* The sidebar is the container `app-sidebar`: a nav item or group in it
+       shows only its icon once it is a rail. */
     [part~="sidebar"] {
       position: sticky;
       inset-block-start: 0;
       display: flex;
+      container: app-sidebar / inline-size;
       flex-direction: column;
+      inline-size: --width(sidebar);
       block-size: 100dvh;
       border-inline-end: solid --border-width(control) --color(neutral, muted);
       background-color: --color(neutral, subtle);
+    }
+
+    /* Collapsed: a rail of icons. */
+    [part~="sidebar"]:is([data-rail]) {
+      inline-size: calc(--size(control) + 4 * --space(2));
+    }
+
+    [part~="sidebar"]:is([data-rail]) [part~="brand"] {
+      justify-content: center;
+      padding-inline: --space(1);
+      overflow: hidden;
+    }
+
+    [part~="sidebar"]:is([data-rail]) [part~="nav"] {
+      padding-inline: --space(1);
+    }
+
+    [part~="rail"] {
+      display: flex;
+      flex: none;
+      justify-content: flex-end;
+      padding: --space(2);
+      border-block-start: solid --border-width(control) --color(neutral, muted);
+    }
+
+    [part~="sidebar"]:is([data-rail]) [part~="rail"] {
+      justify-content: center;
+    }
+
+    /* The chevrons point to where the sidebar goes: to the start side to
+       collapse, to the end side to expand. */
+    [part~="sidebar"]:is([data-rail]) [part~="collapse"], [part~="collapse"]:dir(rtl) {
+      scale: -1 1;
+    }
+
+    [part~="sidebar"]:is([data-rail]) [part~="collapse"]:dir(rtl) {
+      scale: none;
     }
 
     [part~="brand"] {
@@ -237,6 +339,7 @@ defmodule Pyro.Components.AppShell do
         flex-direction: row;
         gap: --space(4);
         align-items: center;
+        inline-size: auto;
         block-size: --size(app_header);
         padding-inline-end: --space(6);
         border-inline-end: 0;
@@ -342,6 +445,57 @@ defmodule Pyro.Components.AppShell do
         handles [:open_menu, :close_menu]
         text :skip, "Zum Inhalt springen"
       end
+
+      story :collapsible do
+        description "A sidebar that collapses to a rail of icons, with its own state."
+        props collapsible: true
+
+        slots brand: "B",
+              nav: [
+                {Pyro.Components.NavMenu, [label: "Main"],
+                 [
+                   inner_block: [
+                     {Pyro.Components.NavItem,
+                      [navigate: "#batches", icon: "flask", current: true],
+                      [inner_block: "Batches"]},
+                     {Pyro.Components.NavItem, [navigate: "#recipes", icon: "book"],
+                      [inner_block: "Recipes"]}
+                   ]
+                 ]}
+              ],
+              header_start: "Batches",
+              inner_block: {:lorem, 12}
+
+        handles [:open_menu, :close_menu, :toggle_sidebar]
+        part :rail
+        part :collapse
+      end
+
+      story :collapsed do
+        description "The app owns the state: the sidebar is a rail of icons."
+        props collapsible: true, collapsed: true
+
+        slots brand: "B",
+              nav: [
+                {Pyro.Components.NavMenu, [label: "Main"],
+                 [
+                   inner_block: [
+                     {Pyro.Components.NavItem,
+                      [navigate: "#batches", icon: "flask", current: true],
+                      [inner_block: "Batches"]},
+                     {Pyro.Components.NavItem,
+                      [navigate: "#recipes", icon: "book", count: 3, count_label: "late"],
+                      [inner_block: "Recipes"]}
+                   ]
+                 ]}
+              ],
+              header_start: "Batches",
+              inner_block: {:lorem, 12}
+
+        handles [:open_menu, :close_menu, :toggle_sidebar]
+        part :rail
+        part :collapse
+      end
     end
 
     conformance do
@@ -372,6 +526,17 @@ defmodule Pyro.Components.AppShell do
         visible part: :menu
         click part: :menu
         emitted :open_menu
+      end
+
+      behavior "the rail button collapses and expands the sidebar" do
+        story :collapsible
+        attrs part: :collapse, aria_label: "Collapse sidebar", aria_expanded: "true"
+        click part: :collapse
+        emitted :toggle_sidebar, collapsed: true
+        attrs part: :collapse, aria_label: "Expand sidebar", aria_expanded: "false"
+        click part: :collapse
+        emitted :toggle_sidebar, collapsed: false
+        attrs part: :collapse, aria_label: "Collapse sidebar", aria_expanded: "true"
       end
 
       behavior "on a phone Escape closes the open menu" do

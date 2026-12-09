@@ -16,7 +16,8 @@
 // records of a relationship field come from its read, by RPC, with the
 // actor's session.
 
-import { createMemo, createSignal, Show, untrack } from 'solid-js';
+import { createMemo, createSignal, onCleanup, Show, untrack } from 'solid-js';
+import { createAggregate } from './grouped';
 import type { JSX } from '@solidjs/web';
 import { usePyro, type PyroManiacContextValue } from './context';
 import { englishMessages, useMessages, type MessageKey } from './messages';
@@ -48,8 +49,74 @@ export interface ConditionEditor {
   /** The condition that the open editor starts from, or null for a new one. */
   current(): EditedCondition | null;
   search(field: FilterField, text: string): Promise<SelectOption[]>;
+  /** The editor chose a field (or none): its values are counted, once the choice settles. */
+  field(key: string | null): void;
   apply(condition: EditedCondition): void;
   close(): void;
+}
+
+/** The counts of the values of the field that the editor has open (`:facets`). */
+export interface FieldCounts {
+  /** Count the values of a field (debounced), or stop (`null`). */
+  want(key: string | null): void;
+  /** The counts of the field's values by their keys, once the call answered; `labels` names a relationship's records. */
+  of(key: string): { counts: Record<string, number>; labels: Record<string, string> } | undefined;
+}
+
+/** How long the editor's field must stay chosen before its values are counted. */
+const COUNT_DELAY = 150;
+
+/**
+ * The facet counts of the condition editor: when a field with a `group`
+ * opens, one call of the read's aggregate counts the records of each of
+ * its values under the filter without that field's own conditions.
+ */
+export function createFieldCounts(options: {
+  action: string;
+  resource: string;
+  fields: Record<string, ListFilterField>;
+  filter: (except?: string) => unknown;
+}): FieldCounts {
+  const [wanted, setWanted] = createSignal<string | null>(null);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const group = () => {
+    const key = wanted();
+    return key ? options.fields[key]?.group : undefined;
+  };
+  const aggregate = createAggregate({
+    action: options.action,
+    resource: options.resource,
+    enabled: () => group() !== undefined,
+    measures: () => {
+      const rows = group();
+      return rows ? [{ name: 'facet', kind: 'count' as const, rows }] : [];
+    },
+    filter: () => {
+      const key = wanted();
+      return key ? options.filter(key) : undefined;
+    },
+  });
+  onCleanup(() => clearTimeout(timer));
+
+  return {
+    want: (key) => {
+      clearTimeout(timer);
+      if (key === null) return void setWanted(null);
+      if (!options.fields[key]?.group) return;
+      timer = setTimeout(() => setWanted(key), COUNT_DELAY);
+    },
+    of: (key) => {
+      if (wanted() !== key || aggregate.loading) return undefined;
+      const counts: Record<string, number> = {};
+      const labels: Record<string, string> = {};
+      for (const point of aggregate.points) {
+        if (point.measure !== 'facet' || point.row === undefined || point.row === '') continue;
+        counts[point.row] = point.value ?? 0;
+        if (point.rowLabel) labels[point.row] = point.rowLabel;
+      }
+      return { counts, labels };
+    },
+  };
 }
 
 export interface Conditions {
@@ -181,6 +248,7 @@ export function createConditions(
   value: () => FilterBarValue,
   set: (value: FilterBarValue) => void,
   editable: boolean,
+  counts?: FieldCounts,
 ): Conditions {
   const pyro = optionalPyro();
   const m = useMessages().m;
@@ -263,7 +331,7 @@ export function createConditions(
   // them by reference, so a search does not replace its inputs. A
   // relationship's options are the records known when it opens (the chosen
   // ones); its searches add theirs.
-  const editorFields = createMemo((): FilterField[] => {
+  const openFields = createMemo((): FilterField[] => {
     editing();
     const known = untrack(labels);
     return Object.entries(fields)
@@ -276,6 +344,27 @@ export function createConditions(
         return { key, label: f.label ?? key, type: f.type as string, ...(options ? { options } : {}) };
       });
   });
+
+  // The counted field's options with their counts (shown apart from the
+  // label); a relationship also gets the records that the counts name, and
+  // a boolean its "true" and "false", whose counts Yes and No show. The
+  // other fields keep their objects.
+  const editorFields = createMemo((): FilterField[] =>
+    openFields().map((field) => {
+      const counted = counts?.of(field.key);
+      if (!counted) return field;
+      const options = [...(field.options ?? [])];
+      if (field.type === 'boolean') {
+        for (const value of ['true', 'false']) {
+          if (!options.some((o) => o.value === value)) options.push({ value, label: value });
+        }
+      }
+      for (const [value, label] of Object.entries(counted.labels)) {
+        if (!options.some((o) => o.value === value)) options.push({ value, label });
+      }
+      return { ...field, options: options.map((o) => ({ ...o, count: counted.counts[o.value] ?? 0 })) };
+    }),
+  );
 
   const anchorOf = (id: string) => (typeof document === 'undefined' ? null : document.getElementById(id));
 
@@ -305,12 +394,17 @@ export function createConditions(
       remember(field.key, shown);
       return shown;
     },
+    field: (key) => counts?.want(key),
     apply: (condition) => {
       const node = conditionNode(condition, operatorsOf(condition.field));
       set(putCondition(untrack(value), node, untrack(editing)?.id));
       setEditing(undefined);
+      counts?.want(null);
     },
-    close: () => setEditing(undefined),
+    close: () => {
+      setEditing(undefined);
+      counts?.want(null);
+    },
   };
 
   return {
@@ -349,6 +443,7 @@ export function PyroManiacFilterEditor(props: { editor: ConditionEditor }): JSX.
             operators={props.editor.operators}
             value={untrack(props.editor.current)}
             search={props.editor.search}
+            onField={(field) => props.editor.field(field)}
             onApply={(condition) => props.editor.apply(condition)}
             onCancel={() => props.editor.close()}
           />

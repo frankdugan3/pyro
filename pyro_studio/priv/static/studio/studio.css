@@ -329,6 +329,29 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .plan-answer textarea { font-family: inherit; font-size: 14.5px; }
 .block-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .block-editor-actions .hint { color: var(--muted); font-size: 12px; }
+/* The table editor: a grid of inputs, alignment radios and +/× buttons per
+   column, +/× per row. The radios look like the mode toggle. */
+.table-editor .visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.table-editor-scroll { overflow-x: auto; }
+.prose .table-editor-grid { display: table; border-collapse: collapse; margin: 0; font-size: 13px; }
+.prose .table-editor-grid tr :is(th, td) { border: 0; padding: 2px; background: none; vertical-align: middle; }
+.table-editor-grid input[type="text"] { inline-size: 100%; min-inline-size: 9rem; font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; }
+.table-editor-grid th input[type="text"] { font-weight: 600; }
+.table-editor-grid input.align-center { text-align: center; }
+.table-editor-grid input.align-right { text-align: end; }
+.table-editor-columns td { white-space: nowrap; }
+.table-align { display: inline-flex; border: 0; margin: 0; padding: 0; vertical-align: middle; }
+.table-align label { position: relative; margin-left: -1px; padding: 0 7px; font-size: 11.5px; line-height: 1.7; border: 1px solid var(--line); background: var(--panel); cursor: pointer; }
+.table-align label:first-of-type { margin-left: 0; border-radius: 4px 0 0 4px; }
+.table-align label:last-of-type { border-radius: 0 4px 4px 0; }
+.table-align label:hover { border-color: var(--accent); z-index: 1; }
+.table-align input { position: absolute; opacity: 0; inline-size: 1px; block-size: 1px; margin: 0; }
+.table-align label:has(input:checked) { background: var(--selected); border-color: var(--accent); z-index: 1; }
+.table-align label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 2; }
+.table-editor-tools { display: inline-flex; gap: 2px; margin-inline-start: 6px; vertical-align: middle; }
+.prose tr td.table-editor-tools { display: table-cell; white-space: nowrap; }
+.table-editor-tools button { font-size: 11.5px; padding: 0 6px; line-height: 1.6; }
+.table-editor-tools button:disabled { opacity: .4; cursor: default; }
 .plan-question { border: 1px solid var(--line); border-inline-start: 3px solid var(--warning); border-radius: 6px; background: var(--panel); padding: 10px 14px; margin: 0 0 14px; cursor: auto; scroll-margin-top: 16px; }
 /* Alt+N and Alt+P land a question below the sticky undo bar. */
 .plan-main:has(> .plan-bar) .plan-question { scroll-margin-top: 64px; }

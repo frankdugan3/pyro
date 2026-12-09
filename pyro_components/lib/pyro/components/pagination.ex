@@ -21,6 +21,13 @@ defmodule Pyro.Components.Pagination do
     `page_count` too, Next is enabled before the last page, so a caller
     that keeps the page and the count needs neither `has_previous` nor
     `has_next`.
+
+    With `page_href`, the page is in the URL: each page is a link to its
+    own URL, `page_href` with its number for `{page}` (`?page={page}`), so
+    a page can be bookmarked, shared and opened in a new tab. Previous,
+    Next and the numbered pages are then links, from `page`, and send no
+    `previous`, `next` or `page`; the app reads the page from the URL. The
+    page size still sends `page_size`.
     """
 
     prop :info, :string,
@@ -40,6 +47,10 @@ defmodule Pyro.Components.Pagination do
       default: false,
       reflect?: true,
       doc: "When true, one Load more button replaces the page controls."
+
+    prop :page_href, :string,
+      doc:
+        "The URL of a page, with `{page}` for its number, such as `?page={page}`. With it, Previous, Next and the numbered pages are links to their pages, and send no events."
 
     prop :page_size, :integer, default: 25, doc: "The number of rows on a page."
 
@@ -81,6 +92,20 @@ defmodule Pyro.Components.Pagination do
             2 + max(0, window_to(page, count) - window_from(page) + 1) +
               gaps(window_from(page), window_to(page, count), count)
       end
+    end
+
+    helper :href_of do
+      arg :template, :string
+      arg :page, :integer
+      returns :string
+      doc "The URL of a page: `page_href` with the page's number for `{page}`."
+
+      examples [
+        {["?page={page}", 3], "?page=3"},
+        {["/batches/p{page}?q=ipa", 12], "/batches/p12?q=ipa"}
+      ]
+
+      body do: replace_all(template, "{page}", Integer.to_string(page))
     end
 
     helper :has_choice do
@@ -190,27 +215,51 @@ defmodule Pyro.Components.Pagination do
         :on-click={emit(:next)}
       />
       <div :if={not load_more} :part="pages">
+        <a
+          :if={page_href != nil and page != nil and page > 1}
+          :part="previous"
+          :concept={control(:ghost, nil, :md)}
+          href={href_of(page_href, page - 1)}
+          rel="prev"
+          aria-label={msg(:previous)}
+          title={msg(:previous)}
+        >
+          <Pyro.Components.Icon name="chevron-left" />
+        </a>
         <Pyro.Components.IconButton
+          :else
           :part="previous"
           icon="chevron-left"
           label={msg(:previous)}
-          disabled={not (has_previous or (page != nil and page > 1))}
+          disabled={page_href != nil or not (has_previous or (page != nil and page > 1))}
           :on-click={emit(:previous)}
         />
         <ul :if={page != nil and page_count != nil and page_count > 1} :part="list">
           <li :for={i <- 0..(entries(page, page_count) - 1)} :part="entry">
-            <button
-              :if={entry(i, page, page_count) > 0}
-              type="button"
-              :part="page"
-              :concept={control(:ghost, nil, :sm)}
-              aria-current={if entry(i, page, page_count) == page, do: "page", else: nil}
-              aria-label={msg(:page, page: entry(i, page, page_count))}
-              :on-click={emit(:page, page: entry(i, page, page_count))}
-            >
-              {Integer.to_string(entry(i, page, page_count))}
-            </button>
-            <span :else :part="gap" aria-hidden="true">…</span>
+            <span :if={entry(i, page, page_count) == 0} :part="gap" aria-hidden="true">…</span>
+            <span :else :part="page_box">
+              <a
+                :if={page_href != nil}
+                :part="page"
+                :concept={control(:ghost, nil, :sm)}
+                href={href_of(page_href, entry(i, page, page_count))}
+                aria-current={if entry(i, page, page_count) == page, do: "page", else: nil}
+                aria-label={msg(:page, page: entry(i, page, page_count))}
+              >
+                {Integer.to_string(entry(i, page, page_count))}
+              </a>
+              <button
+                :else
+                type="button"
+                :part="page"
+                :concept={control(:ghost, nil, :sm)}
+                aria-current={if entry(i, page, page_count) == page, do: "page", else: nil}
+                aria-label={msg(:page, page: entry(i, page, page_count))}
+                :on-click={emit(:page, page: entry(i, page, page_count))}
+              >
+                {Integer.to_string(entry(i, page, page_count))}
+              </button>
+            </span>
           </li>
         </ul>
         <span :if={page != nil and page_count != nil and page_count > 1} :part="compact">
@@ -219,11 +268,25 @@ defmodule Pyro.Components.Pagination do
         <span :if={page != nil and (page_count == nil or page_count <= 1)} :part="current">
           {msg(:page, page: page)}
         </span>
+        <a
+          :if={page_href != nil and page != nil and
+            (has_next or (page_count != nil and page < page_count))}
+          :part="next"
+          :concept={control(:ghost, nil, :md)}
+          href={href_of(page_href, page + 1)}
+          rel="next"
+          aria-label={msg(:next)}
+          title={msg(:next)}
+        >
+          <Pyro.Components.Icon name="chevron-right" />
+        </a>
         <Pyro.Components.IconButton
+          :else
           :part="next"
           icon="chevron-right"
           label={msg(:next)}
-          disabled={not (has_next or (page != nil and page_count != nil and page < page_count))}
+          disabled={page_href != nil or
+            not (has_next or (page != nil and page_count != nil and page < page_count))}
           :on-click={emit(:next)}
         />
       </div>
@@ -291,9 +354,20 @@ defmodule Pyro.Components.Pagination do
       grid-template-columns: minmax(--size(control_sm), auto);
     }
 
+    [part~="page-box"] {
+      display: contents;
+    }
+
     [part~="page"] {
       font-variant-numeric: tabular-nums;
       font-weight: --font-weight(medium);
+    }
+
+    /* Previous and Next as links (`page_href`): as wide as they are high,
+       as the icon buttons. */
+    [part~="previous"]:is([href]), [part~="next"]:is([href]) {
+      --_control-padding-inline: 0;
+      aspect-ratio: 1;
     }
 
     /* The concept has no current state, so the current page has a ring. */
@@ -393,6 +467,13 @@ defmodule Pyro.Components.Pagination do
         handles [:next]
         part :more
         no_part :pages
+      end
+
+      story :links do
+        description "The page is in the URL: each page is a link."
+        props info: "101–125 of 312", page: 5, page_count: 13, page_href: "?page={page}"
+        part :list
+        part :gap
       end
 
       story :german do

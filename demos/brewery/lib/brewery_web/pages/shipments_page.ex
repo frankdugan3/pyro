@@ -2,7 +2,8 @@ defmodule BreweryWeb.ShipmentsPage do
   @moduledoc """
   The shipments, the newest first, filtered by the filter bar (To approve
   and In transit, with their counts; the dashboard and Reports set the
-  status or the carrier): each links to its shipment.
+  status or the carrier): each links to its shipment, and opens into its
+  lines (the open rows are in the URL: `?table[open]=...`).
   """
   use BreweryWeb.UI, :component
   alias Brewery.Production.Shipment
@@ -26,7 +27,7 @@ defmodule BreweryWeb.ShipmentsPage do
         <:search name="to_approve" label="To approve" :where="status == :awaiting_approval" />
         <:search name="in_transit" label="In transit" :where="status == :shipped" />
       </FilterBar>
-      <DataTable label="Shipments" :read="shipments <- Shipment.read where {f} sort -number page 25">
+      <DataTable label="Shipments" :as="table" :read="shipments <- Shipment.read where {f} sort -number page 25">
         <:col :field={:number} :let={s} label="Shipment">
           <Link :to="ShipmentPage(id: {s.id})">{s.number}</Link>
           <AvatarStack :presence={s} />
@@ -35,6 +36,11 @@ defmodule BreweryWeb.ShipmentsPage do
         <:col :field={:ship_date} />
         <:col :field={:carrier} />
         <:col :field={:status} />
+        <:expansion :let={s}>
+          <ul data-part="shipment-lines" :read="lines <- {s}.lines">
+            <li :for={l <- lines} data-line={l.id}>{l.description}: {text(l.kegs)} kegs</li>
+          </ul>
+        </:expansion>
       </DataTable>
     </div>
     """

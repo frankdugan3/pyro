@@ -38,19 +38,25 @@ export function ExDates(props: ExDatesProps): JSX.Element {
       <span data-part="month">
         <time datetime={p.day}>{format.date(p.day, { month: "long", year: "numeric" })}</time>
       </span>
+      {" "}
       <span data-part="weekday">
         <time datetime={p.day}>
           {format.date(p.day, { weekday: "short", month: "short", day: "numeric" })}
         </time>
       </span>
+      {" "}
       <span data-part="range">{format.dateRange(p.from, p.to)}</span>
+      {" "}
       <span data-part="time">{format.time(p.minutes)}</span>
+      {" "}
       <span data-part="local">
         {`${format.localDay(p.at, p.timeZone)} ${format.time(format.localMinutes(p.at, p.timeZone))}`}
       </span>
+      {" "}
       <span data-part="stamp">
         <time datetime={p.at}>{format.datetime(p.at, { date: "medium", time: "short" })}</time>
       </span>
+      {" "}
       <span data-part="kept">
         <time datetime={"2026-11-12T08:15:00-05:00"}>
           {format.time("2026-11-12T08:15:00-05:00", { zone: "keep" })}

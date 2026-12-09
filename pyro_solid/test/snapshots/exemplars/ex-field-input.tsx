@@ -57,6 +57,7 @@ export function ExFieldInput(props: ExFieldInputProps): JSX.Element {
           aria-invalid={p.errors.length > 0 ? "true" : undefined}
           aria-describedby={describedBy(`${id}-control`, p.description !== undefined, p.errors, p.unit !== undefined ? [`${id}-unit`] : [])}
         />
+        {" "}
         <Show when={p.unit !== undefined}>
           <span data-part="unit" id={`${id}-unit`}>{p.unit}</span>
         </Show>

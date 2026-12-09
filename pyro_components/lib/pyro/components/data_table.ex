@@ -74,7 +74,11 @@ defmodule Pyro.Components.DataTable do
     PageUp and PageDown move between the cells, and Enter or F2 on an
     editable cell (or a double click) sends `edit_cell`. The cells listed
     in `editing` show the `editor` slot, which gets the row and the column;
-    the focus moves into it.
+    the focus moves into it. Enter in the editor (not in a text area), or
+    the focus leaving it, sends `commit_cell`, and Escape sends
+    `cancel_cell`, each with the row and the column: save the value or
+    drop it, and take the column out of the row's `editing`. The focus
+    then goes back to the cell.
 
     A `masked` column hides its cells behind dots, as a masked Value does,
     for a sensitive value; when someone handles `reveal`, each masked cell
@@ -96,7 +100,7 @@ defmodule Pyro.Components.DataTable do
     """
 
     controller "data_table.ts",
-      emits: [:sort, :edit_cell, :columns_change, :move, :column_move]
+      emits: [:sort, :edit_cell, :commit_cell, :cancel_cell, :columns_change, :move, :column_move]
 
     roving :rows do
       on :table
@@ -292,6 +296,16 @@ defmodule Pyro.Components.DataTable do
       detail: [id: :string, column: :string],
       doc: "The user started the edit of a cell: Enter or F2 in a grid, or a double click."
 
+    event :commit_cell,
+      detail: [id: :string, column: :string],
+      doc:
+        "The user ended the edit of a cell to keep it: Enter in its editor (not in a text area), or the focus left the editor. Save the value, and take the column out of the row's `editing`."
+
+    event :cancel_cell,
+      detail: [id: :string, column: :string],
+      doc:
+        "The user ended the edit of a cell to drop it: Escape in its editor. Take the column out of the row's `editing`; the value stays as it was."
+
     event :columns_change,
       detail: [ids: {:list, :string}, hidden: {:list, :string}],
       doc:
@@ -480,7 +494,13 @@ defmodule Pyro.Components.DataTable do
                  >
                    <Pyro.Components.Icon name="chevron-right" size={:sm} />
                  </button>
-                 <div :if={Enum.any?(row.editing || [], &(&1 == c.id))} :part="editor">
+
+                 <div
+                   :if={Enum.any?(row.editing || [], &(&1 == c.id))}
+                   :part="editor"
+                   :on-keydown={controller(:editor_key)}
+                   :on-focusout={controller(:editor_left)}
+                 >
                    <:slot name="editor" arg={%{row: row, column: c.id}}></:slot>
                  </div>
                  <div :else :part="value">
@@ -502,6 +522,7 @@ defmodule Pyro.Components.DataTable do
                    </span>
                    <span :else :part="shown"><:slot name="col" entry={c} arg={row}></:slot></span>
                  </div>
+
                  <span :if={ci == 0 and slotted?(:row_meta)} :part="meta">
                    <:slot name="row_meta" arg={row}></:slot>
                  </span>
@@ -753,6 +774,7 @@ defmodule Pyro.Components.DataTable do
                   >
                     <Pyro.Components.Icon name="grip" size={:sm} />
                   </button>
+
                   <button
                     :if={c.sortable == true and handled?(:sort)}
                     :part="sort"
@@ -1154,7 +1176,7 @@ defmodule Pyro.Components.DataTable do
     [part~="meta"] {
       display: inline-flex;
       vertical-align: middle;
-      margin-inline-start: --space(2);
+      margin-inline-start: --space(1);
     }
 
     /* A masked cell: dots, and Show beside them. */
@@ -1193,14 +1215,15 @@ defmodule Pyro.Components.DataTable do
       box-shadow: inset 0 0 0 --border-width(strong) --color(primary, accent);
     }
 
-    /* The toggle of a row's details, before its first value. */
+    /* The toggle of a row's details, before its first value (and the
+       space after it in the template). */
     [part~="expand"] {
       display: inline-grid;
       place-items: center;
       vertical-align: middle;
       inline-size: --size(control_sm);
       block-size: --size(control_sm);
-      margin-inline: calc(-1 * --space(1)) --space(1);
+      margin-inline: calc(-1 * --space(1)) 0;
       padding: 0;
       border: 0;
       border-radius: --radius(control);
@@ -1437,8 +1460,8 @@ defmodule Pyro.Components.DataTable do
       cursor: grabbing;
     }
 
-    /* The grips of the columns: in a header before its label, in the panel
-       before the checkbox. */
+    /* The grips of the columns: in a header before its label (and the
+       space after it in the template), in the panel before the checkbox. */
     [part~="column-handle"], [part~="column-grip"] {
       display: inline-grid;
       flex: none;
@@ -1446,7 +1469,7 @@ defmodule Pyro.Components.DataTable do
       vertical-align: middle;
       inline-size: --size(icon_lg);
       block-size: --size(icon_lg);
-      margin-inline: calc(-1 * --space(1)) --space(1);
+      margin-inline: calc(-1 * --space(1)) 0;
       padding: 0;
       border: 0;
       border-radius: --radius(small);
@@ -1758,7 +1781,7 @@ defmodule Pyro.Components.DataTable do
                  label: {:arg, [:row, :label]}, hide_label: true, value: {:arg, [:row, :amount]}}
               ]
 
-        handles [:edit_cell]
+        handles [:edit_cell, :commit_cell, :cancel_cell]
         root attrs: [data_grid: true]
         part :editor
       end
@@ -2027,6 +2050,20 @@ defmodule Pyro.Components.DataTable do
         press "ArrowDown"
         press "Enter"
         emitted :edit_cell, id: "hops", column: "amount"
+      end
+
+      behavior "Enter in a cell's editor keeps the edit" do
+        story :grid
+        click part: :editor
+        press "Enter"
+        emitted :commit_cell, id: "malt", column: "amount"
+      end
+
+      behavior "Escape in a cell's editor drops the edit" do
+        story :grid
+        click part: :editor
+        press "Escape"
+        emitted :cancel_cell, id: "malt", column: "amount"
       end
 
       behavior "the column panel shows and hides the columns" do

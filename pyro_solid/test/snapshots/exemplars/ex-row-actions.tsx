@@ -223,6 +223,7 @@ export function ExRowActions(props: ExRowActionsProps): JSX.Element {
               >
                 {item().name}
               </button>
+              {" "}
               <div data-part="panel" hidden={managed() !== item().id}>
                 <button
                   data-part="rename"
@@ -233,6 +234,7 @@ export function ExRowActions(props: ExRowActionsProps): JSX.Element {
                 >
                   Rename
                 </button>
+                {" "}
                 <input
                   data-part="rename-input"
                   type="text"
@@ -241,13 +243,16 @@ export function ExRowActions(props: ExRowActionsProps): JSX.Element {
                   aria-invalid={problem() && managed() === item().id ? "true" : undefined}
                   onKeyDown={(e) => { if (!e.defaultPrevented && !e.isComposing) { if ((e.key === "Enter" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey)) { e.preventDefault(); rename(item().id); } } }}
                 />
+                {" "}
                 <button data-part="delete" type="button" onClick={() => remove(item().id)}>Delete</button>
               </div>
             </li>
           )}
         </For>
       </ul>
+      {" "}
       <button data-part="add" type="button" onClick={() => addItem(crypto.randomUUID())}>Add</button>
+      {" "}
       <input
         data-part="search"
         type="text"
@@ -256,8 +261,11 @@ export function ExRowActions(props: ExRowActionsProps): JSX.Element {
         onKeyDown={(e) => resultsKeydown(e.currentTarget, e, activeContext)}
         onInput={(e) => resultsFilter(e.currentTarget, e, activeContext)}
       />
+      {" "}
       <input data-part="all" type="checkbox" aria-label="All" />
+      {" "}
       <button data-part="clear" type="button" onClick={clear}>Clear</button>
+      {" "}
       <ul
         data-part="results"
         role="listbox"
@@ -273,6 +281,7 @@ export function ExRowActions(props: ExRowActionsProps): JSX.Element {
         </For>
       </ul>
       <p data-part="no-match" hidden>No match</p>
+      {" "}
       <ExLeaf data-part="results-box" text="Box" />
     </div>
   );

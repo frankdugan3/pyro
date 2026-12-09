@@ -75,6 +75,7 @@ export function ExSortable(props: ExSortableProps): JSX.Element {
         data-dropped="{name}. Dropped, not moved."
         data-cancelled="{name}. Move cancelled."
       />
+      {" "}
       <ul>
         <For each={p.items} keyed={(item) => item.id}>
           {(item) => (
@@ -85,6 +86,7 @@ export function ExSortable(props: ExSortableProps): JSX.Element {
               data-moving={p.presence && p.moving.some((mv) => mv.id === item().id) ? "" : undefined}
             >
               <button data-part="handle" type="button" aria-label={`Move ${item().label}`}>=</button>
+              {" "}
               {item().label}
             </li>
           )}

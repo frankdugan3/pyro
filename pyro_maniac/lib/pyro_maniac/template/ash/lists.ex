@@ -18,8 +18,9 @@ defmodule PyroManiac.Template.Ash.Lists do
       their labels);
     * a `:sort`, `:columns` and `:selection` of a slot of entries (a
       DataTable): `name.sort` (a sort text, `sort {name.sort}`),
-      `name.columns` (the hidden columns) and, with `:select`,
-      `name.selection` (`%{ids, all, count}`).
+      `name.columns` (the hidden columns), with `:select`,
+      `name.selection` (`%{ids, all, count}`), and with an `<:expansion>`,
+      `name.open` (the ids of the open rows, `table[open]=b1,b2`).
 
   Each value is kept under its own key in the URL (`?f[stage]=planned`,
   `pager=2`, `table[sort]=-brew_date`); the hidden columns and the saved
@@ -182,7 +183,41 @@ defmodule PyroManiac.Template.Ash.Lists do
                :selection -> selection_type()
              end}
 
-    {:map, fields ++ read_markers(node)}
+    open = if expands?(node, ir), do: [open: {:list, :string}], else: []
+
+    {:map, fields ++ open ++ read_markers(node)}
+  end
+
+  @doc """
+  Whether a component's node opens rows into their details: an
+  `<:expansion>` entry, and an `expand` event (a DataTable's).
+  """
+  def expands?(%Component{slots: slots}, %{events: events}),
+    do:
+      Enum.any?(slots, &(&1.name == :expansion)) and
+        Enum.any?(events, &(&1.name == :expand))
+
+  def expands?(_node, _ir), do: false
+
+  @doc """
+  Checks the row expansions of a component that a read fills: its open
+  rows are a value of its `:as` (`table.open`, `?table[open]=b1,b2` in the
+  URL), so a reload or a shared link opens them again.
+  """
+  def check_expansion(%Directive{} = d, %Component{module: module} = node, env) do
+    ir = env[:component] && env.component.(module)
+
+    if expands?(node, ir) and not Enum.any?(node.ext, &(&1.name == :as)) do
+      {:error,
+       [
+         err(
+           d,
+           "#{short(module)} opens rows into their `<:expansion>`; its `:as` keeps the open rows in the URL (`?table[open]=...`). Add `:as=\"table\"`."
+         )
+       ]}
+    else
+      :ok
+    end
   end
 
   # The resource and the action of a table's read, for `bulk(action,
@@ -864,7 +899,8 @@ defmodule PyroManiac.Template.Ash.Lists do
       attrs = column_attrs(s, d, name, fields)
 
       sortable? =
-        info.kind != :relationship and Schema.in_list?((expose && expose.sort) || [], [name])
+        info.kind not in [:relationship, :attachments] and
+          Schema.in_list?((expose && expose.sort) || [], [name])
 
       value =
         Map.merge(info, %{
@@ -914,13 +950,9 @@ defmodule PyroManiac.Template.Ash.Lists do
         {:ok, %{kind: :relationship, destination: dest}}
 
       %{} ->
-        {:error,
-         [
-           err(
-             d,
-             "`#{name}` of #{Schema.short(resource)} is a list of records; a column shows one value."
-           )
-         ]}
+        if attachments?(resource, name),
+          do: {:ok, %{kind: :attachments}},
+          else: many_error(resource, name, d)
 
       nil ->
         case Schema.field(resource, [name]) do
@@ -932,6 +964,28 @@ defmodule PyroManiac.Template.Ash.Lists do
             {:error, [err(d, message)]}
         end
     end
+  end
+
+  defp many_error(resource, name, d) do
+    {:error,
+     [
+       err(
+         d,
+         "`#{name}` of #{Schema.short(resource)} is a list of records; a column shows one value."
+       )
+     ]}
+  end
+
+  @doc """
+  Whether a relationship of a resource holds the files of an AshStorage
+  `has_many_attached`.
+  """
+  def attachments?(resource, name) do
+    # AshStorage is optional: no compile-time reference to its modules.
+    info = Module.concat([AshStorage, Info])
+
+    Code.ensure_loaded?(info) and AshStorage in Spark.extensions(resource) and
+      Enum.any?(info.attachments(resource), &(&1.name == name and &1.type == :many))
   end
 
   defp field_type(%{type: type}) do

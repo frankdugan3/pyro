@@ -45,7 +45,7 @@ defmodule Pyro.MixProject do
   defp deps do
     [
       {:spark, "~> 2.7"},
-      {:color, "~> 0.13"},
+      {:color, "~> 1.0"},
       {:jason, "~> 1.4"},
       # The PO files of the messages (`Pyro.Library.Info.translations/3`).
       {:expo, "~> 1.1"},

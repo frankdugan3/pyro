@@ -57,10 +57,13 @@ export function ExFieldFrame(props: ExFieldFrameProps): JSX.Element {
           <span data-part="mark" aria-hidden="true">*</span>
         </Show>
       </label>
+      {" "}
       <Show when={p.description !== undefined}>
         <div data-part="description" id={`${p.for}-description`}>{p.description}</div>
       </Show>
+      {" "}
       {p.children}
+      {" "}
       <Show when={p.errors.length > 0}>
         <div data-part="errors" id={`${p.for}-error`}>
           <For each={p.errors}>

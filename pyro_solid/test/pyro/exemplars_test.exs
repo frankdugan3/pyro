@@ -24,6 +24,8 @@ defmodule Pyro.Solid.ExemplarsTest do
     Pyro.Exemplars.Icons,
     Pyro.Exemplars.Styles,
     Pyro.Exemplars.SrOnly,
+    Pyro.Exemplars.NoFormat,
+    Pyro.Exemplars.TableRows,
     Pyro.Exemplars.Helpers,
     Pyro.Exemplars.SlotOnly,
     Pyro.Exemplars.ConceptDefaults,
@@ -38,7 +40,9 @@ defmodule Pyro.Solid.ExemplarsTest do
     Pyro.Exemplars.Details,
     Pyro.Exemplars.Fragments,
     Pyro.Exemplars.State,
+    Pyro.Exemplars.StateMessages,
     Pyro.Exemplars.Controller,
+    Pyro.Exemplars.ControllerFormat,
     Pyro.Exemplars.Roving,
     Pyro.Exemplars.Rovings,
     Pyro.Exemplars.Active,
@@ -263,6 +267,49 @@ defmodule Pyro.Solid.ExemplarsTest do
           do: "#{r["title"]}: #{Enum.join(r["failures"], "; ")}"
 
     assert failed == [], Enum.join(failed, "\n")
+  end
+
+  # `:no-format`: the text of the element is the template's, whitespace and
+  # all, as LiveView renders it (pyro's exemplar test; the stories' text
+  # checks collapse whitespace).
+  test "a `:no-format` element renders its text as written", %{files: files} do
+    if Render.node_cmd() == nil,
+      do: flunk("Node 26 (through mise) is needed for the render tests.")
+
+    name = Emitter.component_name(Pyro.Component.Info.ir(Pyro.Exemplars.NoFormat))
+
+    scenario = """
+    import { createComponent, flush } from "solid-js";
+    import { render } from "@solidjs/web";
+    import * as C from "./solid/src/index";
+
+    const texts: (string | null)[] = [];
+    await C.loadLocale("en");
+    for (const loud of [false, true]) {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const view = () => createComponent((C as any).#{name}, { name: "Ada", loud });
+      const dispose = render(
+        () => createComponent(C.LocaleProvider, { locale: "en", timeZone: "UTC", get children() { return view(); } }),
+        host,
+      );
+      flush();
+      texts.push(host.querySelector("pre")?.textContent ?? null);
+      dispose();
+      host.remove();
+    }
+    console.log("RESULTS " + JSON.stringify(texts));
+    """
+
+    {output, status} = Render.in_dir(&Render.run(&1, files, scenario))
+    assert status == 0, output
+    [_, json] = Regex.run(~r/RESULTS (.*)$/m, output)
+
+    assert Jason.decode!(json) ==
+             for(
+               word <- ["quiet", "LOUD"],
+               do: ~s|  def  hello(name),\n    do: "Hello, Ada!"  &  #{word}\n|
+             )
   end
 
   # The TypeScript half of each helper gives the results of its examples,

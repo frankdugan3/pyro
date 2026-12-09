@@ -62,7 +62,12 @@ function textValue(type: string | undefined, multiple: boolean, detail: { value?
 
 /** The options of the contract (a `null` description) as the options of a Pyro component. */
 const pyroOptions = (options: SelectOption[]) =>
-  options.map((option) => ({ value: option.value, label: option.label, description: option.description ?? undefined }));
+  options.map((option) => ({
+    value: option.value,
+    label: option.label,
+    description: option.description ?? undefined,
+    count: option.count ?? undefined,
+  }));
 
 /** The options of a field, with the records that a search found before (by value, so the chosen ones keep their labels). */
 function mergeOptions(given: SelectOption[] | undefined, found: SelectOption[] | undefined): SelectOption[] {
@@ -80,16 +85,29 @@ function mergeOptions(given: SelectOption[] | undefined, found: SelectOption[] |
 function useFields(props: { fields: FilterField[]; operators: (field: FilterField) => FilterOperator[]; search?: FilterSearch }) {
   const [found, setFound] = createSignal<Record<string, SelectOption[]>>({});
   // A memo: the Pyro components render the fields with a `For` by reference,
-  // so new objects on each read would replace the inputs of the conditions.
-  const fields = createMemo(() =>
-    props.fields.map((field) => ({
-      key: field.key,
-      label: field.label,
-      type: field.type,
-      options: pyroOptions(mergeOptions(field.options, found()[field.key])),
-      operators: props.operators(field).map((o) => ({ id: o.id, label: o.label, valueless: o.valueless, multiple: o.multiple })),
-    })),
-  );
+  // so new objects on each read would replace the inputs of the conditions;
+  // a field that did not change (a count of another came in) keeps its object.
+  type PyroField = { key: string; label: string; type: string; options: ReturnType<typeof pyroOptions>; operators: { id: string; label: string; valueless?: boolean; multiple?: boolean }[] };
+  let last = new Map<string, { text: string; field: PyroField }>();
+  const fields = createMemo(() => {
+    const next = new Map<string, { text: string; field: PyroField }>();
+    const out = props.fields.map((field) => {
+      const made: PyroField = {
+        key: field.key,
+        label: field.label,
+        type: field.type,
+        options: pyroOptions(mergeOptions(field.options, found()[field.key])),
+        operators: props.operators(field).map((o) => ({ id: o.id, label: o.label, valueless: o.valueless, multiple: o.multiple })),
+      };
+      const text = JSON.stringify(made);
+      const kept = last.get(field.key);
+      const chosen = kept && kept.text === text ? kept.field : made;
+      next.set(field.key, { text, field: chosen });
+      return chosen;
+    });
+    last = next;
+    return out;
+  });
   const onSearch = (d: { field: string; query: string }) => {
     const field = props.fields.find((f) => f.key === d.field);
     if (!field || !props.search) return;
@@ -178,6 +196,15 @@ const draftOf = (value: FilterEditorProps['value']): EditorDraft => ({
 function FilterEditor(props: FilterEditorProps) {
   const fields = useFields(props);
   const [draft, setDraft] = createSignal<EditorDraft>(() => draftOf(props.value));
+  // The caller learns the chosen field: when the editor opens, and when it changes.
+  let told: string | null | undefined;
+  const tell = (field: string | null | undefined) => {
+    const next = field || null;
+    if (next === told) return;
+    told = next;
+    props.onField?.(next);
+  };
+  tell(draftOf(props.value).field);
   return (
     <PyroFilterEditor
       fields={fields.fields()}
@@ -187,7 +214,10 @@ function FilterEditor(props: FilterEditorProps) {
       values={draft().values}
       error={props.error ?? undefined}
       onSearch={fields.onSearch}
-      onChange={(d) => setDraft({ field: d.field, operator: d.operator, value: d.value, values: d.values })}
+      onChange={(d) => {
+        setDraft({ field: d.field, operator: d.operator, value: d.value, values: d.values });
+        tell(d.field);
+      }}
       onApply={(d) =>
         props.onApply({ field: d.field, operator: d.operator, value: textValue(fields.typeOf(d.field), fields.multiple(d.field, d.operator), d) })
       }

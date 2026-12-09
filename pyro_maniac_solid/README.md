@@ -93,21 +93,6 @@ with `COLLATE "C"` (`PyroManiac.KanBan.PostgresExtension`). The user who
 picks up a card shows on it for the others, with its drop target (the
 presence of the edit topic).
 
-## The navigation editor (development)
-
-`PyroManiac.Solid.NavigationEditor` reads the tree of each navigation
-module and rewrites the `nav` section of the source for a move
-(`PyroManiac.Navigation.Editor`, which needs Igniter as a dependency of
-development); the code reloader compiles it. Its Solid UI went with the
-spec runtime. Mount it in development only:
-
-```elixir
-scope "/dev" do
-  pipe_through :rpc
-  forward "/navigation_editor", PyroManiac.Solid.NavigationEditor, otp_app: :my_app
-end
-```
-
 ## Components
 
 The runtime renders through the components of `PyroComponents`

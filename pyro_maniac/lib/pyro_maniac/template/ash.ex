@@ -79,7 +79,8 @@ defmodule PyroManiac.Template.Ash do
   record (the comment resource found by a `has_many`, or named:
   `:comments={{batch, MyApp.Comment}}`), `<Timeline :comments={batch} />`
   shows them as events, `<Timeline :activity={batch} />` the record's
-  changes (AshPaperTrail versions) and its comments, and
+  changes (AshPaperTrail versions), its files (AshStorage attachments) and
+  its comments, and
   `<Notifications :notifications={{[batch: BatchPage], MyApp.Notification}} />`
   the user's notifications (`PyroManiac.Template.Ash.Collab`).
 
@@ -364,7 +365,7 @@ defmodule PyroManiac.Template.Ash do
       activity: [
         on: [:component],
         doc:
-          "Fills a Timeline with the activity of a record, oldest first: its changes (AshPaperTrail versions: who ran which action and what changed, by the labels of the fields and of the enum values) and its comments: `<Timeline label=\"Activity\" :activity={batch} />`, or `:activity={{batch, MyApp.Comment}}`."
+          "Fills a Timeline with the activity of a record, oldest first: its changes (AshPaperTrail versions: who ran which action and what changed, by the labels of the fields and of the enum values), its files (AshStorage attachments: who attached which file; the attachment resource needs `create_timestamp :inserted_at, public?: true`) and its comments: `<Timeline label=\"Activity\" :activity={batch} />`, or `:activity={{batch, MyApp.Comment}}`."
       ],
       notifications: [
         on: [:component],
@@ -503,7 +504,8 @@ defmodule PyroManiac.Template.Ash do
         Grouped.check_chart(d, q, node, env)
 
       match?(%Component{}, node) ->
-        with {:ok, node, bindings} <- fill_collection(d, q, node, env, record),
+        with :ok <- Lists.check_expansion(d, node, env),
+             {:ok, node, bindings} <- fill_collection(d, q, node, env, record),
              {:ok, node} <- Grouped.check_table(d, q, node, env),
              do: {:ok, node, bindings}
 

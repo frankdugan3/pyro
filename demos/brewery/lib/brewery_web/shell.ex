@@ -6,7 +6,8 @@ defmodule BreweryWeb.Shell do
   `:palette`), the brand (G D goes to the dashboard), the
   page's keyboard shortcuts (KeyboardHelp: `?` lists them, and the
   account menu's Keyboard shortcuts opens them to change), the user's
-  notifications (a notification about a batch opens it), and the account
+  notifications (a notification about a batch or a shipment opens it;
+  Mark all read reads them all), and the account
   menu of the user of the session (`actor`, `actor:` of `BreweryWeb.UI`):
   the user and the role, the preferences (theme, density, contrast,
   language, time zone; kept on the server,
@@ -31,7 +32,7 @@ defmodule BreweryWeb.Shell do
           </a>
         </:brand>
         <:header_end>
-          <Notifications :if={actor != nil} :notifications={{[batch: BreweryWeb.BatchPage], Brewery.Production.Notification}} />
+          <Notifications :if={actor != nil} :notifications={{[batch: BreweryWeb.BatchPage, shipment: BreweryWeb.ShipmentPage], Brewery.Production.Notification}} />
           <IconButton icon="command" label="Command palette" size={:sm} tip :palette={BreweryWeb.Navigation} />
           <AccountMenu :if={actor != nil} name={if(actor.name != nil, do: actor.name, else: actor.email)}>
             <:detail>Role: {text(actor.role)}</:detail>

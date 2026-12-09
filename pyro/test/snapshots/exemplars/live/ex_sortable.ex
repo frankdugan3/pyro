@@ -302,6 +302,7 @@ defmodule Pyro.Exemplars.Live.ExSortable do
         if (!session || session.item !== item) {
           if (event.key !== " " && event.key !== "Enter") return;
           event.preventDefault();
+          if (item.hasAttribute("data-moving")) return;
           if (session) reorderEnd(root, false);
           reorderSessions.set(root, { config, item, drop: null, cancel: null });
           reorderTell(root, config, "pickUp", { id: item.dataset.id ?? "" });
@@ -404,7 +405,7 @@ defmodule Pyro.Exemplars.Live.ExSortable do
           if (!item || control && item.contains(control)) return null;
           if (config.drag !== "item" && target.closest(config.drag)?.closest(config.items) !== item) return null;
         }
-        if (!item || item.parentElement?.closest(reorderRoot) !== root) return null;
+        if (!item || item.parentElement?.closest(reorderRoot) !== root || item.hasAttribute("data-moving")) return null;
         for (const other of reorderConfigs) {
           const inner = other === config ? null : target.closest(other.items);
           if (inner && inner !== item && item.contains(inner)) return null;

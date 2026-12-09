@@ -99,6 +99,63 @@ describe('PyroManiacFilterEditor', () => {
     expect(view.getByRole('button', { name: "Notes contains dry hop" })).toBeTruthy();
   });
 
+  it("counts the values of the field that opens, once, under the filter without the field's own conditions", async () => {
+    const aggregate = vi.fn(async (_call: { input: { measures: unknown[]; filter?: unknown } }) => ({
+      success: true,
+      data: {
+        points: [
+          { measure: 'facet', row: 'planned', rowLabel: 'Planned', value: 12 },
+          { measure: 'facet', row: 'fermenting', rowLabel: 'Fermenting', value: 3 },
+          { measure: 'facet', value: 15 },
+        ],
+      },
+    }));
+    const countedFields = { ...fields, stage: { ...fields.stage, group: 'stage' } };
+    const router = fakeRouter('?f[stage]=planned&f[notes][contains]=hop');
+    let f: FilterValue | undefined;
+    function Page() {
+      f = createFilterValue({
+        key: 'f',
+        fields: countedFields,
+        searches: {},
+        router,
+        editor: true,
+        facets: { action: 'aggregateReadBatches', resource: 'MyApp.Batch' },
+      });
+      return <PyroManiacFilterEditor editor={f.editor()} />;
+    }
+    render(() => (
+      <PyroManiacProvider rpc={{ aggregateReadBatches: aggregate } as never} router={router}>
+        <Page />
+      </PyroManiacProvider>
+    ));
+    await settle();
+    const editor = (f as FilterValue).editor();
+
+    // A field without a group, then quick changes: one call, for the last.
+    editor.field('notes');
+    editor.field('stage');
+    editor.field(null);
+    editor.field('stage');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    await settle();
+
+    expect(aggregate).toHaveBeenCalledTimes(1);
+    expect(aggregate.mock.calls[0][0].input).toEqual({
+      measures: [{ name: 'facet', kind: 'count', rows: 'stage' }],
+      filter: { notes: { contains: 'hop' } },
+    });
+    expect(editor.fields().find((field) => field.key === 'stage')?.options).toEqual([
+      { value: 'planned', label: 'Planned', count: 12 },
+      { value: 'fermenting', label: 'Fermenting', count: 3 },
+    ]);
+    expect(editor.fields().find((field) => field.key === 'notes')?.options).toBeUndefined();
+
+    editor.close();
+    await settle();
+    expect(editor.fields().find((field) => field.key === 'stage')?.options?.[0]).toEqual({ value: 'planned', label: 'Planned' });
+  });
+
   it('a chip opens the editor on its condition, and Remove drops it', async () => {
     const { view, router, f } = mount('?f[stage]=planned&f[notes][is_nil]=');
     await settle();

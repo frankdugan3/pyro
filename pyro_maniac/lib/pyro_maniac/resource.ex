@@ -15,6 +15,8 @@ defmodule PyroManiac.Resource do
     `Ash.Notifier.PubSub`. Refer to [Realtime](#module-realtime).
   - `export_files`: the resource that stores the files of this resource's
     full exports (`PyroManiac.Exports`). Refer to [Exports](#module-exports).
+  - `input`: the input of a field in every generated form
+    (`PyroManiac.Resource.Input`, `input :kind, :select`).
 
   ## Usage
 
@@ -169,7 +171,8 @@ defmodule PyroManiac.Resource do
         name: :pyro_maniac,
         entities: [
           PyroManiac.Resource.Expose.__entity__(),
-          PyroManiac.Resource.Conflicts.__entity__()
+          PyroManiac.Resource.Conflicts.__entity__(),
+          PyroManiac.Resource.Input.__entity__()
         ],
         sections: [@realtime],
         schema: [
@@ -200,6 +203,7 @@ defmodule PyroManiac.Resource do
       PyroManiac.Resource.Verifiers.ValidateDefaultLabel,
       PyroManiac.Resource.Verifiers.VerifyExpose,
       PyroManiac.Resource.Verifiers.VerifyExportFiles,
+      PyroManiac.Resource.Verifiers.VerifyInputs,
       PyroManiac.Resource.Verifiers.VerifyRealtime
     ]
 end

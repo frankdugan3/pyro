@@ -148,6 +148,41 @@ defmodule Pyro.Components.NavItem do
     [part~="external"] {
       color: --color(neutral, contrast_muted);
     }
+
+    /* In an app shell's collapsed sidebar (a rail, the container
+       `app-sidebar`): the icon only, with the label for assistive
+       technology, and the count or the dot on the icon's corner. */
+    @container app-sidebar (inline-size < 8rem) {
+      [part~="link"] {
+        justify-content: center;
+        padding-inline: 0;
+      }
+
+      [part~="label"], [part~="external"] {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      [part~="count"] {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-end: 0;
+        min-inline-size: auto;
+        padding-inline: --space(1);
+        font-size: --font-size(caption);
+        line-height: 1.25;
+      }
+
+      [part~="dot"] {
+        position: absolute;
+        inset-block-start: --space(1);
+        inset-inline-end: --space(1);
+      }
+    }
     """
 
     # An item of a nav menu's list: the frame is that list.

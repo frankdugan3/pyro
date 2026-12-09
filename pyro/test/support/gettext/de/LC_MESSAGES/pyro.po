@@ -42,3 +42,33 @@ msgstr "%{count} Treffer"
 msgctxt "ex_messages"
 msgid "%{count} results"
 msgstr "%{count} Treffer"
+
+#. The toggle's name while the content shows.
+msgctxt "ex_state_messages"
+msgid "Hide"
+msgstr "Ausblenden"
+
+#. The toggle's name while the content is hidden.
+msgctxt "ex_state_messages"
+msgid "Show"
+msgstr "Einblenden"
+
+#. The page.
+msgctxt "ex_state_messages"
+msgid "Page %{page}"
+msgstr "Seite %{page}"
+
+#. The count. (plural: 0)
+msgctxt "ex_state_messages"
+msgid "No items"
+msgstr "Keine Elemente"
+
+#. The count. (plural: one)
+msgctxt "ex_state_messages"
+msgid "%{count} item"
+msgstr "%{count} Element"
+
+#. The count. (plural: other)
+msgctxt "ex_state_messages"
+msgid "%{count} items"
+msgstr "%{count} Elemente"

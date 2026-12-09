@@ -49,6 +49,7 @@ defmodule Pyro.Emitter.Docs do
         props(c),
         events(c),
         slots(c),
+        keys(c),
         parts(c),
         custom_properties(c),
         stories(c)
@@ -122,6 +123,44 @@ defmodule Pyro.Emitter.Docs do
         "- #{name}: #{s.doc}"
       end)
   end
+
+  defp keys(%{keys: []}), do: nil
+
+  # The keys that the component takes while the focus is in it, its own and
+  # those of the components in its template, once each.
+  defp keys(c) do
+    rows =
+      c.keys
+      |> Enum.uniq_by(&{&1.keys, &1.help})
+      |> Enum.map(fn k ->
+        from =
+          if k.component in [nil, c.module], do: "", else: " (#{component_name(k.component)})"
+
+        "| #{keys_text(k.keys)} | #{k.help || ""}#{from} |"
+      end)
+
+    logical =
+      if Enum.any?(c.keys, &(&1.keys =~ ~r/Inline(Start|End)/)),
+        do:
+          "\n\n`InlineStart` and `InlineEnd` are the arrows that follow the writing direction: Left and Right in a left-to-right page, Right and Left in a right-to-left one.",
+        else: ""
+
+    "## Keys\n\nThe keys that the component takes while the focus is in it.\n\n| Keys | Action |\n| --- | --- |\n" <>
+      Enum.join(rows, "\n") <> logical
+  end
+
+  # `ArrowUp | ArrowDown` as `` `ArrowUp` or `ArrowDown` ``; `InlineStart`
+  # follows the writing direction.
+  defp keys_text(text) do
+    text
+    |> String.split("|")
+    |> Enum.map_join(" or ", &"`#{String.trim(&1)}`")
+  end
+
+  defp component_name(module) when is_atom(module),
+    do: module |> Module.split() |> List.last()
+
+  defp component_name(other), do: to_string(other)
 
   defp parts(%{parts: []}), do: nil
 

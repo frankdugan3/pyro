@@ -26,6 +26,7 @@ export function ShipmentLineFields(props: ShipmentLineFieldsProps): JSX.Element 
         errors={pyroField(props.form, "errors", "description")}
         onInput={pyroField(props.form, "set", "description")}
       />
+      {" "}
       <Combobox
         label={pyroManiacT("Batch")}
         name={pyroField(props.form, "name", "batchId")}
@@ -36,6 +37,7 @@ export function ShipmentLineFields(props: ShipmentLineFieldsProps): JSX.Element 
         onSearch={pyroField(props.form, "search", "batchId")}
         onChange={pyroField(props.form, "set", "batchId")}
       />
+      {" "}
       <Row>
         <TextInput
           type="number"
@@ -45,6 +47,7 @@ export function ShipmentLineFields(props: ShipmentLineFieldsProps): JSX.Element 
           errors={pyroField(props.form, "errors", "kegs")}
           onInput={pyroField(props.form, "set", "kegs")}
         />
+        {" "}
         <TextInput
           type="number"
           label={pyroManiacT("Cases")}

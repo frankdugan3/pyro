@@ -15,3 +15,12 @@ export function render(ui: () => JSX.Element, options: Options = {}): ReturnType
     ((props: { children?: JSX.Element }) => <LocaleProvider locale="en">{props.children}</LocaleProvider>);
   return base(ui, { ...options, wrapper } as Options);
 }
+
+/**
+ * The text of a node as a reader sees it: runs of whitespace as one space,
+ * trimmed. The components keep HTML's whitespace between inline elements
+ * (in Solid as in LiveView), so a test compares this, not `textContent`.
+ */
+export function text(node: Node | null | undefined): string {
+  return (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+}

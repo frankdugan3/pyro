@@ -44,6 +44,7 @@ export function ExWithBranches(props: ExWithBranchesProps): JSX.Element {
           />
         )}
       </For>
+      {" "}
       <ExTargetValue
         data-part="first"
         id={`${id}-first`}

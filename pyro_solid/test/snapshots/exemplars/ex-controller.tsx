@@ -30,6 +30,7 @@ export function ExController(props: ExControllerProps): JSX.Element {
       class={["pyro-ex-controller", props.class]}
     >
       <button type="button">One</button>
+      {" "}
       <button type="button">Two</button>
     </div>
   );

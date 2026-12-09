@@ -112,6 +112,7 @@ defmodule PyroManiac.Fixtures.Brew.Batch do
 
   pyro_maniac do
     default_label :batch_number
+    input :stage, :select
 
     expose [:read, :late] do
       aggregate? true
@@ -139,7 +140,7 @@ defmodule PyroManiac.Fixtures.Brew.Batch do
       loads [:batch_number]
     end
 
-    expose [:create, :update, :destroy, :dump]
+    expose [:create, :update, :destroy, :dump, :reschedule]
     expose :advance, bulk?: true
     expose [:stats, :late_count, :touch]
     conflicts version: :version
@@ -213,6 +214,28 @@ defmodule PyroManiac.Fixtures.Brew.Batch do
       require_attributes [:notes]
     end
 
+    # The prediction of an update (`PyroManiac.Template.Ash.Prediction`): an
+    # argument with an attribute's name, one of another name (which a
+    # template binds to a field, the end of a `:range`), and a fixed value.
+    update :reschedule do
+      require_atomic? false
+      argument :brew_date, :date, public?: true
+      argument :finish, :date, public?: true
+      change set_attribute(:stage, :planned)
+
+      change fn changeset, _context ->
+        changeset
+        |> Ash.Changeset.change_attribute(
+          :brew_date,
+          Ash.Changeset.get_argument(changeset, :brew_date)
+        )
+        |> Ash.Changeset.change_attribute(
+          :package_date,
+          Ash.Changeset.get_argument(changeset, :finish)
+        )
+      end
+    end
+
     read :read do
       primary? true
       pagination offset?: true, keyset?: true, countable: true, required?: false
@@ -265,11 +288,17 @@ defmodule PyroManiac.Fixtures.Brew.QualityTest do
   use Ash.Resource,
     domain: PyroManiac.Fixtures.Brew,
     data_layer: Ash.DataLayer.Ets,
-    extensions: [PyroManiac.Resource, AshTypescript.Resource]
+    extensions: [PyroManiac.Resource, AshTypescript.Resource, AshStorage]
 
   pyro_maniac do
     default_label :kind
-    expose :read
+    expose [:create, :update]
+
+    expose :read do
+      loads [:*, :reports]
+      filter [:passed]
+      aggregate? true
+    end
   end
 
   resource do
@@ -280,10 +309,19 @@ defmodule PyroManiac.Fixtures.Brew.QualityTest do
     type_name("FixtureQualityTest")
   end
 
+  # The lab reports: an attachment's files (`:field={:reports}`).
+  storage do
+    service({AshStorage.Service.Disk, root: "tmp/fixture_attachments"})
+    blob_resource(PyroManiac.Fixtures.Brew.Blob)
+    attachment_resource(PyroManiac.Fixtures.Brew.Attachment)
+    has_many_attached(:reports)
+  end
+
   attributes do
     uuid_primary_key :id
     attribute :kind, :string, allow_nil?: false, public?: true
     attribute :passed, :boolean, allow_nil?: false, default: true, public?: true
+    attribute :tested_at, :utc_datetime, public?: true
   end
 
   relationships do
@@ -291,7 +329,7 @@ defmodule PyroManiac.Fixtures.Brew.QualityTest do
   end
 
   actions do
-    defaults [:read, :create]
+    defaults [:read, create: :*, update: :*]
   end
 end
 
@@ -321,4 +359,99 @@ defmodule PyroManiac.Fixtures.Brew.Unsaved do
     domain: PyroManiac.Fixtures.Brew,
     data_layer: Ash.DataLayer.Ets,
     extensions: [PyroManiac.FilterPresets]
+end
+
+defmodule PyroManiac.Fixtures.Brew.Task do
+  @moduledoc false
+  # A board (`PyroManiac.KanBan`) whose read paginates: `:lanes` reads its
+  # lanes page by page.
+  use Ash.Resource,
+    domain: PyroManiac.Fixtures.Brew,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [PyroManiac.Resource, PyroManiac.KanBan, AshTypescript.Resource]
+
+  pyro_maniac do
+    default_label :title
+    expose [:read, :move_card]
+  end
+
+  kan_ban do
+    lane :stage
+    priority :rank
+    count? true
+    per_lane 10
+    move_action :move_card
+    read_action :board
+  end
+
+  typescript do
+    type_name("FixtureTask")
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :title, :string, public?: true
+
+    attribute :stage, :atom,
+      allow_nil?: false,
+      default: :todo,
+      public?: true,
+      constraints: [one_of: [:todo, :done]]
+  end
+
+  actions do
+    defaults create: :*, update: :*
+
+    read :read do
+      primary? true
+      pagination keyset?: true, countable: true, required?: false
+    end
+  end
+end
+
+defmodule PyroManiac.Fixtures.Brew.Chore do
+  @moduledoc false
+  # A board of dynamic lanes (a `belongs_to`, the staff) whose read
+  # paginates: `:lanes` reads the companion's lanes and "No lane" page by
+  # page.
+  use Ash.Resource,
+    domain: PyroManiac.Fixtures.Brew,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [PyroManiac.Resource, PyroManiac.KanBan, AshTypescript.Resource]
+
+  pyro_maniac do
+    default_label :title
+    expose [:read, :move_card]
+  end
+
+  kan_ban do
+    lane :brewer
+    priority :rank
+    count? true
+    per_lane 5
+    move_action :move_card
+    read_action :board
+  end
+
+  typescript do
+    type_name("FixtureChore")
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :title, :string, public?: true
+  end
+
+  relationships do
+    belongs_to :brewer, PyroManiac.Fixtures.Brew.Staff, public?: true
+  end
+
+  actions do
+    defaults create: :*, update: :*
+
+    read :read do
+      primary? true
+      pagination keyset?: true, countable: true, required?: false
+    end
+  end
 end

@@ -41,6 +41,7 @@ export function ExGuards(props: ExGuardsProps): JSX.Element {
         aria-label="All"
         prop:indeterminate={p.mixed} data-indeterminate={p.mixed}
       />
+      {" "}
       <select
         data-part="size"
         onKeyDown={(e) => { if (p.readOnly && e.key !== "Tab") e.preventDefault(); }}
@@ -50,6 +51,7 @@ export function ExGuards(props: ExGuardsProps): JSX.Element {
         <option value="s">S</option>
         <option value="m">M</option>
       </select>
+      {" "}
       <span data-part="date-box">
         <button
           data-part="open"
@@ -60,6 +62,7 @@ export function ExGuards(props: ExGuardsProps): JSX.Element {
         >
           o
         </button>
+        {" "}
         <input data-part="date" type="date" aria-label="Day" />
       </span>
     </div>

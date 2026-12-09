@@ -128,6 +128,15 @@ a plan that an agent changed meanwhile is never overwritten: the save stops and
 the page reloads. While a block is open, changes on disk wait until Save or
 Cancel.
 
+A table opens in a grid editor (`Pyro.Studio.Plans.Table`): an input per
+header and body cell, an alignment per column (Default, Left, Center, Right:
+`---`, `:---`, `:---:`, `---:`), and buttons that add a row or column after
+another (or at the end) and remove one. Enter moves down a column (Shift+Enter
+up), Ctrl+Enter saves and Escape cancels. Save writes the table as GFM with
+padded columns and every `|` in a cell escaped as `\|`; inline Markdown in the
+cells stays as written, and a table saved without changes keeps its text.
+**Edit as text** switches to its Markdown, with the grid's changes in it.
+
 **The agent.** The agent panel beside the plan sends it to the agent (see
 Agent requests): **Process answers** works the answered questions into the
 plan; **Implement** does the open work of the whole plan or of one `##`

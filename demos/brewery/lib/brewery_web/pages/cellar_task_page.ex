@@ -23,6 +23,8 @@ defmodule BreweryWeb.CellarTaskPage do
           <span :if={task.stage != nil} data-part="stage">{task.stage.name}</span>
           <span :if={task.assignee != nil} data-part="assignee">{task.assignee.name}</span>
           <span :if={task.due_on != nil} data-part="due">{task.due_on}</span>
+          <span :if={task.starts_at != nil} data-part="starts">{text(task.starts_at)}</span>
+          <span :if={task.ends_at != nil} data-part="ends">{text(task.ends_at)}</span>
           <AvatarStack :presence={task} />
         </:meta>
         <:actions>

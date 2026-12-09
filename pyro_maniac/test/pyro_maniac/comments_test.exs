@@ -82,13 +82,86 @@ defmodule PyroManiac.CommentsTest.Comment do
   end
 end
 
+defmodule PyroManiac.CommentsTest.Blob do
+  @moduledoc false
+  use Ash.Resource,
+    domain: PyroManiac.CommentsTest.Domain,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [AshStorage.BlobResource]
+
+  blob do
+  end
+
+  attributes do
+    uuid_primary_key :id
+    # `PyroManiac.Storage.purge_unattached/2` purges the old unattached ones.
+    create_timestamp :inserted_at
+  end
+end
+
+defmodule PyroManiac.CommentsTest.Attachment do
+  @moduledoc false
+  use Ash.Resource,
+    domain: PyroManiac.CommentsTest.Domain,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [AshStorage.AttachmentResource]
+
+  attachment do
+    blob_resource(PyroManiac.CommentsTest.Blob)
+    belongs_to_resource(:file_comment, PyroManiac.CommentsTest.FileComment)
+  end
+
+  attributes do
+    uuid_primary_key :id
+  end
+end
+
+# A comment resource with files: its create attaches the uploaded ones.
+defmodule PyroManiac.CommentsTest.FileComment do
+  @moduledoc false
+  use Ash.Resource,
+    domain: PyroManiac.CommentsTest.Domain,
+    data_layer: Ash.DataLayer.Ets,
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [PyroManiac.Comments, AshStorage]
+
+  comments do
+    on post: PyroManiac.CommentsTest.Post
+    author(PyroManiac.CommentsTest.User)
+  end
+
+  storage do
+    service({AshStorage.Service.Disk, root: "/tmp/pyro_maniac_test_comment_files"})
+    blob_resource(PyroManiac.CommentsTest.Blob)
+    attachment_resource(PyroManiac.CommentsTest.Attachment)
+    has_many_attached(:files)
+  end
+
+  attributes do
+    uuid_primary_key :id
+  end
+end
+
+defmodule PyroManiac.CommentsTest.Notifier do
+  @moduledoc false
+  # Ash sends the notifications in the process of the action: the test's.
+  use Ash.Notifier
+
+  @impl true
+  def notify(%Ash.Notifier.Notification{action: action, data: data}) do
+    send(self(), {:notified, action.name, data})
+    :ok
+  end
+end
+
 defmodule PyroManiac.CommentsTest.Notification do
   @moduledoc false
   use Ash.Resource,
     domain: PyroManiac.CommentsTest.Domain,
     data_layer: Ash.DataLayer.Ets,
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [PyroManiac.Notifications]
+    extensions: [PyroManiac.Notifications],
+    simple_notifiers: [PyroManiac.CommentsTest.Notifier]
 
   notifications do
     recipient(PyroManiac.CommentsTest.User)
@@ -122,6 +195,9 @@ defmodule PyroManiac.CommentsTest.Domain do
     resource PyroManiac.CommentsTest.User
     resource PyroManiac.CommentsTest.Post
     resource PyroManiac.CommentsTest.Comment
+    resource PyroManiac.CommentsTest.FileComment
+    resource PyroManiac.CommentsTest.Blob
+    resource PyroManiac.CommentsTest.Attachment
     resource PyroManiac.CommentsTest.Notification
     resource PyroManiac.CommentsTest.Prefs
   end
@@ -130,13 +206,26 @@ end
 defmodule PyroManiac.CommentsTest do
   use ExUnit.Case, async: false
 
-  alias PyroManiac.CommentsTest.{Comment, Notification, Post, Prefs, User}
+  import PyroManiac.Test.DslError
+
+  alias PyroManiac.CommentsTest.{
+    Attachment,
+    Blob,
+    Comment,
+    FileComment,
+    Notification,
+    Post,
+    Prefs,
+    User
+  }
 
   doctest PyroManiac.Comments.Markdown
   doctest PyroManiac.Notifications
 
   setup do
-    for r <- [User, Post, Comment, Notification, Prefs], do: Ash.DataLayer.Ets.stop(r)
+    for r <- [User, Post, Comment, FileComment, Blob, Attachment, Notification, Prefs],
+        do: Ash.DataLayer.Ets.stop(r)
+
     ana = Ash.create!(User, %{name: "Ana"}, authorize?: false)
     ben = Ash.create!(User, %{name: "Ben"}, authorize?: false)
     post = Ash.create!(Post, %{title: "IPA"}, actor: ana)
@@ -238,6 +327,10 @@ defmodule PyroManiac.CommentsTest do
 
       assert post_id == post.id
       assert Ash.read!(Notification, action: :unread, actor: ana) == []
+
+      # Ash's notifiers (PubSub) hear of it, after the comment's create.
+      ben_id = ben.id
+      assert_received {:notified, :notify, %{kind: "mentioned", recipient_id: ^ben_id}}
     end
 
     test "a body is Markdown as sanitized HTML; a mention without `mention_href` is text",
@@ -267,12 +360,157 @@ defmodule PyroManiac.CommentsTest do
     end
   end
 
+  describe "files of a comment" do
+    defp uploaded(actor, name \\ "gravity.csv") do
+      path =
+        Path.join(System.tmp_dir!(), "pyro_maniac_upload_#{System.unique_integer([:positive])}")
+
+      File.write!(path, "day,gravity\n1,1.052\n")
+      on_exit(fn -> File.rm(path) end)
+      upload = %Plug.Upload{path: path, filename: name, content_type: "text/csv"}
+      scope = %{actor: actor, tenant: nil, context: %{}}
+      {:ok, blob} = PyroManiac.Storage.Upload.store(FileComment, :files, upload, scope)
+      blob
+    end
+
+    defp files(comment, actor) do
+      comment
+      |> Ash.load!([files: [:blob]], actor: actor)
+      |> Map.fetch!(:files)
+      |> Enum.map(& &1.blob.filename)
+    end
+
+    test "the create takes the uploaded files and attaches them", %{ana: ana, post: post} do
+      assert %{arguments: [%{name: :files_blob_ids}]} =
+               Ash.Resource.Info.action(FileComment, :create)
+
+      assert PyroManiac.Storage.Upload.attaching_action(FileComment, :files).name == :create
+
+      blob = uploaded(ana)
+      assert blob.byte_size == 20
+      assert blob.metadata == %{"pyro_maniac_uploader" => ana.id}
+
+      comment =
+        Ash.create!(
+          FileComment,
+          %{body: "The log.", post_id: post.id, files_blob_ids: [blob.id]},
+          actor: ana
+        )
+
+      assert files(comment, ana) == ["gravity.csv"]
+    end
+
+    test "a file is attached once, by who uploaded it", %{ana: ana, ben: ben, post: post} do
+      blob = uploaded(ana)
+      input = %{body: "Mine.", post_id: post.id, files_blob_ids: [blob.id]}
+
+      assert {:error, error} = Ash.create(FileComment, input, actor: ben)
+      assert Exception.message(error) =~ "not a file that you uploaded"
+
+      Ash.create!(FileComment, input, actor: ana)
+      assert {:error, error} = Ash.create(FileComment, input, actor: ana)
+      assert Exception.message(error) =~ "already attached"
+    end
+
+    test "a file removed from the composer is purged, by who uploaded it, while unattached",
+         %{ana: ana, ben: ben, post: post} do
+      alias PyroManiac.Storage.Upload
+
+      scope = &%{actor: &1, tenant: nil, context: %{}}
+      blob = uploaded(ana)
+
+      assert {:error, 403, _} = Upload.discard(FileComment, :files, blob.id, scope.(ben))
+      assert {:error, 403, _} = Upload.discard(FileComment, :files, blob.id, scope.(nil))
+      assert {:ok, _} = AshStorage.Operations.download(blob)
+      assert :ok = Upload.discard(FileComment, :files, blob.id, scope.(ana))
+      assert {:error, _} = Ash.get(Blob, blob.id)
+      assert {:error, _} = AshStorage.Operations.download(blob)
+      assert {:error, 404, _} = Upload.discard(FileComment, :files, blob.id, scope.(ana))
+
+      posted = uploaded(ana)
+
+      Ash.create!(FileComment, %{body: "Log.", post_id: post.id, files_blob_ids: [posted.id]},
+        actor: ana
+      )
+
+      assert {:error, 409, _} = Upload.discard(FileComment, :files, posted.id, scope.(ana))
+    end
+
+    test "purge_unattached purges the old uploads that no comment has", %{ana: ana, post: post} do
+      posted = uploaded(ana, "posted.csv")
+      pending = uploaded(ana, "pending.csv")
+
+      own =
+        Ash.create!(Blob, %{
+          key: "own",
+          filename: "own.csv",
+          service_name: AshStorage.Service.Disk,
+          metadata: %{}
+        })
+
+      Ash.create!(FileComment, %{body: "Log.", post_id: post.id, files_blob_ids: [posted.id]},
+        actor: ana
+      )
+
+      assert {:ok, 0} = PyroManiac.Storage.purge_unattached(Blob)
+
+      # A limit in the future makes every upload old enough.
+      assert {:ok, 1} = PyroManiac.Storage.purge_unattached(Blob, older_than: {-1, :minute})
+
+      assert {:error, _} = Ash.get(Blob, pending.id)
+      assert {:ok, _} = Ash.get(Blob, posted.id)
+      assert {:ok, _} = Ash.get(Blob, own.id)
+    end
+
+    test "purge_unattached needs the blob's inserted_at" do
+      assert_raise ArgumentError, ~r/create_timestamp :inserted_at/, fn ->
+        PyroManiac.Storage.purge_unattached(PyroManiac.Fixtures.Brew.Blob)
+      end
+    end
+
+    test "an app's own create must attach the files" do
+      assert_dsl_error ~r/its `create` does not attach them.*argument :files_blob_ids/s do
+        defmodule OwnCreate do
+          use Ash.Resource,
+            domain: nil,
+            data_layer: Ash.DataLayer.Ets,
+            extensions: [PyroManiac.Comments, AshStorage]
+
+          comments do
+            on post: PyroManiac.CommentsTest.Post
+            author(PyroManiac.CommentsTest.User)
+          end
+
+          storage do
+            service({AshStorage.Service.Disk, root: "/tmp/pyro_maniac_test_comment_files"})
+            blob_resource(PyroManiac.CommentsTest.Blob)
+            attachment_resource(PyroManiac.CommentsTest.Attachment)
+            has_many_attached(:files)
+          end
+
+          attributes do
+            uuid_primary_key :id
+          end
+
+          actions do
+            create :create do
+              accept [:body, :post_id]
+            end
+          end
+        end
+      end
+    end
+  end
+
   describe "PyroManiac.Notifications" do
     test "a rule notifies the user at the path, not the actor", %{ana: ana, ben: ben, post: post} do
       post |> Ash.Changeset.for_update(:update, %{owner_id: ben.id}, actor: ana) |> Ash.update!()
 
       assert [%{text: "You own IPA.", kind: "assigned", values: %{"label" => "IPA"}} = n] =
                Ash.read!(Notification, action: :unread, actor: ben, load: [:text])
+
+      ben_id = ben.id
+      assert_received {:notified, :notify, %{kind: "assigned", recipient_id: ^ben_id}}
 
       # Another user cannot read or mark it.
       assert Ash.read!(Notification, actor: ana) == []
@@ -296,8 +534,18 @@ defmodule PyroManiac.CommentsTest do
                |> Ash.ActionInput.for_action(:mark_all_read, %{}, actor: ben)
                |> Ash.run_action()
 
+      ben_id = ben.id
+      assert_received {:notified, :mark_read, %{recipient_id: ^ben_id, read_at: %DateTime{}}}
       assert Ash.read!(Notification, action: :unread, actor: ben) == []
       assert length(Ash.read!(Notification, action: :unread, actor: ana)) == 1
+    end
+
+    test "a navigation count of the notifications counts the actor's unread ones" do
+      alias PyroManiac.Navigation.Count
+
+      assert Count.read_action(%Count{resource: Notification}) == :unread
+      assert Count.read_action(%Count{resource: Notification, read_action: :read}) == :read
+      assert Count.read_action(%Count{resource: Post}) == :read
     end
   end
 

@@ -13,6 +13,14 @@ const catalog: Catalog = {
     "%{count} result": "%{count} Treffer",
     "%{count} results": "%{count} Treffer",
   },
+  "ex_state_messages": {
+    "Hide": "Ausblenden",
+    "Show": "Einblenden",
+    "Page %{page}": "Seite %{page}",
+    "No items": "Keine Elemente",
+    "%{count} item": "%{count} Element",
+    "%{count} items": "%{count} Elemente",
+  },
 };
 
 export default catalog;

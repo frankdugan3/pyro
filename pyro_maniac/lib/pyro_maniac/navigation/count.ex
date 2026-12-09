@@ -3,7 +3,9 @@ defmodule PyroManiac.Navigation.Count do
   The count badge of a navigation item: the number of records of a resource
   that match a filter expression, counted with the actor's scope (the
   policies apply) and counted again when the resource changes. No badge
-  when the actor may not read the resource.
+  when the actor may not read the resource, or when nothing matches,
+  unless `show_zero? true`: a count whose zero tells something (no late
+  batches: all on time) shows "0".
 
       item :batches do
         page MyAppWeb.BatchesPage
@@ -13,6 +15,24 @@ defmodule PyroManiac.Navigation.Count do
           label "late"
           decoration :warning
         end
+      end
+
+      item :quality_tests do
+        page MyAppWeb.QualityTestsPage
+
+        count MyApp.QualityTest do
+          filter expr(result == :fail)
+          label "failed"
+          show_zero? true
+        end
+      end
+
+  The count of a `PyroManiac.Notifications` resource is the actor's unread
+  notifications (its `:unread` read), unless `read_action` names another:
+
+      item :today do
+        page MyAppWeb.TodayPage
+        count MyApp.Accounts.Notification
       end
   """
 
@@ -32,7 +52,8 @@ defmodule PyroManiac.Navigation.Count do
         type: :any
       ],
       read_action: [
-        doc: "The read action that counts. The primary read action when omitted.",
+        doc:
+          "The read action that counts. When omitted, `:unread` of a `PyroManiac.Notifications` resource, else the primary read action.",
         type: :atom
       ],
       label: [
@@ -45,6 +66,25 @@ defmodule PyroManiac.Navigation.Count do
           "The meaning of the badge: `:neutral` (the default), `:info`, `:success`, `:warning`, or `:danger`.",
         type: {:one_of, PyroManiac.Dsl.Type.decorations()},
         default: :neutral
+      ],
+      show_zero?: [
+        doc:
+          "Whether a count of zero shows a badge (\"0\"). By default nothing to count shows no badge (no unread notifications: no \"0\").",
+        type: :boolean,
+        default: false
       ]
     ]
+
+  @doc """
+  The read action that counts: `read_action`, else `:unread` of a
+  `PyroManiac.Notifications` resource (the actor's unread notifications),
+  else the primary read action.
+  """
+  def read_action(%__MODULE__{read_action: nil, resource: resource}) do
+    if PyroManiac.Notifications.notifications?(resource),
+      do: :unread,
+      else: Ash.Resource.Info.primary_action!(resource, :read).name
+  end
+
+  def read_action(%__MODULE__{read_action: action}), do: action
 end

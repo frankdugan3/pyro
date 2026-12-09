@@ -122,11 +122,13 @@ defmodule PyroManiac.Resource.Expose do
   expose :create, import?: true
   ```
 
-  `import_upsert` names an identity of the resource: a row whose identity
-  matches a record updates it (the fields of the row's columns; an empty
-  cell changes nothing), and the other rows are created
-  (`Ash.bulk_create/4` with `upsert?`). The action's policies apply, as to
-  any upsert. The identity's keys are inputs of the action.
+  Without `import_upsert`, an import only creates. `import_upsert` names an
+  identity of the resource, and the import's dialog then has a checkbox,
+  off by default, "Update existing records": only when the user checks it
+  does a row whose identity matches a record update it (the fields of the
+  row's columns; an empty cell changes nothing), the other rows being
+  created (`Ash.bulk_create/4` with `upsert?`). The action's policies
+  apply, as to any upsert. The identity's keys are inputs of the action.
 
   ```elixir
   expose :create, import?: true, import_upsert: :unique_name

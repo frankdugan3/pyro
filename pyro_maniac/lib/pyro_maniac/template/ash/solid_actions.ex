@@ -19,7 +19,7 @@ defmodule PyroManiac.Template.Ash.SolidActions do
   alias Pyro.IR.Names
   alias Pyro.Template.{Attr, Component, Directive, Element, Expr, For, If, SlotEntry}
   alias PyroManiac.Template.Ash.Actions.Call
-  alias PyroManiac.Template.Ash.{Solid, SolidLists}
+  alias PyroManiac.Template.Ash.{Prediction, Solid, SolidLists}
 
   @doc "Lowers `:inputs` and `:steps` (with the list values of the template's first directive)."
   def lower(%Directive{name: name} = d, node, ctx) do
@@ -60,7 +60,8 @@ defmodule PyroManiac.Template.Ash.SolidActions do
           ~s(key: #{Jason.encode!("#{inspect(ctx[:module])}:#{name}")})
         ] ++
         form_options(call, node) ++
-        fragment ++ bulk_options(call)
+        record_options(call, call.fields == []) ++
+        fragment ++ bulk_options(call) ++ attachment_options(call, fragment)
 
     lines = ["const #{name} = createAction({"] ++ Enum.map(options, &"  #{&1},") ++ ["});"]
 
@@ -98,6 +99,30 @@ defmodule PyroManiac.Template.Ash.SolidActions do
       ~s(name: #{Jason.encode!(PyroManiac.Template.Ash.Schema.short(call.resource))})
     ]
   end
+
+  @doc """
+  The options of an update outside a form (and of an update's form): what
+  it sets (`prediction`, `PyroManiac.Template.Ash.Prediction`), and with
+  `read?` (no form, which has it already) the read of the record as it is
+  now, for an edit conflict. `bound` maps more inputs to the fields that
+  the template binds them to (`Prediction.of/3`).
+  """
+  def record_options(call, read?, bound \\ %{})
+
+  def record_options(%Call{kind: :update} = call, read?, bound) do
+    prediction =
+      case Prediction.ts(Prediction.of(call.resource, call.action, bound)) do
+        nil -> []
+        ts -> ["prediction: " <> ts]
+      end
+
+    read =
+      if read? && call.read, do: [~s(read: #{Jason.encode!(call.read)})], else: []
+
+    prediction ++ read
+  end
+
+  def record_options(_call, _read?, _bound), do: []
 
   defp pyro_field_import, do: ~s(import { pyroField } from "#{Solid.package()}";)
 
@@ -140,6 +165,73 @@ defmodule PyroManiac.Template.Ash.SolidActions do
   end
 
   defp bulk_options(_call), do: []
+
+  # The files of a generated form (no fragment) of a create or an update of
+  # a resource with AshStorage attachments: each a FileInput, and an
+  # update's current files when its read loads them.
+  defp attachment_options(%Call{kind: kind, fields: [_ | _]} = call, [])
+       when kind in [:create, :update] do
+    case storage_attachments(call.resource) do
+      [] ->
+        []
+
+      attachments ->
+        ["attachments: [" <> Enum.map_join(attachments, ", ", &attachment_ts(call, &1)) <> "]"]
+    end
+  end
+
+  defp attachment_options(_call, _fragment), do: []
+
+  defp attachment_ts(%Call{resource: resource} = call, %{name: name} = attachment) do
+    files =
+      if call.kind == :update and call.read != nil and loaded?(resource, name) do
+        destination = Ash.Resource.Info.relationship(resource, name).destination
+        blob = Ash.Resource.Info.relationship(destination, :blob).destination
+        client = &PyroManiac.Template.Ash.Schema.client/2
+
+        [
+          "files: " <>
+            Jason.encode!(
+              Jason.OrderedObject.new(
+                field: client.(resource, name),
+                url: client.(destination, :url),
+                blob: client.(destination, :blob),
+                id: client.(blob, :id),
+                filename: client.(blob, :filename),
+                size: client.(blob, :byte_size),
+                type: client.(blob, :content_type)
+              )
+            )
+        ]
+      else
+        []
+      end
+
+    "{ " <>
+      Enum.join(
+        [
+          ~s(name: #{Jason.encode!(Atom.to_string(name))}),
+          "label: pyroManiacT(#{Jason.encode!(PyroManiac.Info.field_label(name))})",
+          "multiple: #{attachment.type == :many}"
+        ] ++ files,
+        ", "
+      ) <> " }"
+  end
+
+  defp storage_attachments(resource) do
+    info = Module.concat([AshStorage, Info])
+
+    if Code.ensure_loaded?(info) and AshStorage in Spark.extensions(resource),
+      do: info.attachments(resource),
+      else: []
+  end
+
+  defp loaded?(resource, name) do
+    case PyroManiac.Template.Ash.Schema.exposed(resource, :read) do
+      nil -> false
+      exposed -> PyroManiac.Template.Ash.Schema.in_list?(exposed.loads, [name])
+    end
+  end
 
   # `:form-fragment={MyAppWeb.BatchFields}`: the form renders the component.
   defp fragment(node) do
@@ -243,8 +335,9 @@ defmodule PyroManiac.Template.Ash.SolidActions do
 
   @doc """
   Lowers `:form`: the form's setup and its values (`const form =
-  lazyForm(...)`); a `<form>` gets its submit; the notice (a restored
-  draft, a conflict) comes first.
+  lazyForm(...)`); a `<form>` gets its submit, and its `ref` makes its
+  submit buttons the Save command (Mod+S) while the focus is in it; the
+  notice (a restored draft, a conflict) comes first.
   """
   def lower_form(%Directive{value: %{call: %Call{} = call, name: values}} = d, node, ctx) do
     name = Solid.const(d)
@@ -254,7 +347,7 @@ defmodule PyroManiac.Template.Ash.SolidActions do
     options =
       base_options(%{call | kind: kind}) ++
         [~s(key: #{Jason.encode!("#{inspect(ctx[:module])}:#{name}")})] ++
-        form_options(call, node)
+        form_options(call, node) ++ record_options(call, false)
 
     setup = ["const #{name} = createForm({"] ++ Enum.map(options, &"  #{&1},") ++ ["});"]
 
@@ -267,8 +360,13 @@ defmodule PyroManiac.Template.Ash.SolidActions do
 
     node =
       case node do
-        %Element{} = e -> put_attr(e, "onSubmit", field_call(form, "onSubmit", ""))
-        other -> other
+        %Element{} = e ->
+          e
+          |> put_attr("onSubmit", field_call(form, "onSubmit", ""))
+          |> put_attr("ref", field_call(form, "shortcut", ""))
+
+        other ->
+          other
       end
 
     node = %{node | children: [notice | node.children]}
@@ -590,10 +688,15 @@ defmodule PyroManiac.Template.Ash.SolidActions do
 
       specs =
         Enum.map_join(columns, ", ", fn v ->
-          "#{Jason.encode!(v.column)}: { resource: #{Jason.encode!(inspect(v.resource))}, action: #{Jason.encode!(Atom.to_string(v.action))}, rpc: #{Jason.encode!(v.rpc)}, client: #{Jason.encode!(v.spec["client"])}, spec: #{Jason.encode!(Map.delete(v.spec, "client"))} }"
+          "#{Jason.encode!(v.column)}: { resource: #{Jason.encode!(inspect(v.resource))}, action: #{Jason.encode!(Atom.to_string(v.action))}, rpc: #{Jason.encode!(v.rpc)}, client: #{Jason.encode!(v.spec["client"])}, spec: #{Jason.encode!(Map.delete(v.spec, "client"))}#{conflict_ts(v)} }"
         end)
 
-      lines = ["const #{name} = createEdits({ columns: { #{specs} } });"]
+      # A table that ends an edit itself (`commit_cell`, `cancel_cell`): the
+      # editor leaves Enter, Escape and the focus to it.
+      ends? = event?(node, :commit_cell) and event?(node, :cancel_cell)
+      managed = if ends?, do: ", managed: true", else: ""
+
+      lines = ["const #{name} = createEdits({ columns: { #{specs} }#{managed} });"]
 
       attrs =
         Enum.map(node.attrs, fn
@@ -616,11 +719,41 @@ defmodule PyroManiac.Template.Ash.SolidActions do
 
       node = %{node | attrs: attrs, slots: slots ++ [editor]}
       node = put_attr(node, "on_edit_cell", {:helper, :any, :"#{name}.start", []})
+
+      node =
+        if ends?,
+          do:
+            node
+            |> put_attr("on_commit_cell", {:helper, :any, :"#{name}.commit", []})
+            |> put_attr("on_cancel_cell", {:helper, :any, :"#{name}.cancel", []}),
+          else: node
+
       # A DataTable edits its cells in grid mode.
       node = if grid?(node), do: put_attr(node, "grid", {:lit, :boolean, true}), else: node
 
       {node, lines, [~s(import { createEdits } from "#{Solid.package()}";)]}
     end
+  end
+
+  # The version that an inline edit sends (`conflicts`), and the read of
+  # the record as it is now, for a conflict.
+  defp conflict_ts(v) do
+    action = Ash.Resource.Info.action(v.resource, v.action)
+
+    case PyroManiac.Template.Ash.Actions.version(v.resource, action) do
+      nil ->
+        ""
+
+      version ->
+        read = PyroManiac.Template.Ash.Actions.read_rpc(v.resource)
+
+        ", version: #{Jason.encode!(version)}" <>
+          if(read, do: ", read: #{Jason.encode!(read)}", else: "")
+    end
+  end
+
+  defp event?(%Component{module: module}, event) do
+    Enum.any?(Pyro.Component.Info.ir(module).events, &(&1.name == event))
   end
 
   defp grid?(%Component{module: module}) do

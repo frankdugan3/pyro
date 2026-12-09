@@ -16,8 +16,11 @@ defmodule Pyro.Components.LineChart do
     of `cells` the value of one group and one series; a missing value has
     no point. With `period`, the ids of the groups are dates, the first day
     of each day, week or month, and show as dates; without it, their
-    labels show. The axis goes from 0, or the smallest value when it is
-    negative, to the largest. Two or more series have a legend.
+    labels show. The value axis goes to the largest value, from 0 when the
+    smallest value is at most a quarter of it, else from near the smallest
+    value, so that small changes show; a negative value is always on it.
+    Set `zero` for a count or a sum, whose axis should always start at 0.
+    Two or more series have a legend.
 
     The lines, drawn as SVG, are hidden from assistive technology. The
     data is a table under "Show data", with `label` as its caption, each
@@ -34,6 +37,11 @@ defmodule Pyro.Components.LineChart do
       doc: "The bucket of the dates: the ids of the groups are their first days."
 
     prop :unit, :string, doc: "The unit after each value, such as `L`."
+
+    prop :zero, :boolean,
+      default: false,
+      doc:
+        "When true, the value axis starts at 0, as a count or a sum should. Without it, the axis starts at 0 when the smallest value is at most a quarter of the largest, else near the smallest value."
 
     prop :loading, :boolean,
       default: false,
@@ -179,21 +187,24 @@ defmodule Pyro.Components.LineChart do
 
     helper :ticks do
       arg :cells, {:list, @cell}
+      arg :zero, :boolean
       returns {:list, :float}
 
-      doc "The ticks of the value axis: round values around the data, from 0 when the smallest value is near it (at most a quarter of the largest)."
+      doc "The ticks of the value axis: round values around the data, from 0 with `zero` or when the smallest value is near it (at most a quarter of the largest), and below 0 for a negative value."
 
       examples [
-        {[[%{row: "a", column: "x", value: 3.9}, %{row: "b", column: "x", value: 4.6}]],
+        {[[%{row: "a", column: "x", value: 3.9}, %{row: "b", column: "x", value: 4.6}], false],
          [3.8, 4.0, 4.2, 4.4, 4.6]},
-        {[[%{row: "a", column: "x", value: 10}, %{row: "b", column: "x", value: 95}]],
+        {[[%{row: "a", column: "x", value: 3.9}, %{row: "b", column: "x", value: 4.6}], true],
+         [0.0, 2.0, 4.0, 6.0]},
+        {[[%{row: "a", column: "x", value: 10}, %{row: "b", column: "x", value: 95}], false],
          [0.0, 25.0, 50.0, 75.0, 100.0]},
-        {[[]], [0.0, 0.25, 0.5, 0.75, 1.0]}
+        {[[], false], [0.0, 0.25, 0.5, 0.75, 1.0]}
       ]
 
       body do
         nice_ticks(
-          if(low_of(cells) >= 0 and low_of(cells) * 4 <= high_of(cells),
+          if(low_of(cells) >= 0 and (zero or low_of(cells) * 4 <= high_of(cells)),
             do: 0,
             else: low_of(cells)
           ),
@@ -205,23 +216,29 @@ defmodule Pyro.Components.LineChart do
 
     helper :top do
       arg :cells, {:list, @cell}
+      arg :zero, :boolean
       returns :float
       doc "The top of the axis: its last tick."
-      examples [{[[%{row: "a", column: "x", value: 3}, %{row: "b", column: "x"}]], 5}]
+      examples [{[[%{row: "a", column: "x", value: 3}, %{row: "b", column: "x"}], false], 5}]
 
       body do
-        list_last(ticks(cells)) || 0
+        list_last(ticks(cells, zero)) || 0
       end
     end
 
     helper :bottom do
       arg :cells, {:list, @cell}
+      arg :zero, :boolean
       returns :float
       doc "The bottom of the axis: its first tick."
-      examples [{[[%{row: "a", column: "x", value: -3}, %{row: "b", column: "x"}]], -5}]
+
+      examples [
+        {[[%{row: "a", column: "x", value: -3}, %{row: "b", column: "x"}], false], -5},
+        {[[%{row: "a", column: "x", value: 40}, %{row: "b", column: "x", value: 45}], true], 0}
+      ]
 
       body do
-        list_at(ticks(cells), 0) || 0
+        list_at(ticks(cells, zero), 0) || 0
       end
     end
 
@@ -400,32 +417,32 @@ defmodule Pyro.Components.LineChart do
       >
         <div :part="axis" aria-hidden="true">
           <span
-            :for={t <- ticks(cells)}
-            :key={"size-" <> Integer.to_string(y_of(t, bottom(cells), top(cells)))}
+            :for={t <- ticks(cells, zero)}
+            :key={"size-" <> Integer.to_string(y_of(t, bottom(cells, zero), top(cells, zero)))}
             :part="axis_size"
           >
             <.number n={t} />
           </span>
           <span
-            :for={t <- ticks(cells)}
-            :key={Integer.to_string(y_of(t, bottom(cells), top(cells)))}
+            :for={t <- ticks(cells, zero)}
+            :key={Integer.to_string(y_of(t, bottom(cells, zero), top(cells, zero)))}
             :part="axis_tick"
-            style={"--_tick: " <> Integer.to_string(y_of(t, bottom(cells), top(cells)))}
+            style={"--_tick: " <> Integer.to_string(y_of(t, bottom(cells, zero), top(cells, zero)))}
           >
             <.number n={t} />
           </span>
         </div>
         <svg :part="plot" aria-hidden="true" viewBox="0 0 1000 400">
           <line
-            :for={t <- ticks(cells)}
-            :key={Integer.to_string(y_of(t, bottom(cells), top(cells)))}
+            :for={t <- ticks(cells, zero)}
+            :key={Integer.to_string(y_of(t, bottom(cells, zero), top(cells, zero)))}
             :part="grid"
             stroke="currentColor"
             vector-effect="non-scaling-stroke"
             x1="0"
             x2="1000"
-            y1={y_of(t, bottom(cells), top(cells))}
-            y2={y_of(t, bottom(cells), top(cells))}
+            y1={y_of(t, bottom(cells, zero), top(cells, zero))}
+            y2={y_of(t, bottom(cells, zero), top(cells, zero))}
           >
           </line>
           <g
@@ -441,11 +458,14 @@ defmodule Pyro.Components.LineChart do
               stroke-width="2"
               stroke-linejoin="round"
               vector-effect="non-scaling-stroke"
-              d={path(row_headers, marks(row_headers, c.id, cells, bottom(cells), top(cells)))}
+              d={path(
+                row_headers,
+                marks(row_headers, c.id, cells, bottom(cells, zero), top(cells, zero))
+              )}
             >
             </path>
             <g
-              :for={mark <- marks(row_headers, c.id, cells, bottom(cells), top(cells))}
+              :for={mark <- marks(row_headers, c.id, cells, bottom(cells, zero), top(cells, zero))}
               :key={mark.id}
               :part="point"
               data-tip={c.label <>
@@ -880,6 +900,26 @@ defmodule Pyro.Components.LineChart do
         part :cell_link
         text :row_link, "Week 1"
         text :cell_link, "3"
+      end
+
+      story :zero do
+        description "A count: with `zero`, the axis starts at 0, though the values are close together."
+
+        props label: "Batches by week",
+              zero: true,
+              row_headers: [
+                %{id: "w1", label: "Week 1"},
+                %{id: "w2", label: "Week 2"},
+                %{id: "w3", label: "Week 3"}
+              ],
+              column_headers: [%{id: "count", label: "Batches"}],
+              cells: [
+                %{row: "w1", column: "count", value: 42.0},
+                %{row: "w2", column: "count", value: 45.0},
+                %{row: "w3", column: "count", value: 44.0}
+              ]
+
+        text :axis_tick, "0"
       end
 
       story :weeks do

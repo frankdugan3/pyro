@@ -2,7 +2,8 @@ defmodule PyroManiac.Fixtures.Chart do
   @moduledoc false
   # A time axis with groups, as Gantt: `:range` fills its rows and asks for
   # its days, `:group` its groups, and `run(...)` in `:on-move` runs an
-  # action on the moved row's record.
+  # action on the moved row's record, whose edit topic carries the drags of
+  # other users (presence).
   use Pyro.Component, design: "test/support/template/design.json"
 
   @fields [
@@ -35,7 +36,51 @@ defmodule PyroManiac.Fixtures.Chart do
     event(:group_toggle, detail: [id: :string], doc: "A group's toggle.")
     event(:move, detail: [id: :string, start: :string, end: :string], doc: "A moved row.")
 
-    range(:range, event: :range, period: :zoom)
+    prop(:presence, :boolean, default: false, doc: "Shows the drags of other users.")
+
+    prop(
+      :moving,
+      {:list,
+       {:map, [id: :string, user: {:map, [id: :string, name: :string, initials: :string]}]}},
+      default: [],
+      doc: "The rows that other users drag."
+    )
+
+    prop(
+      :remote_drops,
+      {:list,
+       {:map,
+        [
+          id: :string,
+          start: :string,
+          end: :string,
+          user: {:map, [id: :string, name: :string, initials: :string]}
+        ]}},
+      default: [],
+      doc: "Where they would go."
+    )
+
+    event(:pick_up, detail: [id: :string], doc: "A drag starts.")
+    event(:put_down, detail: [id: :string], doc: "A drag ends.")
+
+    event(:drop_target,
+      detail: [id: :string, start: {:optional, :string}, end: {:optional, :string}],
+      doc: "The place of a drag."
+    )
+
+    range :range do
+      event(:range)
+      period(:zoom)
+
+      presence :presence do
+        move(:move)
+        moving(:moving)
+        drops(:remote_drops)
+        pick_up(:pick_up)
+        put_down(:put_down)
+        drop_target(:drop_target)
+      end
+    end
 
     template(~PYRO"""
     <ul aria-label={label} data-zoom={zoom}>
@@ -74,6 +119,41 @@ defmodule PyroManiac.Fixtures.Agenda do
 
     template(~PYRO"""
     <ul data-day={day}><li :for={i <- items} :key={i.id}>{i.title}</li></ul>
+    """)
+  end
+end
+
+defmodule PyroManiac.Fixtures.Lanes do
+  @moduledoc false
+  # A board: `:lanes` fills its lanes, moves its cards and loads more of a
+  # lane (`lanes ..., load_more: :load_more`).
+  use Pyro.Component, design: "test/support/template/design.json"
+
+  @lane [
+    id: :string,
+    label: :string,
+    count: {:optional, :integer},
+    has_more: {:optional, :boolean},
+    cards: {:list, {:map, [id: :string, label: :string]}}
+  ]
+
+  component :fixture_lanes do
+    description "A board."
+    guide("A component with `lanes`, for the tests of `:lanes`.")
+
+    prop(:lanes, {:list, {:map, @lane}}, default: [], doc: "The lanes.")
+
+    event(:move_card,
+      detail: [id: :string, position: {:enum, [:before, :after, :last]}],
+      doc: "A moved card."
+    )
+
+    event(:load_more, detail: [lane: :string], doc: "More cards of a lane.")
+
+    lanes(:lanes, event: :move_card, load_more: :load_more)
+
+    template(~PYRO"""
+    <ul><li :for={l <- lanes} :key={l.id}>{l.label}</li></ul>
     """)
   end
 end

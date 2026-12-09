@@ -148,13 +148,13 @@ config :pyro_maniac_solid,
   presence: BreweryWeb.Presence,
   identity: {BreweryWeb.PyroManiac, :identity}
 
-# Oban runs the automatic steps of the workflows (AshWorkflow, AshOban), and
-# the exports.
+# Oban runs the automatic steps of the workflows (AshWorkflow, AshOban), the
+# exports, and the purges of stored files.
 config :brewery, Oban,
   engine: Oban.Engines.Basic,
   notifier: Oban.Notifiers.Postgres,
   repo: Brewery.Repo,
-  queues: [default: 10, workflow: 10, exports: 2],
+  queues: [default: 10, workflow: 10, exports: 2, storage: 2],
   plugins: [{Oban.Plugins.Cron, []}]
 
 # The icons of Brewery's design (design.json, which extends the library's):

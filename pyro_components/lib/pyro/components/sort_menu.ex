@@ -2,7 +2,12 @@ defmodule Pyro.Components.SortMenu do
   @moduledoc "The sort menu of a list: the sort fields in order, each with a direction, and Manual order."
   use Pyro.Component, design: "design.json"
 
-  @item {:map, [key: :string, direction: {:enum, [:asc, :desc]}]}
+  @item {:map,
+         [
+           key: :string,
+           direction: {:enum, [:asc, :desc]},
+           nils: {:optional, {:enum, [:first, :last]}}
+         ]}
 
   component :sort_menu do
     composite? true
@@ -26,10 +31,13 @@ defmodule Pyro.Components.SortMenu do
     1 more", and opens a native popover. Set `fields` to the fields that
     the list can sort by (`%{key, label}`), and `value` to the current
     sort, in order: each item has a `key` and a `direction`, `:asc` or
-    `:desc`.
+    `:desc`, and may have `nils`, `:first` or `:last`, for where the empty
+    values go (as a data table's column has it); without it, they go where
+    the direction puts them.
 
     In the panel, each sort field has its field select (the unused fields
-    and its own), Ascending and Descending, Move up and Move down when
+    and its own), Ascending and Descending, a select of where its empty
+    values go (Default, First, Last), Move up and Move down when
     there are two or more, and Remove. Then by adds the next unused field,
     ascending. Each edit sends `change` with the whole new sort; set
     `value` from it. The focus stays where the edit leaves it: on the
@@ -88,6 +96,19 @@ defmodule Pyro.Components.SortMenu do
       body do: if(key == nil, do: items, else: items ++ [%{key: key, direction: :asc}])
     end
 
+    helper :nils_value do
+      arg :text, :string
+      returns {:optional, {:enum, [:first, :last]}}
+
+      doc "Where the empty values go, from the value of their select: first, last, or nil for the default."
+
+      examples [{["first"], :first}, {["last"], :last}, {[""], nil}]
+
+      body do
+        if text == "first", do: :first, else: if(text == "last", do: :last, else: nil)
+      end
+    end
+
     helper :label_of do
       arg :keys, {:list, :string}
       arg :labels, {:list, :string}
@@ -117,7 +138,7 @@ defmodule Pyro.Components.SortMenu do
                      value:
                        Enum.map(value, fn v ->
                          if v.key == item.key,
-                           do: %{key: target_value(), direction: v.direction},
+                           do: %{key: target_value(), direction: v.direction, nils: v.nils},
                            else: v
                        end)
                    )
@@ -151,7 +172,9 @@ defmodule Pyro.Components.SortMenu do
                    :on-click={emit(:change,
                      value:
                        Enum.map(value, fn v ->
-                         if v.key == item.key, do: %{key: v.key, direction: :asc}, else: v
+                         if v.key == item.key,
+                           do: %{key: v.key, direction: :asc, nils: v.nils},
+                           else: v
                        end)
                    )
                    |> then_focus(:ascending, index)}
@@ -168,7 +191,9 @@ defmodule Pyro.Components.SortMenu do
                    :on-click={emit(:change,
                      value:
                        Enum.map(value, fn v ->
-                         if v.key == item.key, do: %{key: v.key, direction: :desc}, else: v
+                         if v.key == item.key,
+                           do: %{key: v.key, direction: :desc, nils: v.nils},
+                           else: v
                        end)
                    )
                    |> then_focus(:descending, index)}
@@ -176,6 +201,35 @@ defmodule Pyro.Components.SortMenu do
                    <Pyro.Components.Icon name="sort-desc" size={:sm} />
                    <span :part="descending_text">{msg(:descending)}</span>
                  </button>
+               </span>
+               <span :part="nils_wrap">
+                 <label :part="nils_label" for={id_of(:nils) <> "-" <> Integer.to_string(index)}>
+                   <span aria-hidden="true">{msg(:nils)}</span>
+                   <span :sr-only>{msg(:nils_of, label: label)}</span>
+                 </label>
+                 <select
+                   :part="nils"
+                   :concept={field(:standard, nil, :sm)}
+                   id={id_of(:nils) <> "-" <> Integer.to_string(index)}
+                   data-key={Integer.to_string(index)}
+                   :on-change={emit(:change,
+                     value:
+                       Enum.map(value, fn v ->
+                         if v.key == item.key,
+                           do: %{
+                             key: v.key,
+                             direction: v.direction,
+                             nils: nils_value(target_value())
+                           },
+                           else: v
+                       end)
+                   )
+                   |> then_focus(:nils, index)}
+                 >
+                   <option value="" selected={item.nils == nil}>{msg(:nils_default)}</option>
+                   <option value="first" selected={item.nils == :first}>{msg(:nils_first)}</option>
+                   <option value="last" selected={item.nils == :last}>{msg(:nils_last)}</option>
+                 </select>
                </span>
                <span :part="buttons">
                  <button
@@ -391,7 +445,7 @@ defmodule Pyro.Components.SortMenu do
 
     [part~="item"] {
       display: grid;
-      grid-template-areas: "position position" "field field" "direction buttons";
+      grid-template-areas: "position position" "field field" "direction buttons" "nils nils";
       grid-template-columns: minmax(0, 1fr) auto;
       gap: --space(1) --space(2);
       align-items: center;
@@ -456,6 +510,27 @@ defmodule Pyro.Components.SortMenu do
       gap: 1px;
     }
 
+    /* Where the empty values go: a small select after its label. */
+    [part~="nils-wrap"] {
+      display: flex;
+      grid-area: nils;
+      gap: --space(2);
+      align-items: center;
+    }
+
+    [part~="nils-label"] {
+      flex: none;
+      color: --color(neutral, contrast_muted);
+      font-size: --font-size(small);
+    }
+
+    [part~="nils"] {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      padding-block: 0;
+      font-family: inherit;
+    }
+
     [part~="footer"] {
       display: flex;
       flex-wrap: wrap;
@@ -499,6 +574,17 @@ defmodule Pyro.Components.SortMenu do
 
       message :direction_of, "Direction of {$label :string}",
         doc: "The name of the direction buttons of a field."
+
+      message :nils, "Empty values", doc: "The label of the select of where the empty values go."
+
+      message :nils_of, "Empty values of {$label :string}",
+        doc: "The hidden label of the select of where a field's empty values go."
+
+      message :nils_default, "Default",
+        doc: "The option for the empty values where the direction puts them."
+
+      message :nils_first, "First", doc: "The option for the empty values first."
+      message :nils_last, "Last", doc: "The option for the empty values last."
 
       message :ascending, "Ascending", doc: "The direction up."
       message :descending, "Descending", doc: "The direction down."
@@ -562,6 +648,16 @@ defmodule Pyro.Components.SortMenu do
 
         handles [:change]
         text :trigger_label, "Sortieren"
+      end
+
+      story :nils do
+        description "Empty values first on a descending field."
+
+        props fields: [%{key: "name", label: "Name"}, %{key: "brewed_on", label: "Brewed on"}],
+              value: [%{key: "brewed_on", direction: :desc, nils: :first}]
+
+        handles change: {:value, :value}
+        part :nils
       end
     end
 

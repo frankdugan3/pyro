@@ -1,7 +1,7 @@
 // The inputs group of the brewery port: the generated Pyro components and
 // the adapters of `src/pyro/inputs.tsx`.
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
-import { cleanup, render, fireEvent } from './support/render';
+import { cleanup, render, fireEvent, text } from './support/render';
 import { createSignal, flush } from 'solid-js';
 import { Checkbox, DateInput, FileInput, Listbox, LocaleProvider, Select, TextInput } from '@pyro/solid';
 import type { JSX } from '@solidjs/web';
@@ -46,11 +46,11 @@ describe('TextInput', () => {
     const label = container.querySelector('label')!;
     expect(input.id).toBe('name-control');
     expect(label.getAttribute('for')).toBe('name-control');
-    expect(label.textContent).toContain('Name');
+    expect(text(label)).toContain('Name');
     expect(container.querySelector('[data-part="required"]')!.getAttribute('aria-hidden')).toBe('true');
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(input.getAttribute('aria-describedby')).toBe('name-control-description name-control-error');
-    expect(container.querySelector('[data-part="error"]')!.textContent).toContain('Too short.');
+    expect(text(container.querySelector('[data-part="error"]')!)).toContain('Too short.');
     fireEvent.input(input, { target: { value: 'IPA' } });
     expect(values).toEqual(['IPA']);
   });
@@ -65,7 +65,7 @@ describe('TextInput', () => {
     setError('Wrong');
     await settle();
     expect(input.getAttribute('aria-describedby')).toBe('x-control-error');
-    expect(container.querySelector('[data-part="error"]')!.textContent).toContain('Wrong');
+    expect(text(container.querySelector('[data-part="error"]')!)).toContain('Wrong');
   });
 
   test('a password shows and hides its text', async () => {
@@ -91,7 +91,7 @@ describe('TextInput', () => {
     ));
     await settle();
     expect(container.querySelector('#n-control')!.getAttribute('inputmode')).toBe('numeric');
-    expect(container.querySelector('[data-part="count"]')!.textContent).toBe('3/8');
+    expect(text(container.querySelector('[data-part="count"]')!)).toBe('3/8');
   });
 
   test('the adapter maps onInput, onKeyDown, step, size and hideLabel', async () => {
@@ -192,9 +192,9 @@ describe('TriState', () => {
       <ui.TriState id="t" name="filtered" label="Filtered" value={value()} labels={{ yes: 'On', no: 'Off', any: 'All' }} onChange={(v) => changes.push(v)} />
     ));
     await settle();
-    expect(container.querySelector('fieldset legend')!.textContent).toContain('Filtered');
+    expect(text(container.querySelector('fieldset legend')!)).toContain('Filtered');
     const radios = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
-    expect(radios.map((r) => r.closest('label')!.textContent)).toEqual(['On', 'Off', 'All']);
+    expect(radios.map((r) => text(r.closest('label')!))).toEqual(['On', 'Off', 'All']);
     expect(radios[2].checked).toBe(true);
     fireEvent.click(radios[0]);
     expect(changes).toEqual([true]);
@@ -255,12 +255,12 @@ describe('CheckboxGroup and Listbox', () => {
     const changes: string[][] = [];
     const { container } = render(() => <ui.CheckboxGroup id="h" name="hops" label="Hops" options={options} value={['saaz']} onChange={(v) => changes.push(v)} />);
     await settle();
-    expect(container.querySelector('fieldset legend')!.textContent).toContain('Hops');
+    expect(text(container.querySelector('fieldset legend')!)).toContain('Hops');
     const boxes = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
     expect(boxes.map((b) => b.checked)).toEqual([false, false, true]);
     expect(boxes[0].name).toBe('hops');
     // The description of an option shows in its label.
-    expect(boxes[1].closest('label')!.querySelector('[data-part="option-description"]')!.textContent).toBe('Fruity');
+    expect(text(boxes[1].closest('label')!.querySelector('[data-part="option-description"]')!)).toBe('Fruity');
     fireEvent.click(boxes[0]);
     await settle();
     fireEvent.click(boxes[1]);
@@ -277,13 +277,13 @@ describe('CheckboxGroup and Listbox', () => {
     const list = container.querySelector('[role="listbox"]')!;
     expect(list.getAttribute('aria-multiselectable')).toBe('true');
     expect(list.getAttribute('aria-labelledby')).toBe('l-list-label');
-    expect(container.querySelector('#l-list-label')!.textContent).toContain('Hops');
-    expect(container.querySelector('[data-part="count"]')!.textContent).toBe('0 of 3 selected');
+    expect(text(container.querySelector('#l-list-label')!)).toContain('Hops');
+    expect(text(container.querySelector('[data-part="count"]')!)).toBe('0 of 3 selected');
     const active = () => list.getAttribute('aria-activedescendant');
     key(list, 'ArrowDown');
     await settle();
     expect(active()).not.toBeNull();
-    expect(container.querySelector(`#${active()}`)!.textContent).toContain('Mosaic');
+    expect(text(container.querySelector(`#${active()}`)!)).toContain('Mosaic');
     key(list, ' ');
     await settle();
     expect(changes).toEqual([['mosaic']]);
@@ -326,7 +326,7 @@ describe('Combobox', () => {
     expect(calls).toEqual(['']);
     expect(input.getAttribute('aria-expanded')).toBe('true');
     expect(container.querySelectorAll('[role="option"]').length).toBe(3);
-    expect(container.querySelector('[data-part="status"]')!.textContent).toBe('3 suggestions');
+    expect(text(container.querySelector('[data-part="status"]')!)).toBe('3 suggestions');
     key(input, 'ArrowDown');
     await settle();
     expect(input.getAttribute('aria-activedescendant')).toBe('c-listbox-2');
@@ -361,7 +361,7 @@ describe('Combobox', () => {
     key(input, 'ArrowDown');
     await settle();
     await settle();
-    expect(container.querySelector('[data-part="status"]')!.textContent).toBe('The search failed.');
+    expect(text(container.querySelector('[data-part="status"]')!)).toBe('The search failed.');
   });
 
   test('multiple: chips, the listbox stays open, Backspace removes the last chip', async () => {
@@ -414,7 +414,7 @@ describe('Combobox', () => {
     const input = container.querySelector<HTMLInputElement>('input[role="combobox"]')!;
     fireEvent.input(input, { target: { value: 'seasonal' } });
     await settle();
-    expect(container.querySelector('[data-part="hint"]')!.textContent).toBe('Press Enter to add the text.');
+    expect(text(container.querySelector('[data-part="hint"]')!)).toBe('Press Enter to add the text.');
     key(input, 'Enter');
     await settle();
     expect(changes).toEqual([[{ value: 'seasonal', label: 'seasonal' }]]);
@@ -498,7 +498,7 @@ describe('RadioGroup', () => {
     ));
     const radios = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
     expect(radios.map((r) => r.checked)).toEqual([true, false]);
-    expect(container.textContent).toContain('Cold');
+    expect(text(container)).toContain('Cold');
     fireEvent.change(radios[1], { target: { checked: true } });
     expect(changes).toEqual(['lager']);
   });
@@ -567,7 +567,7 @@ describe('FileInput', () => {
     expect(native.id).toBe('f-control');
     expect(native.multiple).toBe(true);
     expect(native.accept).toBe('image/*');
-    expect(container.querySelector('[data-part="hint"]')!.textContent).toBe('Allowed: image/*');
+    expect(text(container.querySelector('[data-part="hint"]')!)).toBe('Allowed: image/*');
     const png = file('a.png', 'image/png');
     Object.defineProperty(native, 'files', { value: [png], configurable: true });
     fireEvent.change(native);

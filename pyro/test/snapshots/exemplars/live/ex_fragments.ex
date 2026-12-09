@@ -33,7 +33,24 @@ defmodule Pyro.Exemplars.Live.ExFragments do
         actions={@actions}
         on_close={@on_close}
       />
+      <p><.chip text={@title} place="top" /></p>
+      <footer><.chip text="end" place="bottom" /></footer>
     </section>
+    """
+  end
+
+  attr :text, :string, required: true
+  attr :place, :string, required: true
+
+  defp chip(assigns) do
+    ~H"""
+    <.dynamic_tag
+      tag_name={if @place == "top", do: "strong", else: "span"}
+      data-part="chip"
+      data-place={@place}
+    >
+      {@text}
+    </.dynamic_tag>
     """
   end
 

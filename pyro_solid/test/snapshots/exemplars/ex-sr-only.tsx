@@ -31,6 +31,7 @@ export function ExSrOnly(props: ExSrOnlyProps): JSX.Element {
       class={["pyro-ex-sr-only", p.class]}
     >
       <span data-part="hint" data-pyro-sr-only>Warning:</span>
+      {" "}
       <span data-part="label" data-pyro-sr-only={p.hideLabel}>{p.label}</span>
     </div>
   );

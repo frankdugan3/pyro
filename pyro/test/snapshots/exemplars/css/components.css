@@ -335,6 +335,22 @@
   }
 }
 
+/* Pyro.Exemplars.NoFormat */
+@layer pyro.components {
+  @scope (.pyro-ex-no-format) to (:scope :is([class^="pyro-"], [class*=" pyro-"]) > *) {
+    :scope { box-sizing: border-box; }
+    :scope[hidden] { display: none; }
+  }
+}
+
+/* Pyro.Exemplars.TableRows */
+@layer pyro.components {
+  @scope (.pyro-ex-table-rows) to (:scope :is([class^="pyro-"], [class*=" pyro-"]) > *) {
+    :scope { box-sizing: border-box; }
+    :scope[hidden] { display: none; }
+  }
+}
+
 /* Pyro.Exemplars.Helpers */
 @layer pyro.components {
   @scope (.pyro-ex-helpers) to (:scope :is([class^="pyro-"], [class*=" pyro-"]) > *) {
@@ -623,9 +639,25 @@
   }
 }
 
+/* Pyro.Exemplars.StateMessages */
+@layer pyro.components {
+  @scope (.pyro-ex-state-messages) to (:scope :is([class^="pyro-"], [class*=" pyro-"]) > *) {
+    :scope { box-sizing: border-box; }
+    :scope[hidden] { display: none; }
+  }
+}
+
 /* Pyro.Exemplars.Controller */
 @layer pyro.components {
   @scope (.pyro-ex-controller) to (:scope :is([class^="pyro-"], [class*=" pyro-"]) > *) {
+    :scope { box-sizing: border-box; }
+    :scope[hidden] { display: none; }
+  }
+}
+
+/* Pyro.Exemplars.ControllerFormat */
+@layer pyro.components {
+  @scope (.pyro-ex-controller-format) to (:scope :is([class^="pyro-"], [class*=" pyro-"]) > *) {
     :scope { box-sizing: border-box; }
     :scope[hidden] { display: none; }
   }

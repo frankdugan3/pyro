@@ -24,16 +24,127 @@ defmodule Pyro.Template do
     * Pyro attributes start with a colon: `:if={expr}`, `:else` (on the
       element right after an `:if`), `:part="name"`, `:concept={control(...)}`,
       `:sr-only` (hidden from the screen, read by assistive technology: the
-      `data-pyro-sr-only` attribute) and `:on-<event>={...}`. A template
+      `data-pyro-sr-only` attribute), `:no-format` (the element's content
+      keeps its whitespace as written; see "Whitespace") and
+      `:on-<event>={...}`. A template
       extension adds directives of its own (`Pyro.Template.Extension`).
     * A nested component: `<Pyro.Components.Icon name={icon} />`; its slot
       entries are `<:name>...</:name>`.
     * A fragment: `<.content />` renders the fragment `:content`.
     * A slot outlet: `<:slot name="leading">fallback</:slot>`, or `<:slot>`
       for the default slot. The fallback renders when the slot is empty.
+
+  ## Whitespace
+
+  Whitespace between nodes renders as in HTML (and HEEx): a run of it,
+  with or without a line break, is one space between two inline nodes, so
+  the formatter may turn a space into a line break and back
+  (`Pyro.Formatter.Template`). Between two block elements it renders
+  nothing; at the start and the end of an element's content it goes. In an
+  element whose content has no text (`table`, `tbody`, `tr`, `select`,
+  ...), it renders nothing. `spaces/1` and `spaces/2` tell the emitters
+  which runs render.
+
+  `:no-format` on an element, a flag like HEEx's `phx-no-format`, keeps
+  the whitespace of its content as written, for the rare content whose
+  spacing matters (`<pre :no-format>`, or a `white-space: pre` part):
+
+      <pre :no-format :part="code">def  hello,
+        do: {greeting}</pre>
+
+  The formatter leaves the element as written. LiveView gets the content
+  verbatim, with `phx-no-format` on the element so that `mix format` keeps
+  it too; Solid gets each text as a string expression (`{"def  hello,\\n  do: "}`),
+  which JSX does not trim. Both render the same text. In the content, a
+  nested component takes no content and a `<:slot>` no fallback: LiveView
+  would lay their content out on lines of its own.
   """
 
   defstruct nodes: [], source: "", file: nil, line: 1, column: 1, indentation: 0
+
+  # The inline elements of HTML, as Phoenix's HEEx formatter has them.
+  @inline ~w(a abbr b bdi bdo br button cite code data del dfn em i img input ins kbd label
+             mark meter output progress q s samp select small span strong sub sup svg textarea
+             time u var wbr)
+
+  # The elements whose content has no text: the browser drops or moves the
+  # whitespace in them.
+  @textless ~w(table thead tbody tfoot tr colgroup select optgroup datalist)
+
+  @doc "True when `tag` is an inline element of HTML (`span`, `a`, `button`, ...)."
+  def inline_tag?(tag), do: tag in @inline
+
+  @doc """
+  True when the content of `tag` has no text (`table`, `tbody`, `tr`,
+  `select`, ...): HTML drops the whitespace in it, or moves it out of the
+  table.
+  """
+  def textless_tag?(tag), do: tag in @textless
+
+  @doc """
+  `spaces/1` for the children of a `tag` element: in an element whose
+  content has no text (`textless_tag?/1`), the whitespace between the
+  children renders nothing and goes (Solid's compiler rejects text in a
+  `<tbody>`).
+  """
+  def spaces(nodes, tag) when is_list(nodes) do
+    if textless_tag?(tag),
+      do: Enum.reject(nodes, &(is_struct(&1, Pyro.Template.Text) and String.trim(&1.text) == "")),
+      else: spaces(nodes)
+  end
+
+  @doc """
+  The sibling `nodes` with each run of whitespace that renders as a space
+  (`%Text{text: " "}`, or a text's leading or trailing space): a run
+  between two nodes unless both are block elements (a component, a slot
+  or a fragment may render inline, and a `div` beside an inline node may
+  be styled `inline-block`, so a space there renders as in HEEx). A run
+  between two block elements, or at the start or the end of `nodes`,
+  stays as it is.
+  """
+  def spaces(nodes) when is_list(nodes) do
+    last = length(nodes) - 1
+
+    nodes
+    |> Enum.with_index()
+    |> Enum.map(fn
+      {%Pyro.Template.Text{text: t} = text, i} when i > 0 and i < last ->
+        prev = Enum.at(nodes, i - 1)
+        next = Enum.at(nodes, i + 1)
+
+        if block?(prev) and block?(next),
+          do: text,
+          else: %{text | text: space_edges(t, true, true)}
+
+      {%Pyro.Template.Text{text: t} = text, 0} when last > 0 ->
+        if block?(Enum.at(nodes, 1)), do: text, else: %{text | text: space_edges(t, false, true)}
+
+      {%Pyro.Template.Text{text: t} = text, ^last} when last > 0 ->
+        if block?(Enum.at(nodes, last - 1)),
+          do: text,
+          else: %{text | text: space_edges(t, true, false)}
+
+      {node, _i} ->
+        node
+    end)
+  end
+
+  # A run of whitespace with a line break at an edge beside a sibling
+  # becomes a space; a text of whitespace only, between two siblings.
+  defp space_edges(t, lead?, trail?) do
+    if String.trim(t) == "" do
+      if lead? and trail?, do: " ", else: t
+    else
+      t = if lead?, do: String.replace(t, ~r/\A\s*\n\s*/, " "), else: t
+      if trail?, do: String.replace(t, ~r/\s*\n\s*\z/, " "), else: t
+    end
+  end
+
+  defp block?(%Pyro.Template.Element{tag: tag}), do: not inline_tag?(tag)
+  defp block?(%Pyro.Template.If{then: t, else: e}), do: block?(t) and (e == nil or block?(e))
+  defp block?(%Pyro.Template.For{body: b}), do: block?(b)
+  defp block?(%Pyro.Template.Comment{}), do: true
+  defp block?(_node), do: false
 
   @doc "Every node of `nodes`, depth first, with the nodes inside `If` branches and slots."
   def walk(nodes, fun) when is_list(nodes), do: Enum.each(nodes, &walk_node(&1, fun))
@@ -89,6 +200,10 @@ defmodule Pyro.Template.Element do
   have (`[part~="bone"]` styles them all). `dynamic_tag` is the `:tag`
   expression, the tag at run time; `tag` is then its default. `keep` lists
   the attributes that the browser owns after the first paint (`:keep`).
+  `no_format` is true with `:no-format`: the emitters write the whitespace
+  of its content as written. `raw` is the element's text as written, which
+  the parser keeps in `format: true` mode for an element with
+  `:no-format`, for the formatter to leave unchanged; nil otherwise.
   `ext` holds the directives of template extensions
   (`Pyro.Template.Directive`, `Pyro.Template.Extension`).
   """
@@ -99,7 +214,9 @@ defmodule Pyro.Template.Element do
     :dynamic_tag,
     :line,
     :column,
+    :raw,
     keep: [],
+    no_format: false,
     shared_parts: [],
     attrs: [],
     on: [],

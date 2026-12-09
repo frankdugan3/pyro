@@ -16,11 +16,11 @@ export type ShellProps = Own & Omit<ComponentProps<"div">, keyof Own>;
 
 export function Shell(props: ShellProps): JSX.Element {
   const rest = omit(props, "children", "class");
-  const pyroManiacMenuL26C17 = createShellMenu();
-  const notificationsL34C45 = createNotifications({
+  const pyroManiacMenuL27C17 = createShellMenu();
+  const notificationsL35C45 = createNotifications({
     resource: "Brewery.Production.Notification",
     rpc: {"unread":"notificationUnread","mark_read":"notificationMarkRead","mark_all_read":"notificationMarkAllRead"},
-    subjects: [{"field":"batchId","route":"/batches/:id"}],
+    subjects: [{"field":"batchId","route":"/batches/:id"},{"field":"shipmentId","route":"/shipments/:id"}],
     channel: "BreweryWeb.Shell",
   });
   pyroManiacServerRoute("/sign-out");
@@ -28,9 +28,9 @@ export function Shell(props: ShellProps): JSX.Element {
   return (
     <div {...rest} class={["pyro-shell", props.class]}>
       <AppShell
-        menuOpen={pyroManiacMenuL26C17.open()}
-        onOpenMenu={pyroManiacMenuL26C17.on().open}
-        onCloseMenu={pyroManiacMenuL26C17.on().close}
+        menuOpen={pyroManiacMenuL27C17.open()}
+        onOpenMenu={pyroManiacMenuL27C17.on().open}
+        onCloseMenu={pyroManiacMenuL27C17.on().close}
         brand={<><a
         data-part="logo"
         href="/"
@@ -40,16 +40,18 @@ export function Shell(props: ShellProps): JSX.Element {
         data-shortcut-label="Dashboard"
       >
         <span data-part="logo-mark" aria-hidden="true" />
+        {" "}
         <span data-part="logo-name">{pyroManiacT("Brewery")}</span>
       </a></>}
         headerEnd={<><Show when={pyroManiacActor() !== undefined}>
         <Notifications
-          notifications={notificationsL34C45.items()}
-          busy={notificationsL34C45.busy()}
-          onRead={notificationsL34C45.onRead()}
-          onReadAll={notificationsL34C45.onReadAll()}
+          notifications={notificationsL35C45.items()}
+          busy={notificationsL35C45.busy()}
+          onRead={notificationsL35C45.onRead()}
+          onReadAll={notificationsL35C45.onReadAll()}
         />
       </Show>
+      {" "}
       <Show when={pyroManiacPaletteReady("BreweryWeb.Navigation")}>
         <IconButton
           icon="command"
@@ -60,6 +62,7 @@ export function Shell(props: ShellProps): JSX.Element {
           shortcut={pyroManiacPaletteKeys("BreweryWeb.Navigation")}
         />
       </Show>
+      {" "}
       <Show
         when={pyroManiacActor()}
         fallback={
@@ -79,7 +82,9 @@ export function Shell(props: ShellProps): JSX.Element {
             {pyroManiacT("Sign out")}
           </LinkButton></>}
           >
+            {" "}
             <Preferences inline shortcuts />
+            {" "}
           </AccountMenu>
         )}
       </Show></>}
@@ -87,6 +92,7 @@ export function Shell(props: ShellProps): JSX.Element {
       >
         {props.children}
       </AppShell>
+      {" "}
       <KeyboardHelp />
     </div>
   );

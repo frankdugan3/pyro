@@ -32,6 +32,15 @@ defmodule Brewery.Production.Staff do
       sort [:*]
     end
 
+    # The team's page: the people with their phones and their hire days,
+    # for the managers.
+    expose :team do
+      aggregate? true
+      loads [:*, :batches, :user]
+      filter [:*]
+      sort [:*]
+    end
+
     expose [:create, :update, :deactivate]
   end
 
@@ -42,6 +51,16 @@ defmodule Brewery.Production.Staff do
   actions do
     read :read do
       primary? true
+
+      pagination offset?: true,
+                 keyset?: true,
+                 countable: true,
+                 required?: false,
+                 default_limit: 25
+    end
+
+    read :team do
+      description "The members of the brewery, for the managers."
 
       pagination offset?: true,
                  keyset?: true,
@@ -75,6 +94,13 @@ defmodule Brewery.Production.Staff do
 
     policy action_type(:read) do
       authorize_if Brewery.Checks.ActorRole
+    end
+
+    # Strict: a read of another role is forbidden, not empty, so the menu
+    # knows without a query that the page is not theirs.
+    policy action(:team) do
+      access_type :strict
+      authorize_if {Brewery.Checks.ActorRole, roles: [:admin, :manager]}
     end
 
     policy action_type([:create, :update]) do

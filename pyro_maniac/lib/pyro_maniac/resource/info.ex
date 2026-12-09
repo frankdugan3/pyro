@@ -61,7 +61,8 @@ defmodule PyroManiac.Resource.Info do
   @doc """
   Expands a field list of `expose` for an option (`:loads`, `:filter`, or
   `:sort`): `:*` gives the fields of `public_fields/2`; a relationship atom
-  gives the relationship with `:*` of its resource (one level); a
+  gives the relationship with `:*` of its resource (one level; in `:loads`,
+  an AshStorage attachment also with `:*` of its blob); a
   relationship with a field list is expanded with its resource.
   """
 
@@ -83,12 +84,29 @@ defmodule PyroManiac.Resource.Info do
 
   defp expand_item(resource, name, option) when is_atom(name) do
     case Ash.Resource.Info.relationship(resource, name) do
-      %{destination: destination} -> [{name, public_fields(destination, option)}]
-      nil -> [name]
+      %{destination: destination} ->
+        [{name, public_fields(destination, option) ++ blob(destination, option)}]
+
+      nil ->
+        [name]
     end
   end
 
   defp expand_item(_resource, item, _option), do: [item]
+
+  # The attachments of AshStorage load their blob too (the file's name,
+  # size and type).
+  defp blob(destination, :loads) do
+    with true <- Code.ensure_loaded?(AshStorage.AttachmentResource),
+         true <- AshStorage.AttachmentResource in Spark.extensions(destination),
+         %{destination: blob} <- Ash.Resource.Info.public_relationship(destination, :blob) do
+      [{:blob, public_fields(blob, :loads)}]
+    else
+      _ -> []
+    end
+  end
+
+  defp blob(_destination, _option), do: []
 
   @doc """
   The fields of `:*` for an option: the public attributes, calculations, and
@@ -121,6 +139,22 @@ defmodule PyroManiac.Resource.Info do
   def exposed(resource, action) do
     if pyro_maniac_resource?(resource) do
       Enum.find(exposed(resource), &(&1.name == action))
+    end
+  end
+
+  @doc """
+  The input of a field in the resource's generated forms
+  (`PyroManiac.Resource.Input`, `input :kind, :select`), or nil.
+  """
+  def input(resource, field) do
+    if pyro_maniac_resource?(resource) do
+      Enum.find_value(
+        Spark.Dsl.Extension.get_entities(resource, [:pyro_maniac]),
+        fn
+          %PyroManiac.Resource.Input{field: ^field, input: input} -> input
+          _ -> nil
+        end
+      )
     end
   end
 

@@ -149,6 +149,7 @@ defmodule Brewery.Production.Shipment do
   relationships do
     belongs_to :customer, Brewery.Production.Customer, allow_nil?: false, public?: true
     has_many :lines, Brewery.Production.ShipmentLine, public?: true
+    has_many :comments, Brewery.Production.Comment, public?: true
 
     has_many :transitions, Brewery.Production.ShipmentTransition do
       destination_attribute :workflow_id

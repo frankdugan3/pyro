@@ -198,10 +198,17 @@ defmodule BreweryWeb.Browser.LiveBrowserTest do
     badge = fn n -> "nav [data-part='count'][title='#{n} late']" end
     n = late.()
 
+    # No late batch shows no badge.
+    shows = fn
+      conn, 0 -> refute_has(conn, "nav a:has-text('Batches') [data-part='count']")
+      conn, n -> assert_has(conn, badge.(n), text: "#{n}")
+    end
+
     conn =
       conn
       |> visit("/batches")
-      |> assert_has(badge.(n), text: "#{n}")
+      |> assert_has("h1", text: "Batches")
+      |> shows.(n)
 
     new =
       Factory.batch(admin, %{
@@ -214,6 +221,32 @@ defmodule BreweryWeb.Browser.LiveBrowserTest do
     conn = assert_has(conn, badge.(n + 1), text: "#{n + 1}")
 
     Ash.destroy!(new, actor: admin)
-    assert_has(conn, badge.(n), text: "#{n}")
+    shows.(conn, n)
+  end
+
+  # The Shipments item counts the approval queue with `show_zero? true`:
+  # when the last shipment is approved, it shows "0", where the late count
+  # of Batches shows none.
+  test "the Shipments item counts the shipments to approve, down to 0", %{
+    conn: conn,
+    admin: admin
+  } do
+    waiting =
+      Brewery.Production.Shipment
+      |> Ash.Query.filter(status == :awaiting_approval)
+      |> Ash.read!(authorize?: false)
+
+    n = length(waiting)
+    assert n > 0
+    badge = fn n -> "nav [data-part='count'][title='#{n} to approve']" end
+
+    conn =
+      conn
+      |> visit("/shipments")
+      |> assert_has(badge.(n), text: "#{n}")
+
+    for s <- waiting, do: Ash.update!(s, %{}, action: :approve, actor: admin)
+
+    assert_has(conn, badge.(0), text: "0")
   end
 end

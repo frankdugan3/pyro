@@ -25,6 +25,8 @@ defmodule Pyro.ExemplarsTest do
     Pyro.Exemplars.Icons,
     Pyro.Exemplars.Styles,
     Pyro.Exemplars.SrOnly,
+    Pyro.Exemplars.NoFormat,
+    Pyro.Exemplars.TableRows,
     Pyro.Exemplars.Helpers,
     Pyro.Exemplars.SlotOnly,
     Pyro.Exemplars.ConceptDefaults,
@@ -39,7 +41,9 @@ defmodule Pyro.ExemplarsTest do
     Pyro.Exemplars.Details,
     Pyro.Exemplars.Fragments,
     Pyro.Exemplars.State,
+    Pyro.Exemplars.StateMessages,
     Pyro.Exemplars.Controller,
+    Pyro.Exemplars.ControllerFormat,
     Pyro.Exemplars.Roving,
     Pyro.Exemplars.Rovings,
     Pyro.Exemplars.Active,
@@ -146,6 +150,21 @@ defmodule Pyro.ExemplarsTest do
           assert Conformance.failures(html, c, checks) == [], "#{title}:\n#{html}"
         end
       end
+    end
+  end
+
+  # `:no-format`: the text of the element is the template's, whitespace and
+  # all (the stories' text checks collapse whitespace). pyro_solid's
+  # exemplar test checks the same text under Solid.
+  test "a `:no-format` element renders its text as written", %{lib: lib} do
+    c = Pyro.Component.Info.ir(Pyro.Exemplars.NoFormat)
+
+    for {loud, word} <- [{false, "quiet"}, {true, "LOUD"}] do
+      html = Conformance.render_live(lib, c, %{name: "Ada", loud: loud}, %{})
+      [pre] = html |> LazyHTML.from_fragment() |> LazyHTML.query("pre") |> Enum.to_list()
+
+      assert LazyHTML.text(pre) ==
+               ~s|  def  hello(name),\n    do: "Hello, Ada!"  &  #{word}\n|
     end
   end
 
@@ -400,6 +419,107 @@ defmodule Pyro.ExemplarsTest do
 
     assert run.(~s(<.ex_target_value id="t" on_size="size" />)) ==
              [%{"to" => nil, "event" => "size", "payload" => %{"size" => 25}}]
+  end
+
+  # A state-driven attribute that reads a message: the hook's `apply()`
+  # fills it from the root's `data-messages`, which the server renders in
+  # the page's locale, and a string `aria-*` value stays as it is. The hook
+  # of `ex_state_messages` runs in Node, on the root that the component
+  # renders.
+  @tag :tmp_dir
+  test "a hook's messages are the server's, in the page's locale", %{
+    lib: lib,
+    files: files,
+    tmp_dir: dir
+  } do
+    node = System.find_executable("node") || flunk("Node is needed to run the hook.")
+    c = Pyro.Component.Info.ir(Pyro.Exemplars.StateMessages)
+    live = Pyro.Frameworks.LiveView.module(lib, c)
+    source = Map.fetch!(files, "live/lib/#{Macro.underscore(live)}.ex")
+
+    [_, hook] =
+      Regex.run(
+        ~r/<script :type=\{Phoenix.LiveView.ColocatedHook\}[^>]*>\n(.*)<\/script>/s,
+        source
+      )
+
+    File.write!(Path.join(dir, "hook.mjs"), hook)
+
+    File.write!(Path.join(dir, "run.mjs"), ~S"""
+    import hook from "./hook.mjs";
+    const root = JSON.parse(process.argv[2]);
+    const set = {};
+    const self = {
+      ...hook,
+      el: { dataset: { props: root["data-props"], messages: root["data-messages"] } },
+      state: { ownOpen: true },
+      each: (selector, f) => f({ part: selector.match(/"(\w+)"/)[1] }),
+      attr: (el, name, value) => { set[`${el.part} ${name}`] = value; },
+    };
+    const out = [];
+    for (const open of [true, false]) {
+      self.state.ownOpen = open;
+      self.apply();
+      out.push({ ...set });
+    }
+    const m = self.messages();
+    out.push([m.items({ count: 0 }), m.items({ count: 1 }), m.items({ count: 2 })]);
+    console.log(JSON.stringify(out));
+    """)
+
+    backend = Module.concat([lib.module, Live, Gettext])
+
+    run = fn locale, count ->
+      {html, _} =
+        Gettext.with_locale(backend, locale, fn ->
+          Code.eval_string(
+            """
+            import Phoenix.Component
+            import Phoenix.LiveViewTest
+            import #{inspect(live)}
+            assigns = %{}
+            rendered_to_string(~H\"""
+            <.ex_state_messages id="s" page={3} count={#{count}} />
+            \""")
+            """,
+            [],
+            __ENV__
+          )
+        end)
+
+      [{_, attrs, _} | _] =
+        html
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.to_tree()
+        |> Enum.filter(&(is_tuple(&1) and tuple_size(&1) == 3))
+
+      {out, 0} = System.cmd(node, ["run.mjs", JSON.encode!(Map.new(attrs))], cd: dir)
+      JSON.decode!(out)
+    end
+
+    assert [open, closed, items] = run.("en", 2)
+
+    assert open == %{
+             "toggle aria-label" => "Hide",
+             "toggle aria-current" => "page",
+             "content title" => "2 items",
+             "content hidden" => nil
+           }
+
+    assert closed == %{
+             "toggle aria-label" => "Show",
+             "toggle aria-current" => "false",
+             "content title" => "Page 3",
+             "content hidden" => ""
+           }
+
+    assert items == ["No items", "1 item", "2 items"]
+
+    assert [%{"toggle aria-label" => "Ausblenden", "content title" => "1 Element"}, closed, items] =
+             run.("de", 1)
+
+    assert %{"toggle aria-label" => "Einblenden", "content title" => "Seite 3"} = closed
+    assert items == ["Keine Elemente", "1 Element", "2 Elemente"]
   end
 
   defp snapshot!(name, contents) do

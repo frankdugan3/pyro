@@ -1,12 +1,19 @@
 defmodule BreweryWeb.CellarPage do
   @moduledoc """
   The work of the cellar: its tasks on a board whose lanes the team keeps
-  (`Brewery.Production.CellarStage`, dynamic lanes), on the same board with
+  (`Brewery.Production.CellarStage`, dynamic lanes; each lane and No lane
+  reads 20 tasks at a time, with Load more), on the same board with
   a row for each assignee (swimlanes: a move changes the lane and the
-  assignee), and on a calendar by their due day. A task opens as a modal
+  assignee), on a calendar by their due day, and by their hours: the
+  schedule (a calendar whose week and day views place a task at its
+  time; a drag or Shift and an arrow move it by 15 minutes) and the day
+  plan (a Gantt chart by assignee, in the brewery's time zone, whose bars
+  move and resize by 15 minutes; its day zoom shows the hours). A move
+  runs `schedule`. A task opens as a modal
   (`BreweryWeb.CellarTaskPage`); the cards show who has a task open, and
-  who moves one. The team adds, renames, orders and deletes the lanes on
-  the board.
+  who moves one (a card, a lane, a task on the schedule or the day plan)
+  and where it would go; nobody else moves it until they drop it. The
+  team adds, renames, orders and deletes the lanes on the board.
   """
   use BreweryWeb.UI, :component
   alias Brewery.Production.CellarTask
@@ -27,6 +34,8 @@ defmodule BreweryWeb.CellarPage do
         <Tab value="board">Board</Tab>
         <Tab value="assignees">By assignee</Tab>
         <Tab value="calendar">Calendar</Tab>
+        <Tab value="schedule">Schedule</Tab>
+        <Tab value="day_plan">Day plan</Tab>
         <:panel>
           <div :if={view == "board"}>
             <KanbanBoard label="Cellar tasks" :lanes={:stage} :realtime="reload"
@@ -63,6 +72,29 @@ defmodule BreweryWeb.CellarPage do
                 <AvatarStack :presence={t} />
               </:content>
             </Calendar>
+          </div>
+          <div :if={view == "schedule"}>
+            <Calendar label="Schedule" :range={{:starts_at, :ends_at}} :realtime="reload"
+              :read="hours <- CellarTask.read" moving_label="Moving"
+              :on-move={run(schedule(detail(:id)), starts_at: detail(:start), ends_at: detail(:end))}>
+              <:content :let={t}>
+                <Link :to="CellarTaskPage(id: {t.id})" :open="modal">{t.title}</Link>
+                <AvatarStack :presence={t} />
+              </:content>
+            </Calendar>
+          </div>
+          <div :if={view == "day_plan"}>
+            <Gantt label="Day plan" :range={{:starts_at, :ends_at}} :group={:assignee}
+              step={15} time_zone="Europe/Berlin" :realtime="reload" moving_label="Moving"
+              :read="plan <- CellarTask.read sort starts_at"
+              :on-move={run(schedule(detail(:id)), starts_at: detail(:start), ends_at: detail(:end))}
+              :on-resize={run(schedule(detail(:id)), starts_at: detail(:start), ends_at: detail(:end))}>
+              <:col id="task" label="Task" :let={t}>
+                <Link :to="CellarTaskPage(id: {t.id})" :open="modal">{t.title}</Link>
+                <AvatarStack :presence={t} />
+              </:col>
+              <:col id="tank" label="Tank" :let={t}><span :if={t.tank != nil}>{t.tank.name}</span></:col>
+            </Gantt>
           </div>
         </:panel>
       </Tabs>

@@ -66,7 +66,12 @@ defmodule Brewery.Production.Batch do
   end
 
   kan_ban do
-    lane :stage
+    # The brewhouse brews two batches at a time, and the canning line
+    # packages three: the board takes no more into those lanes.
+    lane :stage do
+      limits brewing: 2, packaging: 3
+    end
+
     priority :kanban_priority
     count? true
     per_lane 25

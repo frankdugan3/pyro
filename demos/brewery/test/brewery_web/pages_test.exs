@@ -48,31 +48,66 @@ defmodule BreweryWeb.PagesTest do
 
     data = nav.(Factory.user(:viewer))
 
-    assert Enum.map(data["tree"], &{&1["label"], &1["href"]}) == [
+    # The groups, by the work of the brewery; the team's group, whose page
+    # is for the managers, is not the viewer's.
+    tree =
+      Enum.map(data["tree"], fn
+        %{"kind" => "group"} = group ->
+          {group["label"], Enum.map(group["items"], &{&1["label"], &1["href"]})}
+
+        item ->
+          {item["label"], item["href"]}
+      end)
+
+    assert tree == [
              {"Dashboard", "/"},
              {"Today", "/today"},
              {"Reports", "/reports"},
-             {"Batches", "/batches"},
-             {"Recipes", "/recipes"},
-             {"Shipments", "/shipments"},
-             {"Ingredients", "/ingredients"},
-             {"Ingredient categories", "/ingredient-categories"},
-             {"Cellar", "/cellar"},
-             {"Quality tests", "/quality-tests"},
+             {"Production",
+              [
+                {"Batches", "/batches"},
+                {"Recipes", "/recipes"},
+                {"Cellar", "/cellar"},
+                {"Tanks", "/tanks"},
+                {"Quality tests", "/quality-tests"}
+              ]},
+             {"Inventory",
+              [
+                {"Ingredients", "/ingredients"},
+                {"Ingredient categories", "/ingredient-categories"},
+                {"Suppliers", "/suppliers"}
+              ]},
+             {"Sales", [{"Shipments", "/shipments"}, {"Customers", "/customers"}]},
              {"PyroManiac docs", "https://github.com/frankdugan3/pyro_maniac"}
            ]
 
-    assert %{"icon" => "beer", "external" => false, "kind" => "item"} = Enum.at(data["tree"], 3)
+    batches = data["tree"] |> Enum.at(3) |> Map.get("items") |> hd()
+    assert %{"icon" => "beer", "external" => false, "kind" => "item"} = batches
 
     # Batches counts the late batches (a count badge).
     assert %{
              "resource" => "Brewery.Production.Batch",
              "label" => "late",
-             "decoration" => "warning"
-           } =
-             Enum.at(data["tree"], 3)["count"]
+             "decoration" => "warning",
+             "showZero" => false
+           } = batches["count"]
 
-    assert {:ok, %{"counts" => %{"batches" => n}}} =
+    # Shipments counts the approval queue, and shows a zero.
+    shipments = Enum.find(data["tree"], &(&1["label"] == "Sales"))["items"] |> hd()
+
+    assert %{"label" => "to approve", "showZero" => true} = shipments["count"]
+
+    # A manager has the team.
+    assert {"Team", [{"Staff", "/staff"}]} in Enum.map(
+             nav.(Factory.user(:manager))["tree"],
+             &{&1["label"], Enum.map(&1["items"] || [], fn i -> {i["label"], i["href"]} end)}
+           )
+
+    # Today counts the actor's unread notifications.
+    assert %{"resource" => "Brewery.Production.Notification", "label" => "unread"} =
+             Enum.at(data["tree"], 1)["count"]
+
+    assert {:ok, %{"counts" => %{"batches" => n, "today" => unread}}} =
              PyroManiac.Solid.Companion.nav_counts(
                :brewery,
                %{"navigation" => "BreweryWeb.Navigation"},
@@ -80,6 +115,7 @@ defmodule BreweryWeb.PagesTest do
              )
 
     assert is_integer(n)
+    assert unread == 0
     assert List.last(data["tree"])["external"]
     assert %{"hotkey" => "mod+k", "navigation" => true} = data["palette"]
 

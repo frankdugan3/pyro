@@ -41,6 +41,11 @@ defmodule Pyro.Studio.Plans.BlocksTest do
     assert %{question: "Why?", answer: nil, html: "<r>Why?</r>"} = Enum.at(blocks, 4)
   end
 
+  test "a table is a :table block" do
+    assert [%{kind: :block}, %{kind: :table, first: 3, last: 5, source: "| a |\n|---|\n| 1 |"}] =
+             split("Text.\n\n| a |\n|---|\n| 1 |\n")
+  end
+
   test "repeated heading ids are numbered" do
     render = &elem(MDEx.to_html(&1, extension: [header_id_prefix: ""]), 1)
     headings = @markdown |> Blocks.split(render) |> Enum.filter(&(&1.kind == :heading))

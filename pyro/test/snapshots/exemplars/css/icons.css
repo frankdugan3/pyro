@@ -27,6 +27,11 @@
     block-size: var(--pyro-size-icon-lg);
   }
 
+  .pyro-icon[data-size="fill"] {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
   .pyro-icon[data-icon="plus"] { mask-image: var(--pyro-icon-plus); background-color: currentColor; }
   .pyro-icon[data-icon="x"] { mask-image: var(--pyro-icon-x); background-color: currentColor; }
 }

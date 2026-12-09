@@ -11,18 +11,25 @@ defmodule Pyro.Components.Time do
     brewed or a comment was written. `value` is an ISO 8601 date-time. By
     default it reads relative to now ("3 hours ago", "in 2 days") and
     follows the clock, so the text stays right while the page is open; the
-    full date and time show on hover. `display: :datetime` or `:date` shows
-    the moment itself instead. Either way the text is a `<time>` element
-    whose `datetime` is the value.
+    full date and time show on hover. `display` picks a preset instead:
+    `:datetime`, `:date` or `:time`. For other fields, `format` is a CLDR
+    skeleton that names them ("yMMMd", "EEEEjm", "MMMd"), and wins over
+    `display`; the locale orders the fields, as everywhere on the page.
+    Either way the text is a `<time>` element whose `datetime` is the
+    value.
     """
 
     prop :value, :string,
       required?: true,
       doc: "The moment, an ISO 8601 date-time such as \"2026-11-12T08:15:00Z\"."
 
-    prop :display, {:enum, [:relative, :datetime, :date]},
+    prop :display, {:enum, [:relative, :datetime, :date, :time]},
       default: :relative,
-      doc: "How the moment reads: relative to now, or as a date and time, or a date."
+      doc: "How the moment reads: relative to now, a date and time, a date, or a time."
+
+    prop :format, :string,
+      doc:
+        "The fields to show as a CLDR skeleton, such as \"yMMMd\" (a date with the month's short name) or \"EEEEjm\" (the weekday and the time). Wins over `display`."
 
     prop :live, :boolean,
       default: true,
@@ -30,16 +37,22 @@ defmodule Pyro.Components.Time do
 
     template ~PYRO"""
     <span title={format(value, :datetime, date: :long, time: :short)}>
-      <span :if={display == :relative and live} :part="relative">
+      <span :if={format != nil} :part="custom">{format(value, :datetime, skeleton: format)}</span>
+      <span :if={format == nil and display == :relative and live} :part="relative">
         {format(value, :relative, live: true)}
       </span>
-      <span :if={display == :relative and not live} :part="fixed">
+      <span :if={format == nil and display == :relative and not live} :part="fixed">
         {format(value, :relative)}
       </span>
-      <span :if={display == :datetime} :part="datetime">
+      <span :if={format == nil and display == :datetime} :part="datetime">
         {format(value, :datetime, date: :medium, time: :short)}
       </span>
-      <span :if={display == :date} :part="date">{format(value, :date, style: :medium)}</span>
+      <span :if={format == nil and display == :date} :part="date">
+        {format(value, :date, style: :medium)}
+      </span>
+      <span :if={format == nil and display == :time} :part="time">
+        {format(value, :time, style: :short)}
+      </span>
     </span>
     """
 
@@ -48,7 +61,7 @@ defmodule Pyro.Components.Time do
       display: inline;
     }
 
-    [part~="datetime"], [part~="date"] {
+    [part~="datetime"], [part~="date"], [part~="time"], [part~="custom"] {
       font-variant-numeric: tabular-nums;
     }
     """
@@ -75,10 +88,27 @@ defmodule Pyro.Components.Time do
         text :date, "Nov 12, 2026"
       end
 
+      story :time do
+        props value: "2026-11-12T08:15:00Z", display: :time
+        part :time
+      end
+
+      story :format do
+        props value: "2026-11-12T08:15:00Z", format: "EEEEMMMMd"
+        text :custom, "Thursday, November 12"
+        no_part :relative
+      end
+
       story :german do
         locale "de"
         props value: "2026-11-12T08:15:00Z", display: :date
         text :date, "12.11.2026"
+      end
+
+      story :german_format do
+        locale "de"
+        props value: "2026-11-12T08:15:00Z", format: "EEEEMMMMd"
+        text :custom, "Donnerstag, 12. November"
       end
     end
   end

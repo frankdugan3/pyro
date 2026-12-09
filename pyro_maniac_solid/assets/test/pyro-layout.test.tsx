@@ -1,7 +1,7 @@
 // The layout group of the brewery port: the generated Pyro components and
 // the adapters of pyro_maniac_solid.
 import { describe, expect, test } from 'vitest';
-import { render, fireEvent } from './support/render';
+import { render, fireEvent, text } from './support/render';
 import { createSignal, flush, For } from 'solid-js';
 import { Attachment, AttachmentList, FormGrid, FormItem, PageFrame, PageHeader, Pagination, Row, Section, Step, Steps, Tab, Tabs, Toolbar, Value } from '@pyro/solid';
 import { layoutComponents as ui } from '../src/pyro/layout';
@@ -18,11 +18,11 @@ const key = (el: Element, k: string) => fireEvent.keyDown(el, { key: k });
 describe('PageHeader', () => {
   test('the level picks the heading tag; the slots show only with content', () => {
     const { container } = render(() => <PageHeader title="Batches" backHref="#home" backLabel="Home" actions={<button>New</button>} />);
-    expect(container.querySelector('h1')!.textContent).toBe('Batches');
+    expect(text(container.querySelector('h1')!)).toBe('Batches');
     expect(container.querySelector('h2')).toBeNull();
     const back = container.querySelector('a[data-part="back"]')!;
     expect(back.getAttribute('href')).toBe('#home');
-    expect(back.textContent).toContain('Home');
+    expect(text(back)).toContain('Home');
     expect(container.querySelector('[data-part="actions"]')).toBeTruthy();
     expect(container.querySelector('[data-part="meta"]')).toBeNull();
     expect(container.querySelector('[data-part="description"]')).toBeNull();
@@ -30,16 +30,16 @@ describe('PageHeader', () => {
 
   test('level 2 renders an h2', () => {
     const { container } = render(() => <PageHeader title="B-2026-043" level={2} />);
-    expect(container.querySelector('h2')!.textContent).toBe('B-2026-043');
+    expect(text(container.querySelector('h2')!)).toBe('B-2026-043');
     expect(container.querySelector('h1')).toBeNull();
     expect(container.querySelector('[data-part="back"]')).toBeNull();
   });
 
   test('the adapter maps title and back', () => {
     const { container } = render(() => <ui.PageHeader title="Recipes" back={{ href: '#list', label: 'All' }} description="Text" />);
-    expect(container.querySelector('h1')!.textContent).toBe('Recipes');
+    expect(text(container.querySelector('h1')!)).toBe('Recipes');
     expect(container.querySelector('a')!.getAttribute('href')).toBe('#list');
-    expect(container.querySelector('[data-part="description"]')!.textContent).toBe('Text');
+    expect(text(container.querySelector('[data-part="description"]')!)).toBe('Text');
   });
 });
 
@@ -57,7 +57,7 @@ describe('PageFrame, Row, FormGrid, FormItem', () => {
     expect(root.getAttribute('data-align')).toBe('end');
     expect(root.getAttribute('data-justify')).toBe('between');
     const { container: c2 } = render(() => <ui.Row>y</ui.Row>);
-    expect(c2.querySelector('.pyro-row')!.textContent).toBe('y');
+    expect(text(c2.querySelector('.pyro-row')!)).toBe('y');
   });
 
   test('a form grid with a label is a group, with its column cap', () => {
@@ -134,17 +134,17 @@ describe('Toolbar', () => {
 describe('Value', () => {
   test('a value shows its label and content', () => {
     const { container } = render(() => <Value label="Batch" description="Help">B-1</Value>);
-    expect(container.querySelector('dt')!.textContent).toBe('Batch');
-    expect(container.querySelector('[data-part="value"]')!.textContent).toBe('B-1');
+    expect(text(container.querySelector('dt')!)).toBe('Batch');
+    expect(text(container.querySelector('[data-part="value"]')!)).toBe('B-1');
     expect(container.querySelector('[data-part="empty"]')).toBeNull();
-    expect(container.querySelector('[data-part="description"]')!.textContent).toBe('Help');
+    expect(text(container.querySelector('[data-part="description"]')!)).toBe('Help');
   });
 
   test('an empty value shows a dash and "None"; the adapter maps hideLabel and size', () => {
     const { container } = render(() => <ui.Value label="Notes" hideLabel size="prose">{null}</ui.Value>);
     const empty = container.querySelector('[data-part="empty"]')!;
-    expect(empty.textContent).toBe('—None');
-    expect(empty.querySelector('[aria-hidden="true"]')!.textContent).toBe('—');
+    expect(text(empty)).toBe('— None');
+    expect(text(empty.querySelector('[aria-hidden="true"]')!)).toBe('—');
     expect(container.querySelector('dt')!.hasAttribute('data-pyro-sr-only')).toBe(true);
     expect(container.querySelector('.pyro-value')!.getAttribute('data-width')).toBe('prose');
     expect(container.querySelector('[data-part="description"]')).toBeNull();
@@ -164,12 +164,12 @@ describe('Value', () => {
       </ui.Value>
     ));
     const content = container.querySelector('[data-part="content"]')!;
-    expect(content.textContent).not.toContain('sk-1');
+    expect(text(content)).not.toContain('sk-1');
     expect(content.querySelector('[data-part="dots"]')!.getAttribute('aria-hidden')).toBe('true');
-    expect(content.textContent).toContain('Hidden value');
+    expect(text(content)).toContain('Hidden value');
     fireEvent.click(content.querySelector('button[data-part="reveal"]')!);
     flush();
-    expect(content.textContent).toBe('sk-1');
+    expect(text(content)).toBe('sk-1');
   });
 
   test('a masked value without onReveal has no Show button', () => {
@@ -182,7 +182,7 @@ describe('Section', () => {
   test('the level picks the tag, and the heading names the section', () => {
     const { container } = render(() => <Section title="Recipe" level={3}>Body</Section>);
     const h3 = container.querySelector('h3')!;
-    expect(h3.textContent).toBe('Recipe');
+    expect(text(h3)).toBe('Recipe');
     const section = container.querySelector('section')!;
     expect(section.getAttribute('aria-label')).toBe('Recipe');
     expect(container.querySelector('button')).toBeNull();
@@ -273,8 +273,8 @@ describe('Tabs', () => {
     const panel = container.querySelector('[role="tabpanel"]')!;
     expect(panel.getAttribute('aria-labelledby')).toBe(all[1].id);
     expect(all[0].getAttribute('aria-controls')).toBe(panel.id);
-    expect(all[1].querySelector('[data-part="count"]')!.textContent).toBe('3');
-    expect(all[2].textContent).toContain('2 errors');
+    expect(text(all[1].querySelector('[data-part="count"]')!)).toBe('3');
+    expect(text(all[2])).toContain('2 errors');
   });
 
   test('the arrows move and select, wrapping; the adapter maps onSelect', async () => {
@@ -356,9 +356,9 @@ describe('Steps', () => {
     expect(container.querySelector('nav')!.getAttribute('aria-label')).toBe('Progress');
     const items = Array.from(container.querySelectorAll('li'));
     // The numbers are a CSS counter of the list.
-    expect(items[0].textContent).toBe('Details, completed');
+    expect(text(items[0])).toBe('Details, completed');
     expect(items[1].getAttribute('aria-current')).toBe('step');
-    expect(items[2].textContent).toBe('Review, not started');
+    expect(text(items[2])).toBe('Review, not started');
     expect(container.querySelector('ol')!.querySelectorAll('li').length).toBe(3);
     expect(container.querySelector('button')).toBeNull();
   });
@@ -375,9 +375,9 @@ describe('Steps', () => {
       </ui.Steps>
     ));
     const items = Array.from(container.querySelectorAll('li'));
-    expect(items[0].textContent).toContain('The name and the style');
-    expect(items[0].textContent).toContain('Optional');
-    expect(items[1].textContent).not.toContain('Optional');
+    expect(text(items[0])).toContain('The name and the style');
+    expect(text(items[0])).toContain('Optional');
+    expect(text(items[1])).not.toContain('Optional');
   });
 
   test('a complete step is a button with onSelect', async () => {
@@ -408,12 +408,12 @@ describe('Pagination', () => {
     ));
     await settle();
     const pages = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-part="page"]'));
-    expect(pages.map((b) => b.textContent)).toEqual(['1', '5', '6', '7', '13']);
+    expect(pages.map((b) => text(b))).toEqual(['1', '5', '6', '7', '13']);
     expect(container.querySelectorAll('[data-part="gap"]').length).toBe(2);
     expect(pages[2].getAttribute('aria-current')).toBe('page');
     expect(pages[2].getAttribute('aria-label')).toBe('Page 6');
-    expect(container.querySelector('[data-part="compact"]')!.textContent).toBe('Page 6 of 13');
-    expect(container.querySelector('[data-part="info"]')!.textContent).toBe('26–50 of 312');
+    expect(text(container.querySelector('[data-part="compact"]')!)).toBe('Page 6 of 13');
+    expect(text(container.querySelector('[data-part="info"]')!)).toBe('26–50 of 312');
   });
 
   test('the adapter maps the callbacks', async () => {
@@ -435,7 +435,7 @@ describe('Pagination', () => {
     ));
     await settle();
     const pages = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-part="page"]'));
-    expect(pages.map((b) => b.textContent)).toEqual(['1', '2', '5']);
+    expect(pages.map((b) => text(b))).toEqual(['1', '2', '5']);
     expect(pages[0].getAttribute('aria-label')).toBe('Page 1');
     fireEvent.click(pages[1]);
     const previous = container.querySelector('button[data-part="previous"]') as HTMLButtonElement;
@@ -460,7 +460,7 @@ describe('Pagination', () => {
     const { container: c2 } = render(() => <ui.Pagination info="51–75" page={3} pageCount={null} hasPrevious hasNext onPrevious={() => {}} onNext={() => {}} pageSize={25} pageSizes={[25]} onPageSize={() => {}} />);
     await settle();
     expect(c2.querySelector('[data-part="list"]')).toBeNull();
-    expect(c2.querySelector('[data-part="current"]')!.textContent).toBe('Page 3');
+    expect(text(c2.querySelector('[data-part="current"]')!)).toBe('Page 3');
   });
 
   test('load more replaces the page controls', async () => {
@@ -469,7 +469,7 @@ describe('Pagination', () => {
     await settle();
     expect(container.querySelector('[data-part="pages"]')).toBeNull();
     const more = container.querySelector('button[data-part="more"]')!;
-    expect(more.textContent).toContain('Load more');
+    expect(text(more)).toContain('Load more');
     fireEvent.click(more);
     expect(next).toBe(1);
   });
@@ -498,20 +498,20 @@ describe('AttachmentList', () => {
     const link = items[0].querySelector('a')!;
     expect(link.getAttribute('href')).toBe('https://x.test/r');
     expect(link.getAttribute('target')).toBe('_blank');
-    expect(link.textContent).toBe('recipe.pdf (opens in a new tab)');
+    expect(text(link)).toBe('recipe.pdf (opens in a new tab)');
     expect(items[1].querySelector('a')).toBeNull();
-    expect(items[1].querySelector('[data-part="name"]')!.textContent).toBe('gravity.csv');
-    for (const item of items) expect(item.querySelector('[data-part="size"]')!.textContent).not.toBe('');
+    expect(text(items[1].querySelector('[data-part="name"]')!)).toBe('gravity.csv');
+    for (const item of items) expect(text(item.querySelector('[data-part="size"]')!)).not.toBe('');
     expect(items[0].querySelector('[data-part="icon"] .pyro-icon')).toBeTruthy();
     expect(container.querySelector('button')).toBeNull();
   });
 
   test('the empty text, and the adapter maps the files', () => {
     const { container } = render(() => <ui.AttachmentList label="Files" files={[]} emptyText="No files" />);
-    expect(container.querySelector('[data-part="empty"]')!.textContent).toBe('No files');
+    expect(text(container.querySelector('[data-part="empty"]')!)).toBe('No files');
     expect(container.querySelectorAll('li').length).toBe(0);
     const { container: c2 } = render(() => <ui.AttachmentList label="Files" files={files} />);
-    expect(c2.querySelector('[data-part="empty"]')!.textContent).toBe('No files.');
+    expect(text(c2.querySelector('[data-part="empty"]')!)).toBe('No files.');
     expect(Array.from(c2.querySelectorAll('li')).map((li) => li.getAttribute('data-value'))).toEqual(['1', '2', '3']);
     expect(c2.querySelector('li a')!.getAttribute('href')).toBe('https://x.test/r');
   });

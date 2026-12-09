@@ -12,6 +12,7 @@
 import { createMemo, createSignal, untrack } from 'solid-js';
 import { usePyro } from './context';
 import { createRead, refreshResource } from './read';
+import { changeRecord } from './optimistic';
 import { errorMessage, type RpcResult } from './rpc';
 import { toast } from './pyro';
 import type { FilterBarValue } from './list';
@@ -206,8 +207,15 @@ function serverPresets(options: PresetsOptions, current: () => FilterBarValue, a
     return [...records.filter((p) => !p.owner), ...records.filter((p) => p.owner)];
   });
 
-  const run = async (name: string, args: { input?: Record<string, unknown>; identity?: string }) => {
-    const result = (await pyro.calls.run(name, { ...args, fields: args.input ? ['id'] : undefined })) as RpcResult<unknown>;
+  // A change of a preset shows at once (optimistic), until the answer; a
+  // new preset shows once the server has it.
+  const run = async (name: string, args: { input?: Record<string, unknown>; identity?: string }, remove = false) => {
+    const fields = !args.input ? undefined : args.identity !== undefined ? ['id', ...Object.keys(args.input)] : ['id'];
+    const send = () => pyro.calls.run(name, { ...args, fields }) as Promise<RpcResult<unknown>>;
+    const result =
+      args.identity !== undefined
+        ? await changeRecord({ resource, id: args.identity, patch: remove ? null : (args.input ?? null), remove, send })
+        : await send();
     if (!result.success) {
       toast({ decoration: 'danger', title: pyro.m('actionFailed'), message: result.errors.length ? errorMessage(result.errors[0]) : '' });
       return;
@@ -235,7 +243,7 @@ function serverPresets(options: PresetsOptions, current: () => FilterBarValue, a
     update: (id) => void run(rpc.update, { identity: id, input: { filter: untrack(current) } }),
     rename: (id, name) => void run(rpc.update, { identity: id, input: { name } }),
     share: (id, shared) => void run(rpc.update, { identity: id, input: { isShared: shared } }),
-    remove: (id) => void run(rpc.destroy, { identity: id }),
+    remove: (id) => void run(rpc.destroy, { identity: id }, true),
   };
 }
 

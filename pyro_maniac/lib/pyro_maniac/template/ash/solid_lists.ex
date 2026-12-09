@@ -189,6 +189,8 @@ defmodule PyroManiac.Template.Ash.SolidLists do
         nil -> []
       end
 
+    editor? = a.ir != nil and editor?(a.ir)
+
     lines =
       object(
         name,
@@ -198,7 +200,11 @@ defmodule PyroManiac.Template.Ash.SolidLists do
           store: Jason.encode!(store(name, ctx)),
           fields: fields_ts(fields),
           searches: "{ " <> Enum.join(searches, ", ") <> " }"
-        ] ++ named ++ presets ++ if(a.ir && editor?(a.ir), do: [editor: "true"], else: [])
+        ] ++
+          named ++
+          presets ++
+          if(editor?, do: [editor: "true"], else: []) ++
+          editor_facets(editor?, name, a.node, info)
       )
 
     {lines, ["createFilterValue"]}
@@ -275,7 +281,9 @@ defmodule PyroManiac.Template.Ash.SolidLists do
           sort: "{ " <> Enum.join(sort, ", ") <> " }",
           optional: "[" <> Enum.join(optional, ", ") <> "]",
           columns: "[" <> Enum.join(Enum.uniq(ids), ", ") <> "]"
-        ] ++ if(select?, do: [select: "true"], else: [])
+        ] ++
+          if(select?, do: [select: "true"], else: []) ++
+          if(Lists.expands?(a.node, a.ir), do: [expand: "true"], else: [])
       )
 
     {lines, ["createTableValue"]}
@@ -313,6 +321,34 @@ defmodule PyroManiac.Template.Ash.SolidLists do
        key: Jason.encode!(Atom.to_string(name)),
        fields: "[" <> Enum.join(fields, ", ") <> "]"
      ), ["createSortValue"]}
+  end
+
+  # `:facets` on a FilterBar with the condition editor: the editor counts the
+  # values of a field when it opens, by the aggregate of the read that takes
+  # the filter (`:facets` checks that it has one).
+  defp editor_facets(false, _name, _node, _info), do: []
+
+  defp editor_facets(true, name, node, info) do
+    with true <- Enum.any?(node.ext, &(&1.name == :facets)),
+         {:ok, resource, rpc} <- aggregate_read(name, info) do
+      [
+        facets: "{ action: #{Jason.encode!(rpc)}, resource: #{Jason.encode!(inspect(resource))} }"
+      ]
+    else
+      _ -> []
+    end
+  end
+
+  defp aggregate_read(as, info) do
+    with {%Directive{value: %Query{resolved: %{resource: resource, action: action}}}, _} <-
+           Enum.find(info.reads, fn {r, _} -> as in filter_names(r.value, info) end),
+         true <- PyroManiac.Resource.Info.aggregate?(resource, action),
+         {aggregate, _export} = PyroManiac.Resource.Info.read_rpc_actions(action),
+         rpc when is_binary(rpc) <- Schema.rpc_function(resource, aggregate) do
+      {:ok, resource, rpc}
+    else
+      _ -> :error
+    end
   end
 
   # `:presets="client"`, or `"server MyApp.FilterPreset"`: the RPC functions
@@ -409,15 +445,11 @@ defmodule PyroManiac.Template.Ash.SolidLists do
   end
 
   defp facets_read!(d, as, info, ctx) do
-    found = Enum.find(info.reads, fn {r, _} -> as in filter_names(r.value, info) end)
+    case aggregate_read(as, info) do
+      {:ok, resource, rpc} ->
+        {resource, rpc}
 
-    with {%Directive{value: %Query{resolved: %{resource: resource, action: action}}}, _} <- found,
-         true <- PyroManiac.Resource.Info.aggregate?(resource, action),
-         {aggregate, _export} = PyroManiac.Resource.Info.read_rpc_actions(action),
-         rpc when is_binary(rpc) <- Schema.rpc_function(resource, aggregate) do
-      {resource, rpc}
-    else
-      _ ->
+      :error ->
         Pyro.Dsl.Error.raise!(
           code: :template_type,
           module: ctx[:module],
@@ -490,11 +522,16 @@ defmodule PyroManiac.Template.Ash.SolidLists do
       :number ->
         Map.put(base, :type, number_type(field))
 
-      kind when kind in [:boolean, :date, :datetime, :time] ->
+      :boolean ->
+        base |> Map.put(:type, "boolean") |> with_group(resource, name)
+
+      kind when kind in [:date, :datetime, :time] ->
         Map.put(base, :type, Atom.to_string(kind))
 
       {:enum, values} ->
-        Map.merge(base, %{type: "enum", options: enum_options(field, values)})
+        base
+        |> Map.merge(%{type: "enum", options: enum_options(field, values)})
+        |> with_group(resource, name)
 
       :id ->
         relation_field(resource, name, base)
@@ -535,14 +572,25 @@ defmodule PyroManiac.Template.Ash.SolidLists do
            ),
          %{"rpc" => rpc, "label" => label, "search" => search} <-
            PyroManiac.Template.Ash.Actions.relation(resource, name) do
-      Map.merge(base, %{
+      base
+      |> Map.merge(%{
         label: PyroManiac.Info.field_label(rel),
         type: "relationship",
         relation: %{rpc: rpc, label: label, search: search}
       })
+      |> with_group(resource, rel)
     else
       _ -> nil
     end
+  end
+
+  # The field that counts the values of a filter field in an aggregate (the
+  # editor's facet counts): an enum or a boolean attribute, or a
+  # `belongs_to`.
+  defp with_group(field, resource, name) do
+    if PyroManiac.Aggregate.group_field(resource, name) == :error,
+      do: field,
+      else: Map.put(field, :group, name)
   end
 
   defp fields_ts(fields) do
@@ -574,7 +622,8 @@ defmodule PyroManiac.Template.Ash.SolidLists do
           "relation: { rpc: #{Jason.encode!(f.relation.rpc)}, label: #{Jason.encode!(f.relation.label)}, search: #{f.relation.search} }"
         ],
         else: []
-      )
+      ) ++
+      if(f[:group], do: ["group: #{Jason.encode!(Atom.to_string(f.group))}"], else: [])
   end
 
   defp editor_ts(_f), do: []
@@ -948,6 +997,10 @@ defmodule PyroManiac.Template.Ash.SolidLists do
           do: [{lv.total, call("#{c}.pageCount")}],
           else: []
         ) ++
+        if(prop?(a.ir, :page_href) and "page_href" not in written,
+          do: [{:page_href, call("#{c}.href")}],
+          else: []
+        ) ++
         handlers(a.ir, c, [{lv.event, :page}] ++ Enum.map(lv.events, &{&1, page_event(&1, lv)}))
 
     put_attrs(node, Enum.map(attrs, fn {k, t} -> attr(k, t, node) end))
@@ -1104,28 +1157,121 @@ defmodule PyroManiac.Template.Ash.SolidLists do
 
   # `:field` cells ----------------------------------------------------------------
 
-  @doc "Lowers `:field`: an entry without content shows the field's value, formatted by its type."
-  def lower_field(%Directive{value: %{field: field} = f}, %SlotEntry{} = s, _ctx) do
-    if content?(s) do
-      %{node: s}
-    else
-      row = {:param, :map, :pyro_row}
-      value = {:field, :string, row, field}
-
-      opts =
-        case {f.kind, PyroManiac.Localize.present_options(f[:meaning])} do
-          {:relationship, _} -> [label_key: {:lit, :string, "label"}]
-          {kind, nil} -> [type: {:lit, :string, format_type(kind, f[:type])}]
-          {_kind, meaning} -> present_opts(meaning)
-        end
-
-      cell = call("presenter.present", [value, {:map_lit, :map, opts}])
-      expr = %Expr{typed: cell, source: "", line: s.line, column: s.column}
-      %{node: %{s | let: :pyro_row, children: [expr]}}
-    end
+  @doc """
+  Lowers `:field`: an entry without content shows the field's value,
+  formatted by its type. With a library component of the app for it, a
+  date-time is a `Time` (`display: :date`), and the files of an attachment
+  (AshStorage `has_many_attached`) are `AttachmentBadge`s.
+  """
+  def lower_field(%Directive{value: %{field: field} = f}, %SlotEntry{} = s, ctx) do
+    if content?(s), do: %{node: s}, else: field_cell(f, field, s, ctx)
   end
 
   def lower_field(_d, node, _ctx), do: %{node: node}
+
+  @row {:param, :map, :pyro_row}
+
+  defp field_cell(%{kind: :attachments}, field, s, ctx) do
+    file = {:param, :map, :pyro_file}
+    blob = {:field, :map, file, :blob}
+
+    {body, imports} =
+      case library_component(ctx, "AttachmentBadge") do
+        nil ->
+          {%Expr{
+             typed: {:field, :string, blob, :filename},
+             source: "",
+             line: s.line,
+             column: s.column
+           }, []}
+
+        badge ->
+          attrs =
+            for {prop, typed} <- [
+                  name: {:field, :string, blob, :filename},
+                  size: {:field, :integer, blob, :byte_size},
+                  content_type: {:field, :string, blob, :content_type},
+                  url: {:field, :string, file, :url}
+                ],
+                prop?(ir(badge), prop),
+                do: attr(prop, typed, s)
+
+          {library_node(badge, attrs, s), import_of(badge, ctx)}
+      end
+
+    files = %Pyro.Template.For{
+      var: :pyro_file,
+      list: {:field, {:list, :map}, @row, field},
+      key: %Expr{typed: {:field, :string, file, :id}, source: "", line: s.line, column: s.column},
+      body: body,
+      line: s.line,
+      column: s.column
+    }
+
+    %{node: %{s | let: :pyro_row, children: [files]}, imports: imports}
+  end
+
+  defp field_cell(%{kind: :datetime} = f, field, s, ctx) do
+    case library_component(ctx, "Time") do
+      nil ->
+        presented_cell(f, field, s)
+
+      time ->
+        value = {:field, :string, @row, field}
+
+        attrs =
+          [attr(:value, value, s)] ++
+            if prop?(ir(time), :display),
+              do: [attr(:display, {:lit, {:enum, [:date]}, :date}, s)],
+              else: []
+
+        cell = %If{
+          condition: %Expr{typed: value, source: "", line: s.line, column: s.column},
+          then: library_node(time, attrs, s)
+        }
+
+        %{node: %{s | let: :pyro_row, children: [cell]}, imports: import_of(time, ctx)}
+    end
+  end
+
+  defp field_cell(f, field, s, _ctx), do: presented_cell(f, field, s)
+
+  defp presented_cell(f, field, s) do
+    value = {:field, :string, @row, field}
+
+    opts =
+      case {f.kind, PyroManiac.Localize.present_options(f[:meaning])} do
+        {:relationship, _} -> [label_key: {:lit, :string, "label"}]
+        {kind, nil} -> [type: {:lit, :string, format_type(kind, f[:type])}]
+        {_kind, meaning} -> present_opts(meaning)
+      end
+
+    cell = call("presenter.present", [value, {:map_lit, :map, opts}])
+    expr = %Expr{typed: cell, source: "", line: s.line, column: s.column}
+    %{node: %{s | let: :pyro_row, children: [expr]}}
+  end
+
+  # A component of the app's libraries by its name (`"Time"`), or nil (a
+  # template outside an app).
+  defp library_component(ctx, name) do
+    app = ctx[:component] && Map.get(ctx.component, :app)
+
+    if app do
+      Enum.find_value(Pyro.App.config(app).libraries, fn lib ->
+        Enum.find(Pyro.Library.Info.components(lib), &(Names.pascal(ir(&1).name) == name))
+      end)
+    end
+  end
+
+  defp library_node(module, attrs, s) do
+    %Component{
+      module: module,
+      name: Names.pascal(ir(module).name),
+      attrs: attrs,
+      line: s.line,
+      column: s.column
+    }
+  end
 
   defp content?(%SlotEntry{let: let, children: children}),
     do:
@@ -1162,14 +1308,28 @@ defmodule PyroManiac.Template.Ash.SolidLists do
 
   @doc """
   The paths that the `:field` columns of a component read of its rows:
-  the field, or a relationship's label.
+  the field, a relationship's label, or the files of an attachment.
   """
   def field_paths(%Component{slots: slots}) do
     for s <- slots,
         %Directive{name: :field, value: %{field: field} = f} <- s.ext,
-        not content?(s) or f.kind != :relationship,
-        do: if(f.kind == :relationship, do: [field, :label], else: [field])
+        not content?(s) or f.kind not in [:relationship, :attachments],
+        path <- field_paths(f.kind, field),
+        do: path
   end
+
+  defp field_paths(:relationship, field), do: [[field, :label]]
+
+  defp field_paths(:attachments, field),
+    do: [
+      [field, :id],
+      [field, :url],
+      [field, :blob, :filename],
+      [field, :blob, :byte_size],
+      [field, :blob, :content_type]
+    ]
+
+  defp field_paths(_kind, field), do: [[field]]
 
   # Reads -------------------------------------------------------------------------
 

@@ -106,7 +106,7 @@ defmodule Brewery.Production.CellarTask do
       sort [:*, :stage, :assignee, :tank]
     end
 
-    expose [:create, :update, :destroy, :move_card]
+    expose [:create, :update, :destroy, :move_card, :schedule]
   end
 
   kan_ban do
@@ -142,12 +142,39 @@ defmodule Brewery.Production.CellarTask do
 
     create :create do
       primary? true
-      accept [:title, :description, :stage_id, :assignee_id, :tank_id, :due_on, :priority]
+
+      accept [
+        :title,
+        :description,
+        :stage_id,
+        :assignee_id,
+        :tank_id,
+        :due_on,
+        :starts_at,
+        :ends_at,
+        :priority
+      ]
     end
 
     update :update do
       primary? true
-      accept [:title, :description, :stage_id, :assignee_id, :tank_id, :due_on, :priority]
+
+      accept [
+        :title,
+        :description,
+        :stage_id,
+        :assignee_id,
+        :tank_id,
+        :due_on,
+        :starts_at,
+        :ends_at,
+        :priority
+      ]
+    end
+
+    update :schedule do
+      description "Moves the hours of the task (the schedule of the cellar)."
+      accept [:starts_at, :ends_at]
     end
   end
 
@@ -166,6 +193,12 @@ defmodule Brewery.Production.CellarTask do
     end
   end
 
+  validations do
+    validate compare(:ends_at, greater_than: :starts_at),
+      where: [present([:starts_at, :ends_at])],
+      message: "must be after the start"
+  end
+
   attributes do
     uuid_primary_key :id
 
@@ -177,6 +210,11 @@ defmodule Brewery.Production.CellarTask do
 
     attribute :description, :string, public?: true
     attribute :due_on, :date, public?: true
+
+    # The hours of a task on its day (a brew day's mash, boil and
+    # transfer), for the schedule; a task without them has a due day only.
+    attribute :starts_at, :utc_datetime, public?: true
+    attribute :ends_at, :utc_datetime, public?: true
 
     attribute :priority, Brewery.Production.Priority do
       allow_nil? false

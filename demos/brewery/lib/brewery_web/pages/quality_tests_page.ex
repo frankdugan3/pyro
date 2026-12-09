@@ -2,7 +2,8 @@ defmodule BreweryWeb.QualityTestsPage do
   @moduledoc """
   The quality tests, the latest first, 25 to a page: filtered by the
   filter bar (a batch's "All tests" link sets `f.batch_id`), sorted by the
-  headers. Each links to its batch, which opens as a modal.
+  headers. Each links to its batch, which opens as a modal. The user's
+  saved filters stay in the browser (`:presets="client"`).
   """
   use BreweryWeb.UI, :component
   alias Brewery.Production.QualityTest
@@ -19,8 +20,9 @@ defmodule BreweryWeb.QualityTestsPage do
       <PageHeader title="Quality tests">
         <:meta><AvatarStack :presence={:page} /></:meta>
       </PageHeader>
-      <FilterBar :as="f" :facets>
+      <FilterBar :as="f" :presets="client" :facets>
         <:search name="failed" label="Failed" :where="passed == false" />
+        <:presets><PresetMenu /></:presets>
       </FilterBar>
       <DataTable label="Quality tests" :as="table" :read="
         tests <- QualityTest.read

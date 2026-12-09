@@ -16,6 +16,10 @@ Adds a `pyro_maniac` section with:
   actions](PyroManiac.Resource.Expose.html#module-bulk-actions)).
 - `realtime`: the realtime notifications of the resource, with
   `Ash.Notifier.PubSub`. Refer to [Realtime](#module-realtime).
+- `export_files`: the resource that stores the files of this resource's
+  full exports (`PyroManiac.Exports`). Refer to [Exports](#module-exports).
+- `input`: the input of a field in every generated form
+  (`PyroManiac.Resource.Input`, `input :kind, :select`).
 
 ## Usage
 
@@ -40,6 +44,25 @@ Adds a `pyro_maniac` section with:
         expose [:create, :update, :activate, :retire]
       end
     end
+
+## Exports
+
+A read exposed with `export? true` exports its rows. A few selected rows
+download at once; a full export (every row that the read matches) is a
+file that a job writes, stored in the resource that `export_files`
+names, a resource with `PyroManiac.Exports`:
+
+    pyro_maniac do
+      default_label :batch_number
+      export_files MyApp.Accounts.ExportFile
+
+      expose :read, export?: true
+    end
+
+Each exported resource names its own (several may name the same one).
+Without `export_files`, a full export downloads at once too. A verifier
+checks that the resource has `PyroManiac.Exports` and that a read is
+exposed with `export? true`.
 
 ## Realtime
 
@@ -109,6 +132,7 @@ Configure PyroManiac options for this resource.
  * [realtime](#pyro_maniac-realtime)
  * [expose](#pyro_maniac-expose)
  * [conflicts](#pyro_maniac-conflicts)
+ * [input](#pyro_maniac-input)
 
 
 
@@ -119,6 +143,7 @@ Configure PyroManiac options for this resource.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`default_label`](#pyro_maniac-default_label){: #pyro_maniac-default_label .spark-required} | `atom` |  | The field (attribute, calculation, or aggregate) to use as the display label for records. |
+| [`export_files`](#pyro_maniac-export_files){: #pyro_maniac-export_files } | `atom` |  | The resource with `PyroManiac.Exports` that stores the files of the full exports of this resource. Refer to [Exports](#module-exports). |
 
 
 ### pyro_maniac.realtime
@@ -172,6 +197,7 @@ Expose one or more actions of the resource to the UI.
 | [`sort`](#pyro_maniac-expose-sort){: #pyro_maniac-expose-sort } | `atom \| {atom, any} \| list(atom \| {atom, any})` |  | The fields that a UI can sort on. Read actions only. Defaults to `[:*]` for a read action; `[]` for none. |
 | [`bulk?`](#pyro_maniac-expose-bulk?){: #pyro_maniac-expose-bulk? } | `boolean` | `false` | A page can run the action in bulk (`bulk_action`). Update and destroy actions only. Refer to [Bulk actions](#module-bulk-actions). |
 | [`import?`](#pyro_maniac-expose-import?){: #pyro_maniac-expose-import? } | `boolean` | `false` | A page can import records with the action from a CSV file (`:run={import(create, read)}`). Create actions only. Refer to [Import](#module-import). |
+| [`import_upsert`](#pyro_maniac-expose-import_upsert){: #pyro_maniac-expose-import_upsert } | `atom` |  | The identity by which an import updates the record that a row names, and creates the others (an upsert). Create actions with `import? true` only. Refer to [Import](#module-import). |
 | [`aggregate?`](#pyro_maniac-expose-aggregate?){: #pyro_maniac-expose-aggregate? } | `boolean` | `false` | A page can show grouped numbers of the action's records (`:aggregate`, a chart's or a pivot's `:read`, a column's `summary`, a table's `:group`). Read actions only. Refer to [Grouped numbers and export](#module-grouped-numbers-and-export). |
 | [`export?`](#pyro_maniac-expose-export?){: #pyro_maniac-expose-export? } | `boolean` | `false` | A page can export the action's records as a file (`:run={export(read, :csv)}`). Read actions only. Refer to [Grouped numbers and export](#module-grouped-numbers-and-export). |
 
@@ -206,6 +232,34 @@ The version attribute that detects edit conflicts.
 ### Introspection
 
 Target: `PyroManiac.Resource.Conflicts`
+
+### pyro_maniac.input
+```elixir
+input field, input
+```
+
+
+The input of a field in every generated form of the resource.
+
+
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`field`](#pyro_maniac-input-field){: #pyro_maniac-input-field .spark-required} | `atom` |  | The attribute or the argument. |
+| [`input`](#pyro_maniac-input-input){: #pyro_maniac-input-input .spark-required} | `:text_input \| :textarea \| :select \| :radio_group \| :combobox \| :checkbox \| :switch \| :date_input \| :date_time_input \| :time_input` |  | The input: `:text_input`, `:textarea`, `:select`, `:radio_group`, `:combobox`, `:checkbox`, `:switch`, `:date_input`, `:date_time_input`, `:time_input`. |
+
+
+
+
+
+
+### Introspection
+
+Target: `PyroManiac.Resource.Input`
 
 
 

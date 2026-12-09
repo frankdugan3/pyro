@@ -79,13 +79,16 @@ export function ExMountFocus(props: ExMountFocusProps): JSX.Element {
   return (
     <div id={id} class={["pyro-ex-mount-focus", props.class]} data-part={props["data-part"]}>
       <input data-part="search" type="search" aria-label="Search" />
+      {" "}
       <input
         data-part="name-input"
         type="text"
         aria-label="Name"
         value={props.name}
       />
+      {" "}
       <button data-part="open" type="button" popovertarget={`${id}-panel`}>Open</button>
+      {" "}
       <div
         data-part="panel"
         id={`${id}-panel`}

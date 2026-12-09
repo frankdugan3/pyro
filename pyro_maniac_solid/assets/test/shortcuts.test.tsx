@@ -8,7 +8,7 @@ import { PyroManiacProvider, type RouterAdapter } from '../src/context';
 import { createAction } from '../src/action';
 import { createChoiceValue } from '../src/list';
 import { applyPreferences } from '../src/preferences';
-import { COMMANDS, shownKeys } from '../src/shortcuts';
+import { COMMANDS, formSaveCommand, shownKeys } from '../src/shortcuts';
 
 beforeAll(() => {
   const proto = HTMLDialogElement.prototype as HTMLDialogElement & { showModal?: () => void; close?: () => void };
@@ -98,6 +98,29 @@ describe('the built-in commands', () => {
     expect(save!.getAttribute('data-shortcut-keys')).toBe('Mod+S');
     expect(save!.getAttribute('aria-keyshortcuts')).toBe('Control+S');
     expect(save!.querySelector('[data-part~="shortcut"]')!.textContent).toBe('Ctrl+S');
+  });
+
+  it("a template form's submit is Save while the focus is in the form, and only that form's", () => {
+    const forms = [0, 1].map(() => {
+      const form = document.createElement('form');
+      form.innerHTML = '<input name="fg"><button type="submit">Save</button>';
+      document.body.append(form);
+      formSaveCommand(form);
+      return form;
+    });
+    const saves = () => [...document.querySelectorAll('[data-shortcut="PyroManiac:save"]')];
+    expect(saves()).toEqual([]);
+
+    forms[0].querySelector('input')!.focus();
+    expect(saves()).toEqual([forms[0].querySelector('button')]);
+    expect(saves()[0].getAttribute('data-shortcut-keys')).toBe('Mod+S');
+
+    forms[1].querySelector('input')!.focus();
+    expect(saves()).toEqual([forms[1].querySelector('button')]);
+
+    (document.activeElement as HTMLElement).blur();
+    expect(saves()).toEqual([]);
+    for (const form of forms) form.remove();
   });
 });
 

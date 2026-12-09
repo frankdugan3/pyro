@@ -17,6 +17,43 @@ export interface LaneCards {
 
 export type Board = Record<string, LaneCards>;
 
+/**
+ * What a board that reads its lanes page by page (`perLane`) knows of a
+ * lane, by its key: the count of its cards when it was read (`count`, null
+ * when the action does not count), whether it has more, the cursor of its
+ * next page, the ids of the cards that it read and the rank of the last.
+ */
+export interface LanePage {
+  count: number | null;
+  hasMore: boolean;
+  nextPage: string | null;
+  ids: string[];
+  last: string | null;
+}
+
+/** The pages of the lanes of a board's read, by lane key (none: one read of every card). */
+export type LanePages = Record<string, LanePage>;
+
+/** The lane pages of a read's page, when it read its lanes page by page. */
+export function lanePagesOf(page: unknown): LanePages | undefined {
+  const lanes = (page as { lanes?: LanePages } | null | undefined)?.lanes;
+  return lanes && typeof lanes === 'object' ? lanes : undefined;
+}
+
+/**
+ * The cards of a lane that was read page by page, as it shows them: in a
+ * lane with more, none after the last card that it read (they are counted,
+ * not shown); its count is the count that it read, with the cards that came
+ * and went since (a move, a change of another user).
+ */
+export function pagedLane(cards: Row[], page: LanePage, fields: BoardFields): LaneCards {
+  const results = page.hasMore ? cards.filter((card) => !before(page.last, rankOf(card, fields.rank))) : cards;
+  const read = new Set(page.ids);
+  const gone = page.ids.length - cards.filter((card) => read.has(fields.idOf(card))).length;
+  const came = cards.filter((card) => !read.has(fields.idOf(card))).length;
+  return { results, count: page.count === null ? null : Math.max(0, page.count - gone + came), hasMore: page.hasMore };
+}
+
 export interface BoardFields {
   /** The id of a card. */
   idOf: (row: Row) => string;

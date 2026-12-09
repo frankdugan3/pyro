@@ -24,7 +24,7 @@ defmodule PyroManiac.Fixtures.UI do
   @moduledoc false
   # The fixture app (`PyroManiac.App`): its pages link to each other.
   use PyroManiac.App,
-    libraries: [PyroManiac.Fixtures.Library],
+    libraries: [PyroManiac.Fixtures.Library, PyroManiac.Fixtures.Display],
     design: "./design.json",
     frameworks: [:solid],
     solid_output: "tmp/fixture_app/solid"
@@ -148,6 +148,26 @@ defmodule PyroManiac.Fixtures.AppRecipePlan do
           <Button :run={clone(b)} :open="modal" :form-fragment={AppBatchFields}>Clone</Button>
         </form>
       </div>
+    </div>
+    """
+  end
+end
+
+defmodule PyroManiac.Fixtures.AppTests do
+  @moduledoc false
+  # `:field` columns without a body: a date-time and an attachment's files
+  # show with the library's Time and AttachmentBadge.
+  use PyroManiac.Fixtures.UI, :component
+  alias PyroManiac.Fixtures.Brew.QualityTest
+
+  component :app_tests do
+    template ~PYRO"""
+    <div>
+      <Grid :read="tests <- QualityTest.read">
+        <:col :field={:kind} />
+        <:col :field={:tested_at} />
+        <:col :field={:reports} />
+      </Grid>
     </div>
     """
   end

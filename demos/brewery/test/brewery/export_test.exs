@@ -115,6 +115,8 @@ defmodule Brewery.ExportTest do
     Ash.Seed.update!(file, %{expires_at: DateTime.add(DateTime.utc_now(), -60, :second)})
 
     AshOban.Test.schedule_and_run_triggers({ExportFile, :purge}, drain_queues?: true)
+    # The blob's job purges the stored file (AshOban on the blob resource).
+    Oban.drain_queue(queue: :storage)
 
     assert Ash.read!(ExportFile, authorize?: false) == []
     assert {:error, _} = Ash.get(Brewery.Production.StorageBlob, blob.id, authorize?: false)

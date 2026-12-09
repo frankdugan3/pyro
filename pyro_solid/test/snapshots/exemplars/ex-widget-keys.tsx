@@ -58,17 +58,20 @@ export function ExWidgetKeys(props: ExWidgetKeysProps): JSX.Element {
               onKeyDown={(e) => { if (!e.defaultPrevented && !e.isComposing) { if ((e.key === "PageDown" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey)) { e.preventDefault(); p.onDateChange?.({ date: fn.dateAddMonths(day().date, 1) }); } else if ((e.key === "PageUp" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey)) { e.preventDefault(); p.onDateChange?.({ date: fn.dateAddMonths(day().date, -1) }); } else if (((e.key === "F2" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey)) && (day().editable)) { e.preventDefault(); p.onEdit?.({ date: day().date }); } else if (((e.key === "Delete" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) || (e.key === "Backspace" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey)) && (p.removable)) { e.preventDefault(); p.onRemove?.({ date: day().date }); } else if ((e.key === (getComputedStyle(e.currentTarget as Element).direction === "rtl" ? "ArrowLeft" : "ArrowRight") && !e.ctrlKey && !e.metaKey && !e.altKey && e.shiftKey)) { e.preventDefault(); p.onDateChange?.({ date: fn.dateAdd(day().date, 1) }); } else if ((e.key === "Enter" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.target === e.currentTarget)) { e.preventDefault(); p.onEdit?.({ date: day().date }); } else if ((e.key === "ArrowDown" && !e.ctrlKey && !e.metaKey && !e.altKey && e.shiftKey)) { p.onDateChange?.({ date: day().date }); } } }}
             >
               {day().label}
+              {" "}
               <button data-part="day-menu" type="button">…</button>
             </li>
           )}
         </For>
       </ul>
+      {" "}
       <ExNativeRoot
         data-part="close-button"
         label="Close"
         data-keys-help={"[{\"keys\":\"ArrowDown | ArrowUp\",\"help\":\"Close the list\"}]"}
         onKeyDown={(e) => { if (!e.defaultPrevented && !e.isComposing) { if ((e.key === "ArrowDown" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) || (e.key === "ArrowUp" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey)) { e.preventDefault(); close(); } } }}
       />
+      {" "}
       <ExSlots data-part="note">
         <span
           data-part="note-text"

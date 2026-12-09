@@ -15,6 +15,7 @@ defmodule Brewery.Production.Notification do
     references do
       reference :recipient, on_delete: :delete
       reference :batch, on_delete: :delete
+      reference :shipment, on_delete: :delete
     end
   end
 
@@ -42,7 +43,7 @@ defmodule Brewery.Production.Notification do
 
   notifications do
     recipient(Brewery.Accounts.User)
-    on batch: Brewery.Production.Batch
+    on batch: Brewery.Production.Batch, shipment: Brewery.Production.Shipment
     kinds(assigned: "You brew %{label}.")
   end
 

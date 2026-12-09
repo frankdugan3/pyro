@@ -516,10 +516,10 @@ defmodule PyroManiac.Template.AshTest do
              ]
 
       assert out.setup == [
-               "const readL1C28 = createRead<{ id: string; batchNumber: string; recipe: { id: string; name: string }; qualityTests: { id: string; kind: string }[] }>({",
+               "const readL1C28 = createRead<{ id: string; batchNumber: string; version: number; recipe: { id: string; name: string }; qualityTests: { id: string; kind: string }[] }>({",
                ~s(  action: "listBatches",),
                ~s(  resource: "PyroManiac.Fixtures.Brew.Batch",),
-               ~s(  fields: ["id", "batchNumber", { recipe: ["id", "name"] }, { qualityTests: ["id", "kind"] }],),
+               ~s(  fields: ["id", "batchNumber", { recipe: ["id", "name"] }, { qualityTests: ["id", "kind"] }, "version"],),
                ~s|  filter: () => allOf([allOf([{ stage: { notEq: "dumped" } }, { recipe: { style: { in: ["ipa", "stout"] } } }, { isLate: { eq: true } }, props.f])]),|,
                ~s|  sort: () => sortInput([props.s, "--batchNumber", "++brewDate"]),|,
                "  page: () => pageOf(props.pager, true),",
@@ -544,10 +544,10 @@ defmodule PyroManiac.Template.AshTest do
         )
 
       assert out.setup == [
-               "const getL1C6 = createGet<{ id: string; batchNumber: string }>({",
+               "const getL1C6 = createGet<{ id: string; batchNumber: string; version: number }>({",
                ~s(  action: "listBatches",),
                ~s(  resource: "PyroManiac.Fixtures.Brew.Batch",),
-               ~s(  fields: ["id", "batchNumber"],),
+               ~s(  fields: ["id", "batchNumber", "version"],),
                "  filter: () => allOf([{ id: { eq: props.id } }]),",
                "  page: () => ({ limit: 1 }),",
                "});",
@@ -601,6 +601,29 @@ defmodule PyroManiac.Template.AshTest do
         })
 
       assert out.jsx =~ "href={pyroManiacHref(#{Jason.encode!(spec)}, props.id, props.st)}"
+    end
+
+    test "a `:let` or a `:for` variable may not have the name of a read or a get" do
+      e =
+        assert_raise Spark.Error.DslError, fn ->
+          tsx(
+            ~s|<#{@table} :read="b <- Brew.Batch.read"><:row :let={b}>{b.batch_number}</:row></#{@table}>|,
+            []
+          )
+        end
+
+      assert e.message =~ "`b` names a read and the `:let` of `<:row>`."
+      assert e.message =~ "give each its own name."
+
+      e =
+        assert_raise Spark.Error.DslError, fn ->
+          tsx(
+            ~s|<div :read="t <- Brew.Batch.read"><p :for={t <- [1, 2]}>{t}</p></div>|,
+            []
+          )
+        end
+
+      assert e.message =~ "`t` names a read and the variable of a `:for`."
     end
 
     test "a layer opened from a row names the read, for Previous and Next" do
@@ -688,10 +711,30 @@ defmodule PyroManiac.Template.AshTest do
       assert only in out.setup
     end
 
+    test "a read in a popover that the browser opens waits for its first open" do
+      out =
+        tsx(
+          ~S"""
+          <PyroManiac.Fixtures.Pop id={id_of(:tests)}>
+            <p :read="bs <- Brew.Batch.read limit 2"><span :for={b <- bs}>{b.batch_number}</span></p>
+          </PyroManiac.Fixtures.Pop>
+          <PyroManiac.Fixtures.Pop id={id_of(:ahead)} :eager>
+            <p :read="cs <- Brew.Batch.read limit 3"><span :for={c <- cs}>{c.batch_number}</span></p>
+          </PyroManiac.Fixtures.Pop>
+          """,
+          []
+        )
+
+      assert [only] = Enum.filter(out.setup, &(&1 =~ "enabled:"))
+      assert only =~ ~r|^  enabled: \(\) => popoverOpened\(.+tests.*\),$|
+
+      assert Enum.any?(out.imports, &(&1 =~ "popoverOpened"))
+    end
+
     test "a read of a row expansion runs when its row opens, or ahead with `:eager`" do
       source = fn eager ->
         ~s"""
-        <PyroManiac.Fixtures.ExpandTable :read="bs <- Brew.Batch.read limit 5">
+        <PyroManiac.Fixtures.ExpandTable :as="table" :read="bs <- Brew.Batch.read limit 5">
           <:expansion :let={b}#{eager}>
             <p :read="ts <- {b}.quality_tests limit 3"><span :for={t <- ts}>{t.id}</span></p>
           </:expansion>
@@ -700,13 +743,36 @@ defmodule PyroManiac.Template.AshTest do
       end
 
       out = tsx(source.(""), [])
-      assert "  expand: { eager: false }," in out.setup
-      assert out.jsx =~ "onExpand={readL1C34.onExpand()}"
+
+      # The open rows are the table's value, in the URL (`table[open]=...`).
+      assert "  expand: true," in out.setup
+      assert "  expand: { eager: false, open: () => table.open.value() }," in out.setup
+      assert out.jsx =~ "onExpand={table.on().expand}"
       refute Enum.any?(out.setup, &(&1 =~ "eachItem"))
 
       out = tsx(source.(" :eager"), [])
-      assert "  expand: { eager: true }," in out.setup
-      assert Enum.any?(out.setup, &(&1 =~ ~r/^eachItem\(readL3C\d+, \(\) => readL1C34\.rows\);$/))
+      assert "  expand: { eager: true, open: () => table.open.value() }," in out.setup
+      assert Enum.any?(out.setup, &(&1 =~ ~r/^eachItem\(readL3C\d+, \(\) => readL1C46\.rows\);$/))
+    end
+
+    test "row expansions need the table's `:as`, which keeps the open rows" do
+      assert [message] =
+               messages(~S"""
+               <PyroManiac.Fixtures.ExpandTable :read="bs <- Brew.Batch.read limit 5">
+                 <:expansion :let={b}><p>{b.id}</p></:expansion>
+               </PyroManiac.Fixtures.ExpandTable>
+               """)
+
+      assert message =~ "ExpandTable opens rows into their `<:expansion>`"
+      assert message =~ ~s(Add `:as="table"`.)
+
+      {_nodes, []} =
+        check(~S"""
+        <PyroManiac.Fixtures.ExpandTable :as="table" :read="bs <- Brew.Batch.read limit 5">
+          <:expansion :let={b}><p>{b.id}</p></:expansion>
+        </PyroManiac.Fixtures.ExpandTable>
+        <p>{Enum.count(table.open)}</p>
+        """)
     end
 
     test "`:url` needs a component that declares `list_value :selected`" do
@@ -726,11 +792,11 @@ defmodule PyroManiac.Template.AshTest do
     test "a read loads what a nested component reads of a record passed to it" do
       out =
         tsx(
-          ~s|<#{@table} :read="b <- Brew.Batch.read"><:row :let={b}><PyroManiac.Fixtures.StageBadge batch={b} /></:row></#{@table}>|,
+          ~s|<#{@table} :read="bs <- Brew.Batch.read"><:row :let={b}><PyroManiac.Fixtures.StageBadge batch={b} /></:row></#{@table}>|,
           []
         )
 
-      assert ~s(  fields: ["id", "stage", { recipe: ["id", "name"] }, "batchNumber"],) in out.setup
+      assert ~s(  fields: ["id", "stage", { recipe: ["id", "name"] }, "batchNumber", "version"],) in out.setup
     end
 
     test "a record's `label` is its resource's `default_label`, as text" do
@@ -743,9 +809,9 @@ defmodule PyroManiac.Template.AshTest do
       assert [hook | _] = out.setup
 
       assert hook ==
-               "const readL1C6 = createRead<{ id: string; recipe: { id: string; label: string }; label: string }>({"
+               "const readL1C6 = createRead<{ id: string; version: number; recipe: { id: string; label: string }; label: string }>({"
 
-      assert ~s(  fields: ["id", "batchNumber", { recipe: ["id", "name"] }],) in out.setup
+      assert ~s(  fields: ["id", "batchNumber", { recipe: ["id", "name"] }, "version"],) in out.setup
       assert ~s(  labels: {"$":"batchNumber","recipe":{"$":"name"}},) in out.setup
     end
 
@@ -756,7 +822,7 @@ defmodule PyroManiac.Template.AshTest do
           []
         )
 
-      assert ~s(  fields: ["id", "batchNumber"],) in out.setup
+      assert ~s(  fields: ["id", "batchNumber", "version"],) in out.setup
       assert "const bs = rowsOf(readL1C26);" in out.setup
       assert out.jsx =~ "<For each={bs}>"
     end
@@ -785,10 +851,10 @@ defmodule PyroManiac.Template.AshTest do
         )
 
       assert out.setup == [
-               "const readL1C25 = createFamily((r: any) => createRead<{ id: string; batchNumber: string }>({",
+               "const readL1C25 = createFamily((r: any) => createRead<{ id: string; batchNumber: string; version: number }>({",
                ~s(  action: "batchByRecipe",),
                ~s(  resource: "PyroManiac.Fixtures.Brew.Batch",),
-               ~s(  fields: ["id", "batchNumber"],),
+               ~s(  fields: ["id", "batchNumber", "version"],),
                "  input: () => ({ recipeId: r }),",
                "  page: () => ({ limit: 3 }),",
                "}));"

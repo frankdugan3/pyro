@@ -15,10 +15,11 @@ interface Child {
   component: string;
   props?: Record<string, unknown>;
   slots?: Record<string, unknown>;
+  // The events that the story handles: a handler records each call.
+  handles?: { prop: string; event: string }[];
 }
 
 interface Cell extends Child {
-  handles?: { prop: string; event: string }[];
   controls?: Record<string, [string, string] | { drop: string; key: string }>;
   locale?: string | null;
   time_zone?: string | null;
@@ -68,9 +69,20 @@ const content = (value: unknown, arg?: unknown): unknown =>
         )
       : value;
 
+// The handlers record their calls in `window.__pyroEvents`, for the
+// behavior specs.
+const events: { type: string; detail: unknown }[] = [];
+(window as unknown as { __pyroEvents?: unknown }).__pyroEvents = events;
+
 const props = (x: Child, arg?: unknown): Record<string, unknown> => {
   const out: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(x.props || {})) out[name] = isArg(value) ? read(arg, value.arg) : value;
+  // A component in a slot whose events the story handles. The cell's own
+  // handlers replace these below, with their controls.
+  for (const { prop, event } of x.handles || [])
+    out[prop] = (detail?: Record<string, unknown>) => {
+      events.push({ type: event, detail: detail ?? null });
+    };
   // Slots are getters, as compiled JSX passes them, so a family's members
   // render inside its context.
   for (const [name, value] of Object.entries(x.slots || {}))
@@ -90,19 +102,24 @@ const camelKeys = (value: unknown): unknown =>
 
 const cell = JSON.parse(document.getElementById("pyro-cell")!.textContent || "{}") as Cell;
 const preview = document.getElementById("pyro-preview")!;
-// A story's frame wraps the component, as the LiveView page has it.
-const target = cell.frame ? preview.appendChild(document.createElement(cell.frame)) : preview;
+// A story's frame wraps the component, as the LiveView page has it
+// (`Pyro.IR.Story.frame_tags/1`): a `listbox` is a named `<div role="listbox">`.
+const frame = (name: string): HTMLElement => {
+  if (name !== "listbox") return document.createElement(name);
+  const listbox = document.createElement("div");
+  listbox.setAttribute("role", "listbox");
+  listbox.setAttribute("aria-label", "Options");
+  return listbox;
+};
+const target = cell.frame ? preview.appendChild(frame(cell.frame)) : preview;
 const done = (window as unknown as { __pyroRendered?: (error?: string) => void }).__pyroRendered;
 
 try {
   const component = components[cell.component];
   if (!component) throw new Error(`no Solid component ${cell.component}`);
   const own = props(cell);
-  // The handlers record their calls in `window.__pyroEvents`, for the
-  // behavior specs; a controlled story's event sets its prop, or drops the
-  // slot entry whose `value` is the detail's key.
-  const events: { type: string; detail: unknown }[] = [];
-  (window as unknown as { __pyroEvents?: unknown }).__pyroEvents = events;
+  // A controlled story's event sets its prop, or drops the slot entry
+  // whose `value` is the detail's key.
   // The props that the caller changed since: a controlled story's events
   // and a behavior spec's `set_props` (`window.__pyroSetProps`, with
   // snake_case names). They override the cell's props, and the component

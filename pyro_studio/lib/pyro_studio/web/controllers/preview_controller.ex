@@ -233,11 +233,7 @@ defmodule Pyro.Studio.Web.PreviewController do
        Map.merge(data, %{
          # Each handler records its calls; a control applies the event to
          # a prop, as a controlled component's caller does.
-         "handles" =>
-           Enum.map(
-             cell["handles"] || [],
-             &%{"prop" => "on" <> Macro.camelize(&1), "event" => &1}
-           ),
+         "handles" => Enum.map(cell["handles"] || [], &handler/1),
          "controls" =>
            Map.new(cell["controls"] || %{}, fn
              {e, [p, k]} ->
@@ -256,6 +252,9 @@ defmodule Pyro.Studio.Web.PreviewController do
        })}
     end
   end
+
+  # A handled event: its Solid prop (`onRun`) and its name.
+  defp handler(event), do: %{"prop" => "on" <> Macro.camelize(event), "event" => event}
 
   @doc "A cell in the shape of the Solid preview: camelCase props, `children`, Solid component names."
   def solid_cell(stories, component, props, slots) do
@@ -302,7 +301,11 @@ defmodule Pyro.Studio.Web.PreviewController do
       %{"component" => name} = child ->
         with %{} = c <- Library.component(stories, name),
              {:ok, data} <- solid_cell(stories, c, child["props"] || %{}, child["slots"] || %{}) do
-          [data]
+          # The child's handled events: handlers that record their calls.
+          case child["handles"] || [] do
+            [] -> [data]
+            handles -> [Map.put(data, "handles", Enum.map(handles, &handler/1))]
+          end
         else
           _ -> []
         end

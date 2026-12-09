@@ -6,6 +6,11 @@ defmodule BreweryWeb.BatchesPage do
   the user shows. Each links to its batch and its recipe, and has its
   actions (Clone opens New batch with its values); its stage and its brew
   day are edited in place. New batch opens the batch's form; the selected batches move on together.
+  The filter editor counts a field's values (`:facets`), the header the
+  batches that the filter finds (the read's `count`), and the pages are
+  links. On the calendar a batch dragged to another day, and on the
+  schedule a bar moved or its end resized, reschedule the batch
+  (`schedule`).
   """
   use BreweryWeb.UI, :component
   alias Brewery.Production.{Batch, FilterPreset}
@@ -20,7 +25,10 @@ defmodule BreweryWeb.BatchesPage do
     template ~PYRO"""
     <div>
       <PageHeader title="Batches">
-        <:meta><AvatarStack :presence={:page} /></:meta>
+        <:meta>
+          <span :if={batches.count != nil} data-part="count">{batches.count} batches</span>
+          <AvatarStack :presence={:page} />
+        </:meta>
         <:actions>
           <Button :run={create(Batch)} :open="modal" :draft={:recover}
             :form-fragment={BatchFields} variant={:solid} :shortcut="new_batch: N">New batch</Button>
@@ -109,7 +117,8 @@ defmodule BreweryWeb.BatchesPage do
           </div>
           <div :if={view == "calendar"}>
             <Calendar label="Brew days" :range={{:brew_date, :package_date}}
-              :read="brews <- Batch.read where {f}" :realtime="reload">
+              :read="brews <- Batch.read where {f}" :realtime="reload"
+              :on-move={run(schedule(detail(:id)), brew_date: detail(:start), package_date: detail(:end))}>
               <:content :let={b}>
                 <Link :to="BatchPage(id: {b.id})" :open="modal">{b.batch_number}</Link>
                 <AvatarStack :presence={b} />
@@ -119,7 +128,8 @@ defmodule BreweryWeb.BatchesPage do
           <div :if={view == "schedule"}>
             <Gantt label="Schedule" :range={{:brew_date, :package_date}} :group={:stage}
               :read="planned <- Batch.read where {f}" :realtime="reload"
-              :on-move={run(schedule(detail(:id)), brew_date: detail(:start), package_date: detail(:end))}>
+              :on-move={run(schedule(detail(:id)), brew_date: detail(:start), package_date: detail(:end))}
+              :on-resize={run(schedule(detail(:id)), brew_date: detail(:start), package_date: detail(:end))}>
               <:col id="batch" label="Batch" :let={b}>{b.batch_number} <AvatarStack :presence={b} /></:col>
               <:col id="recipe" label="Recipe" :let={b}>{b.recipe.name}</:col>
             </Gantt>

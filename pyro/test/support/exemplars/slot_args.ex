@@ -3,10 +3,13 @@ defmodule Pyro.Exemplars.SlotArgs do
   # A slot with an argument: `slot :item, arg: @item` and `<:slot
   # name="item" arg={item}>`. HEEx renders `render_slot(@item, item)`;
   # Solid's prop is a function of the item, `item?: (item: ...) =>
-  # JSX.Element`, called as `p.item ? p.item(item) : <>fallback</>`. The
-  # item is an open map: a caller's item may have more fields, which the
-  # slot gets; Solid's component is generic over it (`T extends
-  # ExSlotArgsItem`).
+  # JSX.Element`, called as `p.item ? untrack(() => p.item?.(item())) :
+  # <>fallback</>`: an object goes untracked, as a fragment's args, so a
+  # change of the item updates the slot's elements in place (a link in it
+  # keeps its focus); a value that is not an object, as the footer's
+  # count, goes tracked (`p.footer?.(p.items.length)`). The item is an
+  # open map: a caller's item may have more fields, which the slot gets;
+  # Solid's component is generic over it (`T extends ExSlotArgsItem`).
   use Pyro.Component, design: "../design.json"
 
   @item {:map, [id: :string, label: :string], open: true}

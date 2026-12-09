@@ -38,6 +38,7 @@ export function ExState(props: ExStateProps): JSX.Element {
       >
         Toggle
       </button>
+      {" "}
       <div data-part="content" id={`${id}-content`} hidden={!ownOpen()}>Content</div>
     </div>
   );

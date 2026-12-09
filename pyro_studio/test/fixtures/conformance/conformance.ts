@@ -21,10 +21,10 @@ interface Child {
   component: string;
   props?: Record<string, unknown>;
   slots?: Record<string, unknown>;
+  handles?: { prop: string; event: string }[];
 }
 
 interface SolidCell extends Child {
-  handles?: { prop: string; event: string }[];
   locale?: string | null;
   time_zone?: string | null;
   frame?: string | null;
@@ -101,6 +101,8 @@ const props = (x: Child, arg?: unknown): Record<string, unknown> => {
   for (const [name, value] of Object.entries(x.props || {})) out[name] = isArg(value) ? read(arg, value.arg) : value;
   for (const [name, value] of Object.entries(x.slots || {}))
     Object.defineProperty(out, name, { get: () => content(value, arg), enumerable: true, configurable: true });
+  // A child's handlers (`handles:` in a story slot) do nothing here.
+  for (const { prop } of x.handles || []) out[prop] = () => {};
   return out;
 };
 
@@ -112,7 +114,6 @@ async function renderSolid(cell: SolidCell): Promise<string> {
   const component = components[cell.component];
   if (!component) throw new Error(`no Solid component ${cell.component}`);
   const own = props(cell);
-  for (const { prop } of cell.handles || []) own[prop] = () => {};
   const view = () => createComponent(component as never, own);
   const provider = components["LocaleProvider"];
   const library = C as unknown as { loadLocale?: (locale?: string) => Promise<void> };
@@ -130,7 +131,9 @@ async function renderSolid(cell: SolidCell): Promise<string> {
         : view(),
     { noScripts: true },
   ) as string;
-  // A story's frame wraps the component, as the LiveView HTML has it.
+  // A story's frame wraps the component, as the LiveView HTML has it
+  // (`Pyro.IR.Story.frame_tags/1`: a listbox frame is a div).
+  if (cell.frame === "listbox") return `<div role="listbox" aria-label="Options">${html}</div>`;
   return cell.frame ? `<${cell.frame}>${html}</${cell.frame}>` : html;
 }
 

@@ -25,7 +25,9 @@ defmodule Brewery.Production.Supplier do
       prefix "supplier"
     end
 
+    # Suppliers: the counts of the quick searches (`:facets`).
     expose :read do
+      aggregate? true
       loads [:*, :ingredients]
       filter [:*]
       sort [:*]

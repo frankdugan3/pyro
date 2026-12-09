@@ -42,6 +42,21 @@ defmodule Pyro.Formatter.TemplateTest do
     assert format(source) == source
   end
 
+  test "an element with :no-format stays as written, and its siblings are formatted" do
+    source =
+      "<div>\n<p   class=\"x\">a</p>\n  <pre :no-format   class=\"code\">  a  b\n    <b  title={ x }>c</b>   \n</pre>\n</div>\n"
+
+    assert format(source) ==
+             "<div>\n  <p class=\"x\">a</p>\n  <pre :no-format   class=\"code\">  a  b\n    <b  title={ x }>c</b>   \n</pre>\n</div>\n"
+
+    assert format(format(source)) == format(source)
+  end
+
+  test "an inline element with :no-format stays on the line of its text" do
+    source = "<p>Hello <span :no-format>a   b\n  c</span>!</p>\n"
+    assert format(source) == source
+  end
+
   test "a template that does not parse is left unchanged" do
     assert format("<div><span></div>") == "<div><span></div>"
   end

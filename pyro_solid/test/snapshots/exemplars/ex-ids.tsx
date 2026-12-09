@@ -34,6 +34,7 @@ export function ExIds(props: ExIdsProps): JSX.Element {
       >
         Toggle
       </button>
+      {" "}
       <div data-part="content" id={`${id}-content`} hidden={!p.open}>Content</div>
     </div>
   );

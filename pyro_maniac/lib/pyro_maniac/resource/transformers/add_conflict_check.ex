@@ -14,6 +14,9 @@ defmodule PyroManiac.Resource.Transformers.AddConflictCheck do
 
   @impl true
   def after?(Ash.Resource.Transformers.DefaultAccept), do: true
+  # The move actions of a board and of an ordering are updates that check the version too.
+  def after?(PyroManiac.KanBan.Transformers.Setup), do: true
+  def after?(PyroManiac.Ordering.Transformers.Setup), do: true
   def after?(_), do: false
 
   @impl true

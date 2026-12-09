@@ -86,6 +86,26 @@ defmodule Brewery.ActivityTest do
     assert %{comment_count: 1} = Ash.load!(ctx.batch, :comment_count, actor: ctx.admin)
   end
 
+  test "a new notification and Mark all read go out over PubSub", ctx do
+    topic = PyroManiac.Realtime.topic(Notification, "*")
+    Ash.Notifier.PubSub.Info.module(Notification).subscribe(topic)
+
+    Ash.create!(
+      Comment,
+      %{body: "@Ana Brewer taste it", batch_id: ctx.batch.id, mentions: [ctx.brewer.id]},
+      actor: ctx.admin
+    )
+
+    assert_receive %{topic: ^topic, event: "notify"}
+
+    assert {:ok, 1} =
+             Notification
+             |> Ash.ActionInput.for_action(:mark_all_read, %{}, actor: ctx.brewer)
+             |> Ash.run_action()
+
+    assert_receive %{topic: ^topic, event: "mark_read"}
+  end
+
   test "a viewer reads the thread but does not comment", ctx do
     viewer = Factory.user(:viewer)
 

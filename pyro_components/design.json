@@ -433,6 +433,10 @@
         "value": "1.5rem",
         "description": "A large icon, such as the art of an empty state."
       },
+      "icon_tile": {
+        "value": "6rem",
+        "description": "The most size of the square tile of an icon that grows with the content beside it, such as a metric's."
+      },
       "avatar_sm": {
         "value": "1.5rem",
         "description": "A small avatar, in a list or a table row."
@@ -1028,6 +1032,9 @@
     },
     "x": {
       "path": "M18 6 6 18M6 6l12 12"
+    },
+    "paperclip": {
+      "path": "m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 1 1 5.7 5.7l-8.6 8.6a2 2 0 1 1-2.8-2.8l8.5-8.5"
     },
     "check": {
       "path": "m5 12 5 5L20 7"

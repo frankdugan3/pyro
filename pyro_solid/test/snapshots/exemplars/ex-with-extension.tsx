@@ -34,6 +34,7 @@ export function ExWithExtension(props: ExWithExtensionProps): JSX.Element {
   return (
     <div {...rest} aria-keyshortcuts="PageDown PageUp" class={["pyro-ex-with-extension", p.class]}>
       <b>{count()}</b>
+      {" "}
       <ExLeaf text={`Hello, ${p.name}`} />
     </div>
   );

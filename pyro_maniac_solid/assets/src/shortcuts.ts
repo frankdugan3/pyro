@@ -68,3 +68,29 @@ export function commandRef(command: ShortcutCommand): (element: HTMLElement) => 
     element.setAttribute('aria-keyshortcuts', command.aria);
   };
 }
+
+const SUBMIT = 'button[type="submit"], input[type="submit"]';
+
+/**
+ * A `<form>`'s ref (`:form` lowers it): while the focus is in the form, its
+ * submit buttons are the Save command (`COMMANDS.save`, Mod+S), so the
+ * focused form saves and no other. KeyboardHelp runs it, in the open modal
+ * dialog when there is one.
+ */
+export function formSaveCommand(form: HTMLFormElement): void {
+  const mark = commandRef(COMMANDS.save);
+  const buttons = () => [...form.querySelectorAll<HTMLElement>(SUBMIT)];
+  const unmark = () => {
+    for (const button of buttons()) {
+      if (button.getAttribute('data-shortcut') !== COMMANDS.save.id) continue;
+      for (const name of ['data-shortcut', 'data-shortcut-keys', 'aria-keyshortcuts']) button.removeAttribute(name);
+    }
+  };
+  form.addEventListener('focusin', () => {
+    for (const button of buttons()) mark(button);
+  });
+  form.addEventListener('focusout', (event) => {
+    const next = event.relatedTarget;
+    if (!(next instanceof Node && form.contains(next))) unmark();
+  });
+}

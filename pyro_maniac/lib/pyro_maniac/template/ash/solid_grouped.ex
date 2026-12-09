@@ -97,7 +97,7 @@ defmodule PyroManiac.Template.Ash.SolidGrouped do
     g = %{g | link: link_json(g.link, d, ctx)}
 
     %{
-      node: put_attrs(node, attrs(g, name, node) ++ period(g, node)),
+      node: put_attrs(node, attrs(g, name, node) ++ period(g, node) ++ zero(g, node)),
       setup: lines,
       imports: [~s(import { #{Enum.join(Enum.uniq(used), ", ")} } from "#{Solid.package()}";)]
     }
@@ -134,12 +134,13 @@ defmodule PyroManiac.Template.Ash.SolidGrouped do
   defp lower_one(%Directive{name: :run, value: %Transfer{kind: :import} = t} = d, node, _ctx) do
     name = Solid.const(d)
 
-    options = [
-      ~s(action: #{Jason.encode!(t.rpc)}),
-      ~s(resource: #{Jason.encode!(inspect(t.resource))}),
-      ~s(title: #{Jason.encode!(t.title)}),
-      "inputs: " <> Jason.encode!(t.inputs)
-    ]
+    options =
+      [
+        ~s(action: #{Jason.encode!(t.rpc)}),
+        ~s(resource: #{Jason.encode!(inspect(t.resource))}),
+        ~s(title: #{Jason.encode!(t.title)}),
+        "inputs: " <> Jason.encode!(t.inputs)
+      ] ++ if(t.upsert?, do: ["upsert: true"], else: [])
 
     lines = ["const #{name} = createImport({"] ++ Enum.map(options, &"  #{&1},") ++ ["});"]
 
@@ -238,6 +239,17 @@ defmodule PyroManiac.Template.Ash.SolidGrouped do
   end
 
   defp period(_g, _node), do: []
+
+  # A count or a sum starts its value axis at 0 (`zero`), so a chart of
+  # counts and volumes is not cut; an average, a low or a high fits the data.
+  defp zero(%Grouped{measures: [_ | _] = measures}, %Component{} = node) do
+    if Enum.all?(measures, &(&1.kind in [:count, :sum])) and has_prop?(node, "zero") and
+         not Enum.any?(node.attrs, &(&1.name == "zero")),
+       do: [{"zero", {:lit, :boolean, true}}],
+       else: []
+  end
+
+  defp zero(_g, _node), do: []
 
   # The formats of the measures whose field has a meaning (ash_localize): a
   # sum of a volume is a volume (`formats: { summary_volume: { type: "unit", ... } }`).

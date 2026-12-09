@@ -46,7 +46,7 @@ defmodule PyroManiac.Template.FragmentFilterTest do
     # The FilterBar learns its fields from the fragment's read, which reads its filter.
     assert tsx =~ ~S|"batch_number": { client: "batchNumber", kind: "string", |
     assert tsx =~ "filter: () => allOf([lateFilter.filter()])"
-    assert tsx =~ "{late({ f: lateFilter.value() })}"
+    assert tsx =~ "{untrack(() => late({ get f() { return lateFilter.value(); } }))}"
   end
 end
 

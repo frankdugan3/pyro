@@ -8,6 +8,12 @@ defmodule Pyro.Studio.Web.PlansLive do
     * Click a block (or its **Edit** button) to edit its Markdown. **Save**
       (or Ctrl+Enter) writes it; **Cancel** (or Escape) drops the change. A
       block saved empty is deleted. One block is edited at a time.
+    * A table opens in a grid editor (`Pyro.Studio.Plans.Table`): an input
+      per cell, an alignment per column (Default, Left, Center, Right), and
+      buttons that add and remove rows and columns. Enter moves down a
+      column. **Save** writes the table as padded GFM Markdown; a table
+      saved unchanged keeps its text. **Edit as text** switches to the
+      Markdown, with the grid's changes in it.
     * **Delete** removes a block. **Delete plan** removes the file.
     * A question block (`Pyro.Studio.Plans.Question`) has an answer field
       with **Save answer** (or Alt+Enter) and **Cancel**.
@@ -35,6 +41,7 @@ defmodule Pyro.Studio.Web.PlansLive do
   alias Pyro.Studio.Agent
   alias Pyro.Studio.Plans
   alias Pyro.Studio.Plans.Prompts
+  alias Pyro.Studio.Plans.Table
   alias Pyro.Studio.Web.AgentPanel
   alias Pyro.Studio.Web.UITheme
 
@@ -54,6 +61,8 @@ defmodule Pyro.Studio.Web.PlansLive do
        plan: nil,
        error: nil,
        editing: nil,
+       table: nil,
+       edit_source: nil,
        stale: false,
        answer_revs: %{},
        undo: nil,
@@ -87,16 +96,64 @@ defmodule Pyro.Studio.Web.PlansLive do
     # One block at a time: a click elsewhere does not drop an open edit.
     if socket.assigns.editing,
       do: {:noreply, socket},
-      else: {:noreply, assign(socket, editing: to_index(index), notice: nil)}
+      else: {:noreply, start_edit(socket, to_index(index))}
   end
 
   def handle_event("cancel_edit", _params, socket),
-    do: {:noreply, socket |> assign(editing: nil) |> load()}
+    do: {:noreply, socket |> assign(editing: nil, table: nil) |> load()}
 
   def handle_event("save_block", %{"index" => index, "source" => source}, socket) do
     with_block(socket, index, fn block ->
       label = if String.trim(source) == "", do: "Deleted a block.", else: "Saved the block."
       change(socket, Plans.update_block(socket.assigns.path, block, source), label)
+    end)
+  end
+
+  # The table editor. The form's change events keep `table` up to date, so
+  # the row and column buttons work on what is typed.
+  def handle_event("table_" <> _, _params, %{assigns: %{table: nil}} = socket),
+    do: {:noreply, socket}
+
+  def handle_event("table_" <> _, _params, %{assigns: %{editing: nil}} = socket),
+    do: {:noreply, socket}
+
+  def handle_event("table_change", params, socket),
+    do: {:noreply, update(socket, :table, &Table.merge_params(&1, params))}
+
+  def handle_event("table_add_row", %{"at" => at}, socket) do
+    at = to_index(at)
+    {:noreply, socket |> update(:table, &Table.add_row(&1, at)) |> focus_cell(at + 1, 0)}
+  end
+
+  def handle_event("table_remove_row", %{"row" => row}, socket) do
+    row = to_index(row)
+    socket = update(socket, :table, &Table.remove_row(&1, row))
+    {:noreply, focus_cell(socket, min(row + 1, length(socket.assigns.table.rows)), 0)}
+  end
+
+  def handle_event("table_add_column", %{"at" => at}, socket) do
+    at = to_index(at)
+    {:noreply, socket |> update(:table, &Table.add_column(&1, at)) |> focus_cell(0, at)}
+  end
+
+  def handle_event("table_remove_column", %{"column" => column}, socket) do
+    column = to_index(column)
+    socket = update(socket, :table, &Table.remove_column(&1, column))
+    {:noreply, focus_cell(socket, 0, min(column, length(socket.assigns.table.header) - 1))}
+  end
+
+  def handle_event("table_as_text", _params, socket) do
+    with_block(socket, socket.assigns.editing, fn block ->
+      assign(socket, table: nil, edit_source: table_source(block, socket.assigns.table))
+    end)
+  end
+
+  def handle_event("table_save", %{"index" => index} = params, socket) do
+    table = Table.merge_params(socket.assigns.table, params)
+
+    with_block(socket, index, fn block ->
+      source = table_source(block, table)
+      change(socket, Plans.update_block(socket.assigns.path, block, source), "Saved the table.")
     end)
   end
 
@@ -232,10 +289,42 @@ defmodule Pyro.Studio.Web.PlansLive do
     end
   end
 
+  # A table block opens in the grid editor (`table`); another block, or a
+  # table that does not parse, opens as Markdown text. `edit_source` is the
+  # text the text editor starts with, when it is not the block's source.
+  defp start_edit(socket, index) do
+    block = socket.assigns.plan && Enum.find(socket.assigns.plan.blocks, &(&1.index == index))
+
+    table =
+      with %{kind: :table, source: source} <- block,
+           {:ok, table} <- Table.parse(source),
+           do: table,
+           else: (_ -> nil)
+
+    assign(socket, editing: index, table: table, edit_source: nil, notice: nil)
+  end
+
+  # The Markdown of an edited table. An unchanged table keeps its source as
+  # it is, so a save without changes does not reformat it.
+  defp table_source(block, table) do
+    if Table.parse(block.source) == {:ok, table},
+      do: block.source,
+      else: Table.to_markdown(table)
+  end
+
+  # Focuses a cell of the table editor after the grid changed (row 0 is the
+  # header). The PlanTable hook does it after the patch.
+  defp focus_cell(socket, row, column),
+    do:
+      push_event(socket, "plan-table-focus", %{id: cell_id(socket.assigns.editing, row, column)})
+
+  defp cell_id(index, row, column), do: "table-#{index}-cell-#{row}-#{column}"
+
   defp change(socket, {:ok, %{before: before, after: after_}}, label) do
     socket
     |> assign(
       editing: nil,
+      table: nil,
       notice: nil,
       undo: %{path: socket.assigns.path, before: before, after: after_, label: label}
     )
@@ -405,8 +494,10 @@ defmodule Pyro.Studio.Web.PlansLive do
               id={"block-#{b.index}"}
               data-index={b.index}
             >
+              <.table_editor :if={@editing == b.index && @table} index={b.index} table={@table} />
+
               <form
-                :if={@editing == b.index}
+                :if={@editing == b.index && !@table}
                 id={"block-form-#{b.index}"}
                 class="block-editor"
                 phx-submit="save_block"
@@ -421,7 +512,7 @@ defmodule Pyro.Studio.Web.PlansLive do
                   phx-key="Escape"
                   phx-mounted={JS.focus()}
                   spellcheck="true"
-                >{b.source}</textarea>
+                >{@edit_source || b.source}</textarea>
                 <div class="block-editor-actions">
                   <button type="submit" class="primary">Save</button>
                   <button type="button" phx-click="cancel_edit">Cancel</button>
@@ -511,6 +602,176 @@ defmodule Pyro.Studio.Web.PlansLive do
     </div>
     """
   end
+
+  attr :index, :integer, required: true
+  attr :table, Table, required: true
+
+  # The grid editor of a table block: an input per cell, an alignment radio
+  # group and buttons per column, buttons per row. Row 0 of the cell ids is
+  # the header. The PlanTable hook moves Enter down a column, saves on
+  # Ctrl+Enter and cancels on Escape.
+  defp table_editor(assigns) do
+    assigns =
+      assign(assigns,
+        columns: Enum.with_index(assigns.table.header),
+        rows: Enum.with_index(assigns.table.rows, 1)
+      )
+
+    ~H"""
+    <form
+      id={"block-table-#{@index}"}
+      class="block-editor table-editor"
+      phx-change="table_change"
+      phx-submit="table_save"
+      phx-hook="PlanTable"
+    >
+      <input type="hidden" name="index" value={@index} />
+      <div class="table-editor-scroll">
+        <table class="table-editor-grid">
+          <thead>
+            <tr class="table-editor-columns">
+              <td :for={{_, c} <- @columns}>
+                <fieldset class="table-align" id={"table-#{@index}-align-#{c}"}>
+                  <legend class="visually-hidden">
+                    Alignment of column {column_name(@table, c)}
+                  </legend>
+                  <label :for={align <- Table.aligns()} title={align_label(align)}>
+                    <input
+                      type="radio"
+                      name={"align[#{c}]"}
+                      value={align}
+                      checked={Enum.at(@table.align, c) == align}
+                    />
+                    <span aria-hidden="true">{align_glyph(align)}</span>
+                    <span class="visually-hidden">{align_label(align)}</span>
+                  </label>
+                </fieldset>
+                <span class="table-editor-tools">
+                  <button
+                    type="button"
+                    phx-click="table_add_column"
+                    phx-value-at={c + 1}
+                    aria-label={"Add column after #{column_name(@table, c)}"}
+                    title="Add a column after this one"
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    class="danger"
+                    phx-click="table_remove_column"
+                    phx-value-column={c}
+                    disabled={length(@table.header) == 1}
+                    aria-label={"Remove column #{column_name(@table, c)}"}
+                    title="Remove this column"
+                  >
+                    ×
+                  </button>
+                </span>
+              </td>
+              <td></td>
+            </tr>
+            <tr>
+              <th :for={{text, c} <- @columns} scope="col">
+                <input
+                  type="text"
+                  id={cell_id(@index, 0, c)}
+                  name={"head[#{c}]"}
+                  value={text}
+                  class={"align-#{Enum.at(@table.align, c)}"}
+                  data-row="0"
+                  data-col={c}
+                  aria-label={"Header of column #{c + 1}"}
+                  phx-mounted={c == 0 && JS.focus()}
+                  autocomplete="off"
+                />
+              </th>
+              <td class="table-editor-tools">
+                <button
+                  type="button"
+                  phx-click="table_add_row"
+                  phx-value-at="0"
+                  aria-label="Add row after the header"
+                  title="Add a row after the header"
+                >
+                  +
+                </button>
+              </td>
+            </tr>
+          </thead>
+          <tbody>
+            <tr :for={{row, r} <- @rows}>
+              <td :for={{text, c} <- Enum.with_index(row)}>
+                <input
+                  type="text"
+                  id={cell_id(@index, r, c)}
+                  name={"cell[#{r - 1}][#{c}]"}
+                  value={text}
+                  class={"align-#{Enum.at(@table.align, c)}"}
+                  data-row={r}
+                  data-col={c}
+                  aria-label={"Row #{r}, #{column_name(@table, c)}"}
+                  autocomplete="off"
+                />
+              </td>
+              <td class="table-editor-tools">
+                <button
+                  type="button"
+                  phx-click="table_add_row"
+                  phx-value-at={r}
+                  aria-label={"Add row after row #{r}"}
+                  title="Add a row after this one"
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  class="danger"
+                  phx-click="table_remove_row"
+                  phx-value-row={r - 1}
+                  aria-label={"Remove row #{r}"}
+                  title="Remove this row"
+                >
+                  ×
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="block-editor-actions">
+        <button type="button" phx-click="table_add_row" phx-value-at={length(@table.rows)}>
+          Add row
+        </button>
+        <button type="button" phx-click="table_add_column" phx-value-at={length(@table.header)}>
+          Add column
+        </button>
+        <button type="submit" class="primary">Save</button>
+        <button type="button" phx-click="cancel_edit">Cancel</button>
+        <button type="button" class="link" phx-click="table_as_text">Edit as text</button>
+        <span class="hint">Enter moves down · Ctrl+Enter saves · Escape cancels</span>
+      </div>
+    </form>
+    """
+  end
+
+  # A column by its header text, or by its number when the header is empty.
+  defp column_name(table, column) do
+    case table.header |> Enum.at(column, "") |> String.trim() do
+      "" -> "#{column + 1}"
+      name -> name
+    end
+  end
+
+  defp align_label(:none), do: "Default"
+  defp align_label(:left), do: "Left"
+  defp align_label(:center), do: "Center"
+  defp align_label(:right), do: "Right"
+
+  defp align_glyph(:none), do: "–"
+  defp align_glyph(:left), do: "L"
+  defp align_glyph(:center), do: "C"
+  defp align_glyph(:right), do: "R"
 
   attr :block, :map, required: true
   attr :rev, :integer, required: true

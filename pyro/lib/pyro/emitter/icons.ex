@@ -70,6 +70,11 @@ defmodule Pyro.Emitter.Icons do
         block-size: var(--#{p}-size-icon-lg);
       }
 
+      .#{p}-icon[data-size="fill"] {
+        inline-size: 100%;
+        block-size: 100%;
+      }
+
     #{rules}
     }
     """

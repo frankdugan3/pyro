@@ -128,6 +128,24 @@ defmodule PyroManiac.Template.GroupedTest do
     assert msg =~ "takes 1 to 50 periods"
   end
 
+  test "a count or a sum starts a chart's value axis at 0; other measures fit the data" do
+    assert tsx(~S"""
+           <PyroManiac.Fixtures.Lines label="Volume" :read="b <- Brew.Batch.read" by={week(:brew_date)} measure={sum(:volume_l)} />
+           """) =~ "zero={true}"
+
+    assert tsx(~S"""
+           <PyroManiac.Fixtures.Lines label="Batches" :read="b <- Brew.Batch.read" by={week(:brew_date)} measure={count()} />
+           """) =~ "zero={true}"
+
+    refute tsx(~S"""
+           <PyroManiac.Fixtures.Lines label="Volume" :read="b <- Brew.Batch.read" by={week(:brew_date)} measure={[min(:volume_l), max(:volume_l)]} />
+           """) =~ "zero="
+
+    refute tsx(~S"""
+           <PyroManiac.Fixtures.Lines label="Volume" :read="b <- Brew.Batch.read" by={week(:brew_date)} measure={avg(:volume_l)} />
+           """) =~ "zero="
+  end
+
   test "a chart of series without `series` takes a list of measures, one series each" do
     tsx =
       tsx(~S"""

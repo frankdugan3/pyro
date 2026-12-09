@@ -72,6 +72,30 @@ defmodule Pyro.Expr.Functions.Contains do
   def typescript, do: ~S|(text: string, part: string): boolean => text.includes(part)|
 end
 
+defmodule Pyro.Expr.Functions.ReplaceAll do
+  @moduledoc false
+  use Pyro.Expr.Function,
+    name: :replace_all,
+    args: [text: :string, pattern: :string, replacement: :string],
+    returns: :string,
+    doc:
+      "The text with each `pattern` replaced by `replacement`: `replace_all(href, \"{page}\", \"3\")`. An empty pattern replaces nothing."
+
+  examples [
+    {["?page={page}", "{page}", "3"], "?page=3"},
+    {["a-b-c", "-", "+"], "a+b+c"},
+    {["none", "x", "y"], "none"},
+    {["abc", "", "-"], "abc"}
+  ]
+
+  def elixir(text, "", _replacement), do: text
+  def elixir(text, pattern, replacement), do: String.replace(text, pattern, replacement)
+
+  def typescript,
+    do:
+      ~S|(text: string, pattern: string, replacement: string): string => (pattern === "" ? text : text.split(pattern).join(replacement))|
+end
+
 defmodule Pyro.Expr.Functions.AfterLast do
   @moduledoc false
   use Pyro.Expr.Function,

@@ -16,12 +16,15 @@ import { canRun, invalidateCan } from './can';
 import { createForm, DefaultFields, formOf, type FieldSpec, type FormFamily, type FormValues } from './form';
 import { pyroManiacHref, refreshResource } from './read';
 import { errorMessage, type BulkSelection, type RpcResult } from './rpc';
+import type { AttachmentFile } from './components';
 import type { SelectionInput } from './list';
 import { toast } from './pyro';
 import { useLayers } from './layers';
 import { englishMessages, type MessageKey } from './messages';
 import { ImportHost } from './grouped';
 import { COMMANDS, commandRef, shownKeys } from './shortcuts';
+import { runOnRecord } from './change';
+import type { Prediction } from './optimistic';
 
 export interface ActionOptions {
   /** The resource (`"MyApp.Batch"`): its reads read again after the action. */
@@ -56,6 +59,20 @@ export interface ActionOptions {
   readAction?: string;
   /** The name of the records, for messages ("Batch"). */
   name?: string;
+  /** The AshStorage attachments of the record, in the default form: a create's files attach after it, an update's at once. */
+  attachments?: AttachmentSpec[];
+  /** What an update sets (`Prediction`): it shows at once in the reads of the resource, until the action answers. */
+  prediction?: Prediction;
+}
+
+/** An attachment of the default form (`has_many_attached :photos`). */
+export interface AttachmentSpec {
+  /** The attachment's name (`photos`), for the Storage plug. */
+  name: string;
+  label: string;
+  multiple: boolean;
+  /** How an update's read selects the current files (client names); without it, only new files. */
+  files?: { field: string; url: string; blob: string; id: string; filename: string; size: string; type: string };
 }
 
 export interface RunOptions {
@@ -96,6 +113,18 @@ interface FormLayer {
   render?: (form: FormValues) => JSX.Element;
   open?: 'page' | 'modal' | 'drawer';
   close: () => void;
+  /** The default form's files: an update's record (`recordId`), or a create's chosen files. */
+  files?: LayerFiles;
+}
+
+interface LayerFiles {
+  resource: string;
+  read?: string;
+  specs: AttachmentSpec[];
+  recordId: string | null;
+  /** A create's chosen files, by attachment, attached after the create. */
+  pending: () => Record<string, File[]>;
+  setPending: (name: string, files: File[]) => void;
 }
 
 const [confirmRequest, setConfirmRequest] = createSignal<ConfirmRequest | null>(null);
@@ -105,6 +134,118 @@ let layerCounter = 0;
 /** Asks a yes-or-no question in the ConfirmDialog of the host. */
 export function askConfirm(title: string, danger = false): Promise<boolean> {
   return new Promise((resolve) => setConfirmRequest({ title, danger, resolve }));
+}
+
+let fileFieldCounter = 0;
+
+/**
+ * An attachment in the default form: an update's current files (Remove
+ * detaches at once) and a FileInput whose files upload at once, apart from
+ * Save; a create's FileInput keeps the files, which attach after the create.
+ */
+function AttachmentField(props: { files: LayerFiles; spec: AttachmentSpec }): JSX.Element {
+  const pyro = usePyro();
+  const ui = pyro.components;
+  fileFieldCounter += 1;
+  const id = `pyro-files-${fileFieldCounter}`;
+  const [current, setCurrent] = createSignal<AttachmentFile[]>([]);
+  const [busy, setBusy] = createSignal(false);
+  const recordId = props.files.recordId;
+
+  const load = async () => {
+    const f = props.spec.files;
+    if (!f || recordId === null || !props.files.read) return;
+    const result = await pyro.calls.read<Record<string, unknown>>(props.files.read, {
+      fields: ['id', { [f.field]: [f.url, { [f.blob]: [f.id, f.filename, f.size, f.type] }] }],
+      filter: { id: { eq: recordId } },
+      page: { limit: 1 },
+    });
+    if (!result.success) return;
+    const value = result.data.results[0]?.[f.field];
+    const rows = Array.isArray(value) ? value : value ? [value] : [];
+    setCurrent(
+      rows.flatMap((row: Record<string, unknown>) => {
+        const blob = row[f.blob] as Record<string, unknown> | null | undefined;
+        if (!blob) return [];
+        const url = row[f.url];
+        const size = blob[f.size];
+        const type = blob[f.type];
+        return [
+          {
+            id: String(blob[f.id]),
+            name: String(blob[f.filename] ?? ''),
+            size: typeof size === 'number' ? size : null,
+            contentType: typeof type === 'string' ? type : null,
+            url: typeof url === 'string' ? url : null,
+          },
+        ];
+      }),
+    );
+  };
+  if (recordId !== null) void load();
+
+  const failed = (name: string, error: unknown) =>
+    toast({ decoration: 'danger', title: pyro.m('fileFailed', { name }), message: error instanceof Error ? error.message : pyro.m('actionFailed') });
+
+  // Optimistic: a file shows in the list at once while it uploads (a
+  // failed one goes, with the error); the files as stored come after.
+  let uploads = 0;
+  const upload = async (files: File[]) => {
+    if (recordId === null) return props.files.setPending(props.spec.name, files);
+    const shown = files.map((file) => ({
+      id: `pyro-upload-${++uploads}`,
+      name: file.name,
+      size: file.size,
+      contentType: file.type || null,
+      url: null,
+    }));
+    if (props.spec.files) setCurrent((list) => [...(props.spec.multiple ? list : []), ...shown]);
+    setBusy(true);
+    for (const [i, file] of files.entries()) {
+      try {
+        await pyro.companion.attach(props.files.resource, recordId, props.spec.name, file);
+      } catch (error) {
+        setCurrent((list) => list.filter((entry) => entry.id !== shown[i].id));
+        failed(file.name, error);
+      }
+    }
+    setBusy(false);
+    refreshResource(props.files.resource);
+    await load();
+  };
+
+  // Optimistic: a removed file goes at once, and comes back, with the
+  // error, when the detach fails.
+  const remove = async (blobId: string) => {
+    if (recordId === null) return;
+    const before = current();
+    const name = before.find((file) => file.id === blobId)?.name ?? '';
+    setCurrent((files) => files.filter((file) => file.id !== blobId));
+    try {
+      await pyro.companion.detach(props.files.resource, recordId, props.spec.name, blobId);
+      refreshResource(props.files.resource);
+    } catch (error) {
+      setCurrent((files) => (files.some((file) => file.id === blobId) ? files : before.filter((file) => file.id === blobId || files.some((f) => f.id === file.id))));
+      failed(name, error);
+    }
+  };
+
+  return (
+    <div data-part="attachment" aria-busy={busy() ? 'true' : undefined}>
+      <Show when={props.spec.files && recordId !== null}>
+        <ui.AttachmentList label={props.spec.label} files={current()} onRemove={(blobId) => void remove(blobId)} />
+      </Show>
+      <ui.FileInput
+        id={id}
+        name={props.spec.name}
+        label={recordId !== null && props.spec.files ? pyro.m('addFilesTo', { label: props.spec.label }) : props.spec.label}
+        multiple={props.spec.multiple}
+        disabled={busy()}
+        files={recordId === null ? (props.files.pending()[props.spec.name] ?? []) : []}
+        onChange={(files) => void upload(files)}
+      />
+    </div>
+  );
 }
 
 /** The dialogs of the actions: render it once, in the provider (`PyroManiacProvider` does). */
@@ -155,6 +296,9 @@ export function ActionHost(): JSX.Element {
             <form data-part="action-form" onSubmit={handle.onSubmit()}>
               {handle.notice()}
               {layer.render ? layer.render(layer.form) : <DefaultFields form={layer.form} />}
+              <Show when={!layer.render && layer.files}>
+                {(files) => <For each={files().specs}>{(spec) => <AttachmentField files={files()} spec={spec} />}</For>}
+              </Show>
               <button type="submit" hidden tabindex={-1} aria-hidden="true" />
             </form>
           );
@@ -260,6 +404,26 @@ export function createAction(options: ActionOptions): Action {
   const keyOf = (record?: { id?: string } | null) => record?.id ?? '';
   // The open form of each record (`new` for a create): its layer closes once it is saved.
   const closers = new Map<string, () => void>();
+  // A create's chosen files, attached to the new record after the create.
+  const [pending, setPending] = createSignal<Record<string, File[]>>({});
+  const attachPending = async (saved: Record<string, unknown> | undefined) => {
+    const files = untrack(pending);
+    setPending({});
+    const id = saved?.id;
+    if (typeof id !== 'string' && typeof id !== 'number') return;
+    let attached = false;
+    for (const [name, list] of Object.entries(files)) {
+      for (const file of list) {
+        try {
+          await pyro.companion.attach(options.resource, String(id), name, file);
+          attached = true;
+        } catch (error) {
+          toast({ decoration: 'danger', title: m('fileFailed', { name: file.name }), message: error instanceof Error ? error.message : m('actionFailed') });
+        }
+      }
+    }
+    if (attached) refreshResource(options.resource);
+  };
   const forms: FormFamily | null =
     options.fields && Object.keys(options.fields).length > 0
       ? createForm({
@@ -270,11 +434,15 @@ export function createAction(options: ActionOptions): Action {
           fields: options.fields,
           read: options.read,
           version: options.version,
+          prediction: options.prediction,
           clone: options.clone,
           draft: options.draft,
           key: options.key,
           name: options.name,
-          onDone: (_saved, id) => closers.get(id ?? 'new')?.(),
+          onDone: (saved, id) => {
+            closers.get(id ?? 'new')?.();
+            if (options.kind === 'create') void attachPending(saved);
+          },
         })
       : null;
 
@@ -308,7 +476,19 @@ export function createAction(options: ActionOptions): Action {
       setLayers((list) => list.filter((layer) => layer.id !== id));
       forms.drop(record);
     });
-    setLayers((list) => [...list, { id, title: options.title ?? options.action, form, render: options.render, open: options.open, close: () => void close() }]);
+    const files: LayerFiles | undefined =
+      options.attachments?.length && (options.kind === 'create' || options.kind === 'update')
+        ? {
+            resource: options.resource,
+            read: options.read,
+            specs: options.attachments,
+            recordId: options.kind === 'update' ? (record?.id ?? null) : null,
+            pending,
+            setPending: (name, chosen) => setPending((all) => ({ ...all, [name]: chosen })),
+          }
+        : undefined;
+    if (options.kind === 'create') setPending({});
+    setLayers((list) => [...list, { id, title: options.title ?? options.action, form, render: options.render, open: options.open, close: () => void close(), files }]);
   };
 
   const run = async (record?: { id?: string } | null, run: RunOptions = {}) => {
@@ -335,6 +515,21 @@ export function createAction(options: ActionOptions): Action {
           });
           done();
         }
+        return;
+      }
+      // An update or a destroy of a record: optimistic, with its version.
+      if ((options.kind === 'update' || options.kind === 'destroy') && record?.id !== undefined && record.id !== null) {
+        await runOnRecord(pyro, {
+          resource: options.resource,
+          rpc: options.rpc,
+          kind: options.kind,
+          id: String(record.id),
+          input: run.input,
+          prediction: options.prediction,
+          version: options.version,
+          read: options.read,
+          failed: m('actionNamedFailed', { action: options.title ?? options.action }),
+        });
         return;
       }
       const args: { input?: Record<string, unknown>; identity?: unknown; fields?: string[] } = {};

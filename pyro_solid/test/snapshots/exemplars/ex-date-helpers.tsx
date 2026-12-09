@@ -28,7 +28,9 @@ export function ExDateHelpers(props: ExDateHelpersProps): JSX.Element {
   return (
     <p {...rest} class={["pyro-ex-date-helpers", p.class]}>
       <span data-part="start">{fn.weekStart(p.day, p.weekStartsOn)}</span>
+      {" "}
       <span data-part="next">{nextMonth(p.day)}</span>
+      {" "}
       <span data-part="count">{String(monthDays(p.day))}</span>
     </p>
   );

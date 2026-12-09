@@ -24,9 +24,17 @@ defmodule Pyro.Components.CheckboxGroup do
     prop :value, {:list, :string}, default: [], doc: "The checked values; the caller's."
 
     prop :options,
-         {:list, {:map, [value: :string, label: :string, description: {:optional, :string}]}},
+         {:list,
+          {:map,
+           [
+             value: :string,
+             label: :string,
+             description: {:optional, :string},
+             count: {:optional, :integer}
+           ]}},
          default: [],
-         doc: "The options, in order: `value`, `label` and an optional `description`."
+         doc:
+           "The options, in order: `value`, `label`, an optional `description`, and an optional `count` (the records that the option finds, a facet count) shown after the label."
 
     prop :errors, {:list, :string}, default: [], doc: "The errors, which show under the boxes."
 
@@ -88,6 +96,7 @@ defmodule Pyro.Components.CheckboxGroup do
             <span :part="option_label">{option.label}</span>
             <span :if={option.description != nil} :part="option_description">{option.description}</span>
           </span>
+          <span :if={option.count != nil} :part="option_count">{format(option.count, :number)}</span>
         </label>
       </div>
       <p :if={Enum.empty?(options)} :part="empty">{msg(:empty)}</p>
@@ -144,6 +153,19 @@ defmodule Pyro.Components.CheckboxGroup do
 
     [part~="option-description"] {
       color: --color(neutral, contrast_muted);
+    }
+
+    /* A count of the option's records (a facet count), like FilterBar's. */
+    [part~="option-count"] {
+      min-inline-size: --space(5);
+      margin-inline-start: auto;
+      padding-inline: --space(1);
+      border-radius: --radius(small);
+      background-color: --color(neutral, subtle);
+      color: --color(neutral, contrast_muted);
+      font-size: --font-size(caption);
+      font-variant-numeric: tabular-nums;
+      text-align: center;
     }
 
     [part~="empty"] {

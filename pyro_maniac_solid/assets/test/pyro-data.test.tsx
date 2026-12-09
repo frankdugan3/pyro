@@ -3,9 +3,9 @@
 // components of `@pyro/solid`. The behaviour of the components themselves
 // (the keys, the focus, the reorder) is tested with the library.
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { cleanup, fireEvent, render } from './support/render';
+import { cleanup, fireEvent, render, text } from './support/render';
 import { createSignal, flush } from 'solid-js';
-import { dataComponents, movedColumns, reconcileById } from '../src/pyro/data';
+import { dataComponents, movedColumns } from '../src/pyro/data'
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const settle = async () => {
@@ -45,8 +45,8 @@ describe('the List adapter', () => {
     expect(ul.getAttribute('aria-label')).toBe('Hops');
     const lines = container.querySelectorAll('li[data-part="item"]');
     expect(lines.length).toBe(2);
-    expect(lines[0].querySelector('i')!.textContent).toBe('Citra');
-    expect(lines[0].querySelector('em')!.textContent).toBe('h1');
+    expect(text(lines[0].querySelector('i')!)).toBe('Citra');
+    expect(text(lines[0].querySelector('em')!)).toBe('h1');
     expect(lines[1].querySelector('[data-part="open"]')!.getAttribute('aria-label')).toBe('Mosaic');
     fireEvent.click(lines[1].querySelector('i')!);
     expect(onActivate).toHaveBeenCalledWith(ROWS[1]);
@@ -58,7 +58,7 @@ describe('the List adapter', () => {
 
     // The menu of the second line: choose Edit.
     const edit = lines[1].querySelector<HTMLElement>('[data-part="menu"] [role="menuitem"]')!;
-    expect(edit.textContent).toContain('Edit');
+    expect(text(edit)).toContain('Edit');
     fireEvent.click(edit);
     expect(onEdit).toHaveBeenCalledWith('h2');
     expect(onActivate).toHaveBeenCalledTimes(1);
@@ -90,38 +90,21 @@ describe('the List adapter', () => {
     const handle = container.querySelector<HTMLButtonElement>('li[data-id="h1"] [data-part="handle"]')!;
     expect(handle.getAttribute('aria-label')).toBe('Move h1');
     expect(handle.disabled).toBe(true);
-    expect(container.querySelector('[data-part="note"]')!.textContent).toContain('Sort by rank to reorder');
+    expect(text(container.querySelector('[data-part="note"]')!)).toContain('Sort by rank to reorder');
     fireEvent.click(container.querySelector('[data-part="note"] button')!);
     expect(onEnable).toHaveBeenCalled();
   });
 });
 
 describe('stable items', () => {
-  test('reconcileById keeps an unchanged item, and gives a changed one', () => {
-    const reconcile = reconcileById<{ id: string; selected: boolean; menu: { id: string }[]; data: { name: string } }>();
-    const first = reconcile([
-      { id: 'a', selected: false, menu: [{ id: 'edit' }], data: { name: 'A' } },
-      { id: 'b', selected: false, menu: [], data: { name: 'B' } },
-    ]);
-    const second = reconcile([
-      { id: 'a', selected: false, menu: [{ id: 'edit' }], data: { name: 'A' } },
-      { id: 'b', selected: true, menu: [], data: { name: 'B' } },
-      { id: 'c', selected: false, menu: [], data: { name: 'C' } },
-    ]);
-    expect(second[0]).toBe(first[0]);
-    expect(second[1]).not.toBe(first[1]);
-    expect(second[1].selected).toBe(true);
-    expect(second[2].id).toBe('c');
-  });
-
-  test('a change of the selection renders the slot of the changed item only', async () => {
+  test('a change of the selection renders no slot again', async () => {
     const [selected, setSelected] = createSignal(new Set<string>());
     const rendered: string[] = [];
     const rows = [
       { key: 'h1', name: 'Citra' },
       { key: 'h2', name: 'Mosaic' },
     ];
-    render(() => (
+    const { container } = render(() => (
       <dataComponents.List
         label="Hops"
         items={rows}
@@ -139,7 +122,35 @@ describe('stable items', () => {
     rendered.length = 0;
     setSelected(new Set(['h2']));
     await settle();
-    expect(rendered).toEqual(['h2']);
+    expect(rendered).toEqual([]);
+    expect(container.querySelector('li[data-id="h2"]')!.hasAttribute('data-selected')).toBe(true);
+  });
+
+  test('a record that changes (a new object with its id) updates its slot in place', async () => {
+    const [rows, setRows] = createSignal([
+      { key: 'h1', name: 'Citra' },
+      { key: 'h2', name: 'Mosaic' },
+    ]);
+    const { container } = render(() => (
+      <dataComponents.List
+        label="Hops"
+        items={rows()}
+        itemId={(r) => r.key}
+        itemLabel={(r) => r.name}
+        renderItem={(r) => <a href={`/hops/${r.key}`}>{r.name}</a>}
+      />
+    ));
+    await settle();
+    const link = container.querySelector<HTMLAnchorElement>('li[data-id="h2"] a')!;
+    link.focus();
+    setRows([
+      { key: 'h1', name: 'Citra' },
+      { key: 'h2', name: 'Mosaic (late)' },
+    ]);
+    await settle();
+    expect(container.querySelector('li[data-id="h2"] a')).toBe(link);
+    expect(link.textContent).toBe('Mosaic (late)');
+    expect(document.activeElement).toBe(link);
   });
 });
 
@@ -163,12 +174,12 @@ describe('the CardGrid adapter', () => {
       />
     ));
     await settle();
-    expect(container.querySelector('h2[data-part="heading"]')!.textContent).toBe('Recipes');
+    expect(text(container.querySelector('h2[data-part="heading"]')!)).toBe('Recipes');
     const cards = container.querySelectorAll('li[data-part="card"]');
     expect(cards.length).toBe(2);
-    expect(cards[0].querySelector('h3')!.textContent).toBe('Pale');
-    expect(container.querySelector('.body')!.textContent).toBe('Pale body');
-    expect(cards[1].querySelector('.meta')!.textContent).toBe('2');
+    expect(text(cards[0].querySelector('h3')!)).toBe('Pale');
+    expect(text(container.querySelector('.body')!)).toBe('Pale body');
+    expect(text(cards[1].querySelector('.meta')!)).toBe('2');
     fireEvent.click(container.querySelectorAll('.body')[1]);
     expect(onActivate).toHaveBeenCalledWith(rows[1]);
     expect(container.querySelector('li[data-id="2"] [data-part="handle"]')!.getAttribute('aria-label')).toBe('Move recipe 2');
@@ -186,7 +197,7 @@ describe('the CardGrid adapter', () => {
       />
     ));
     await settle();
-    expect(container.textContent).toContain('All 30 matching selected');
+    expect(text(container)).toContain('All 30 matching selected');
   });
 
   test('level sets the heading of the grid, and the cards are one level lower', async () => {
@@ -194,8 +205,8 @@ describe('the CardGrid adapter', () => {
       <dataComponents.CardGrid label="Batches" level={3} items={[{ id: 1 }]} itemId={(r) => String(r.id)} itemLabel={() => 'B-1'} renderCard={() => 'Body'} />
     ));
     await settle();
-    expect(container.querySelector('h3[data-part="heading"]')!.textContent).toBe('Batches');
-    expect(container.querySelector('li[data-part="card"] h4')!.textContent).toBe('B-1');
+    expect(text(container.querySelector('h3[data-part="heading"]')!)).toBe('Batches');
+    expect(text(container.querySelector('li[data-part="card"] h4')!)).toBe('B-1');
   });
 });
 
@@ -230,7 +241,7 @@ describe('the TreeView adapter', () => {
     expect(items[0].getAttribute('aria-setsize')).toBe('3');
     expect(items[1].getAttribute('aria-level')).toBe('2');
     expect(items[1].parentElement!.getAttribute('role')).toBe('group');
-    expect(items[0].querySelector('b')!.textContent).toBe('Cellar!');
+    expect(text(items[0].querySelector('b')!)).toBe('Cellar!');
   });
 
   test('onToggle, onActivate, onExpandSiblings, onLoadMore and the menu', async () => {
@@ -309,16 +320,16 @@ describe('the DataTable adapter', () => {
       />
     ));
     await settle();
-    expect(container.querySelector('caption')!.textContent).toBe('Batches');
+    expect(text(container.querySelector('caption')!)).toBe('Batches');
     const ths = Array.from(container.querySelectorAll<HTMLElement>('th[data-part="th"]'));
     expect(ths.map((t) => t.dataset.column)).toEqual(['code', 'style', 'volume']);
     // The header slot renders the contract's header element.
-    expect(ths[0].querySelector('[data-part="header"] b')!.textContent).toBe('Code');
-    expect(ths[1].querySelector('[data-part="header"]')!.textContent).toBe('Style');
+    expect(text(ths[0].querySelector('[data-part="header"] b')!)).toBe('Code');
+    expect(text(ths[1].querySelector('[data-part="header"]')!)).toBe('Style');
     expect(ths[0].getAttribute('aria-sort')).toBe('ascending');
     expect(ths[2].getAttribute('data-align')).toBe('end');
-    expect(container.querySelector('tr[data-id="B-1"] .c')!.textContent).toBe('B-1');
-    expect(container.querySelector('tr[data-id="B-1"] td[data-column="style"]')!.textContent).toBe('IPA');
+    expect(text(container.querySelector('tr[data-id="B-1"] .c')!)).toBe('B-1');
+    expect(text(container.querySelector('tr[data-id="B-1"] td[data-column="style"]')!)).toBe('IPA');
     fireEvent.click(container.querySelector('button[data-part="sort"]')!, { shiftKey: true });
     expect(onSort).toHaveBeenCalledWith('code', { multiple: true, toggleNil: false });
     fireEvent.click(container.querySelector('tr[data-id="B-2"] .c')!);
@@ -373,12 +384,12 @@ describe('the DataTable adapter', () => {
     ));
     await settle();
     const style = (code: string) => container.querySelector(`tr[data-id="${code}"] td[data-column="style"]`)!;
-    expect(style('B-1').textContent).not.toContain('IPA');
+    expect(text(style('B-1'))).not.toContain('IPA');
     fireEvent.click(style('B-1').querySelector('button')!);
     expect(onReveal).toHaveBeenCalledWith(batches[0], 'style');
     await settle();
-    expect(style('B-1').textContent).toContain('IPA');
-    expect(style('B-2').textContent).not.toContain('Stout');
+    expect(text(style('B-1'))).toContain('IPA');
+    expect(text(style('B-2'))).not.toContain('Stout');
   });
 
   test('a row expands into its details with onExpand', async () => {
@@ -403,7 +414,7 @@ describe('the DataTable adapter', () => {
     fireEvent.click(toggle);
     expect(onExpand).toHaveBeenCalledWith(batches[1], true);
     await settle();
-    expect(container.querySelector('tr[data-part="expansion"][data-for="B-2"] .details')!.textContent).toBe('Readings of B-2');
+    expect(text(container.querySelector('tr[data-part="expansion"][data-for="B-2"] .details')!)).toBe('Readings of B-2');
   });
 
   test('the selection: "select all matching" once the page is selected', async () => {
@@ -474,8 +485,8 @@ describe('the DataTable adapter', () => {
     expect(box.getAttribute('aria-label')).toBe('Select B-1');
     fireEvent.click(box);
     expect(onToggle).toHaveBeenCalledWith('B-1');
-    expect(container.querySelector('tr[data-id="B-2"] td[data-column="code"] .meta')!.textContent).toBe('B-2');
-    expect(container.querySelector('tr[data-id="B-1"] td[data-part="actions-cell"] .act')!.textContent).toBe('B-1');
+    expect(text(container.querySelector('tr[data-id="B-2"] td[data-column="code"] .meta')!)).toBe('B-2');
+    expect(text(container.querySelector('tr[data-id="B-1"] td[data-part="actions-cell"] .act')!)).toBe('B-1');
     fireEvent.dblClick(container.querySelector('tr[data-id="B-1"] td[data-column="style"]')!);
     expect(onEditCell).toHaveBeenCalledWith(batches[0], 'style');
   });

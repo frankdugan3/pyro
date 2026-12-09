@@ -24,6 +24,8 @@ defmodule Pyro.Components.Gantt do
           menu: {:optional, {:list, @entry}}
         ], open: true}
 
+  @user {:map, [id: :string, name: :string, initials: :string]}
+
   component :gantt do
     propagate [
       :color,
@@ -39,7 +41,9 @@ defmodule Pyro.Components.Gantt do
     description "A Gantt chart: a table of rows with a bar for each on a time axis."
 
     guide """
-    Each row has an id, a label, a start and an end (ISO dates), and may
+    Each row has an id, a label, a start and an end (ISO dates, or
+    date-times: a date-time with an offset shows in `time_zone`, one
+    without as written; its bar starts and ends at its times), and may
     have a progress (0 to 100), a decoration, a group and a menu. The
     columns of the table are `col` entries, as in DataTable: an id and a
     label, and their content renders a cell, which gets the row. Groups
@@ -53,12 +57,46 @@ defmodule Pyro.Components.Gantt do
     as an EmptyState with a button that adds a row. Rows without dates
     show without bars, on an axis from `today` when no row has a date.
 
-    A bar can move: a drag, or Shift and the arrow keys on it, sends `move`
-    with its new start and end; the bar stays marked pending until the
-    caller's rows come back. Enter or a click on a bar sends `activate`.
+    A bar moves by `step` minutes, an hour (60) by default: a drag, or
+    Shift and the arrow keys on it, sends `move` with its new start and
+    end; the bar stays marked pending until the caller's rows come back.
+    Enter or a click on a bar sends `activate`. A bar of dates moves by
+    whole days (a step below a day is a day). A bar of date-times moves
+    its start to a multiple of the step, counted in the local time of its
+    day (minutes since midnight in `time_zone`), and keeps its length: a
+    bar at 9:07 moved later by 15 minutes starts at 9:15, earlier at 9:00.
+    A step of whole days moves a date-time by whole days and keeps its
+    time of day. A drag moves the bar as far as the pointer moves since
+    it was grabbed, to the nearest whole days (a bar of dates, or a step
+    of whole days) or the multiple of the step nearest it.
+
+    A bar's start or end moves by a step too, to a multiple of the step: a
+    drag of its edge (the edge moves as far as the pointer), or Alt and the
+    arrow keys on it (with Shift for the start), sends `resize` with the
+    new start and end. A bar keeps at least one step (a bar of dates holds
+    its last day), or does not get shorter when it is shorter.
+
+    While a bar moves or resizes, a dashed ghost of it shows where it would
+    go, and a tip by it shows the start and the end that it would get: the
+    dates, and the times when the step is below a day, in the page's locale
+    and hour cycle, and in `time_zone`. A move by a key or a drop also
+    reads them out (a status), for assistive technology; the ghost is not
+    read. A bar's label stays at the start of the shown timeline while the
+    bar shows, so a bar that starts before the scrolled view keeps it.
+
+    With `presence` on, a drag of a bar or of its edge sends `pick_up`,
+    `drop_target` (the start and the end that the bar would get, none
+    where it stays) and `put_down`, and the chart shows other users'
+    drags: a bar in `moving` is dashed with the mover's initials (and
+    `moving_label`), and does not move until they drop it; where it would
+    go (`remote_drops`) shows as their dashed ghost.
     """
 
-    controller "gantt.ts", emits: [:move]
+    controller "gantt.ts",
+      emits: [:move, :resize, :pick_up, :put_down, :drop_target],
+      format: true
+
+    announce :status
 
     zoom_keys :zoom do
       items :bar
@@ -105,10 +143,40 @@ defmodule Pyro.Components.Gantt do
       doc:
         "The first day of the week, as `Date.day_of_week/1` (1 for Monday, 7 for Sunday): the week zoom marks it."
 
+    prop :time_zone, :string,
+      doc:
+        "The time zone of the rows' date-times, an IANA name; defaults to the page's (`Pyro.Locale`)."
+
+    prop :step, :integer,
+      default: 60,
+      doc:
+        "The minutes by which a bar moves or resizes (a drag, Shift or Alt and an arrow): an hour by default. A bar of date-times moves to a multiple of it in the local time of its day; a bar of dates moves by whole days (at least one)."
+
     prop :busy, :boolean,
       default: false,
       reflect?: true,
       doc: "When true, a bar shows that the rows load."
+
+    prop :presence, :boolean,
+      default: false,
+      doc:
+        "When true, the chart shows other users' drags (`moving`, `remote_drops`) and sends its own (`pick_up`, `drop_target`, `put_down`)."
+
+    prop :moving, {:list, {:map, [id: :string, user: @user]}},
+      default: [],
+      doc:
+        "The bars that other users drag now, each with the user (with `presence`): they do not move here until the drag ends."
+
+    prop :moving_label, :string,
+      text?: true,
+      doc:
+        "The text beside the mover's initials on a bar that another user drags, such as \"Moving\". Nil or empty: the initials only."
+
+    prop :remote_drops,
+         {:list, {:map, [id: :string, start: :string, end: :string, user: @user]}},
+         default: [],
+         doc:
+           "Where the bars that other users drag would go (with `presence`): their new start and end."
 
     slot :col,
       arg: @row,
@@ -130,7 +198,26 @@ defmodule Pyro.Components.Gantt do
 
     event :move,
       detail: [id: :string, start: :string, end: :string],
-      doc: "The user moved a bar to new days."
+      doc:
+        "The user moved a bar by steps (`step`): its new start and end, as its own were (a day or a date-time, in the same offset)."
+
+    event :resize,
+      detail: [id: :string, start: :string, end: :string],
+      doc:
+        "The user moved the start or the end of a bar by steps (`step`): the detail holds its new start and end (one of them changed)."
+
+    event :pick_up,
+      detail: [id: :string],
+      doc: "The user started to drag a bar or its edge (with `presence`)."
+
+    event :put_down,
+      detail: [id: :string],
+      doc: "The drag of the bar ended: a drop or a cancel (with `presence`)."
+
+    event :drop_target,
+      detail: [id: :string, start: {:optional, :string}, end: {:optional, :string}],
+      doc:
+        "The place of the dragged bar changed: the start and the end that it would get; none where it stays (with `presence`)."
 
     event :group_toggle, detail: [id: :string], doc: "The user opened or closed a group."
 
@@ -197,38 +284,95 @@ defmodule Pyro.Components.Gantt do
                  <:slot name="col" entry={c} arg={r}>{r.label}</:slot>
                </span>
                <span :part="track" role="cell">
-                 <button
+                 <span
                    :if={r.start != nil}
-                   :part="bar"
-                   type="button"
-                   data-id={r.id}
-                   data-start={r.start}
-                   data-end={r.end || r.start}
+                   :part="place"
                    style={"--_offset: " <>
-                     Integer.to_string(Pyro.Components.Timeline.days(start, r.start)) <>
+                     Integer.to_string(Pyro.Components.Timeline.days(start, local_day(r.start, time_zone))) <>
                      "; --_span: " <>
-                     Integer.to_string(Pyro.Components.Timeline.days(r.start, r.end || r.start) + 1)}
-                   data-decoration={r.decoration}
-                   data-short={short_bar(
-                     if(r.progress != nil,
-                       do: r.label <> " · " <> Integer.to_string(r.progress) <> "%",
-                       else: r.label
-                     ),
-                     Pyro.Components.Timeline.days(r.start, r.end || r.start) + 1,
-                     Pyro.Components.Timeline.day_px(zoom)
-                   ) and ""}
-                   :on-click={emit(:activate, id: r.id)}
-                   :keys="
-                     Shift+InlineEnd   -> controller(:later)    # Move a day later
-                     Shift+InlineStart -> controller(:earlier)  # Move a day earlier
-                   "
+                     Integer.to_string(
+                       Pyro.Components.Timeline.days(
+                         local_day(r.start, time_zone),
+                         local_day(r.end || r.start, time_zone)
+                       ) + if(grapheme_count(r.end || r.start) > 10, do: 0, else: 1)
+                     ) <>
+                     "; --_from: " <>
+                     Integer.to_string(local_minutes(r.start, time_zone)) <>
+                     "; --_to: " <> Integer.to_string(local_minutes(r.end || r.start, time_zone))}
                  >
-                   <span :part="bar_label">
-                     {if r.progress != nil,
-                       do: r.label <> " · " <> Integer.to_string(r.progress) <> "%",
-                       else: r.label}
+                   <button
+                     :part="bar"
+                     type="button"
+                     data-id={r.id}
+                     data-start={r.start}
+                     data-end={r.end || r.start}
+                     data-decoration={r.decoration}
+                     data-moving={presence and Enum.any?(moving, fn mv -> mv.id == r.id end) and ""}
+                     data-short={short_bar(
+                       if(r.progress != nil,
+                         do: r.label <> " · " <> Integer.to_string(r.progress) <> "%",
+                         else: r.label
+                       ),
+                       Pyro.Components.Timeline.days(
+                         local_day(r.start, time_zone),
+                         local_day(r.end || r.start, time_zone)
+                       ) + 1,
+                       Pyro.Components.Timeline.day_px(zoom)
+                     ) and ""}
+                     :on-click={emit(:activate, id: r.id)}
+                     :keys="
+                       Shift+InlineEnd       -> controller(:later)          # Move a step later
+                       Shift+InlineStart     -> controller(:earlier)        # Move a step earlier
+                       Alt+InlineEnd         -> controller(:end_later)      # End a step later
+                       Alt+InlineStart       -> controller(:end_earlier)    # End a step earlier
+                       Alt+Shift+InlineStart -> controller(:start_earlier)  # Start a step earlier
+                       Alt+Shift+InlineEnd   -> controller(:start_later)    # Start a step later
+                     "
+                   >
+                     <span :part="start_handle" aria-hidden="true"></span>
+                     <span :part="end_handle" aria-hidden="true"></span>
+                     <span
+                       :for={mv <- Enum.filter(moving, fn mv -> presence and mv.id == r.id end)}
+                       :key={mv.user.id}
+                       :part="mover"
+                       title={mv.user.name}
+                       aria-hidden="true"
+                     >
+                       <span :part="mover_initials">{mv.user.initials}</span>
+                       <span :if={moving_label != nil and moving_label != ""} :part="mover_label">
+                         {moving_label}
+                       </span>
+                     </span>
+                     <span :part="bar_label">
+                       {if r.progress != nil,
+                         do: r.label <> " · " <> Integer.to_string(r.progress) <> "%",
+                         else: r.label}
+                     </span>
+                   </button>
+                   <span :part="ghost" data-id={r.id} aria-hidden="true"></span>
+                   <span
+                     :for={rd <- Enum.filter(remote_drops, fn rd -> presence and rd.id == r.id end)}
+                     :key={rd.user.id}
+                     :part="remote_ghost"
+                     data-id={rd.id}
+                     title={rd.user.name}
+                     aria-hidden="true"
+                     style={"--_offset: " <>
+                       Integer.to_string(Pyro.Components.Timeline.days(start, local_day(rd.start, time_zone))) <>
+                       "; --_span: " <>
+                       Integer.to_string(
+                         Pyro.Components.Timeline.days(
+                           local_day(rd.start, time_zone),
+                           local_day(rd.end, time_zone)
+                         ) + if(grapheme_count(rd.end) > 10, do: 0, else: 1)
+                       ) <>
+                       "; --_from: " <>
+                       Integer.to_string(local_minutes(rd.start, time_zone)) <>
+                       "; --_to: " <> Integer.to_string(local_minutes(rd.end, time_zone)) <> ";"}
+                   >
+                     <span :part="remote_initials">{rd.user.initials}</span>
                    </span>
-                 </button>
+                 </span>
                </span>
                <span :if={not Enum.empty?(r.menu || [])} :part="row_menu" role="cell">
                  <Pyro.Components.Menu
@@ -255,7 +399,20 @@ defmodule Pyro.Components.Gantt do
              """,
              args: [lines: {:list, @row}, start: :string]
 
-    range :range, event: :range, period: :zoom
+    range :range do
+      event :range
+      period :zoom
+
+      presence :presence do
+        move :move
+        moving :moving
+        drops :remote_drops
+        pick_up :pick_up
+        put_down :put_down
+        drop_target :drop_target
+        label :moving_label
+      end
+    end
 
     template ~PYRO"""
     <section aria-label={label} aria-busy={busy}>
@@ -292,18 +449,21 @@ defmodule Pyro.Components.Gantt do
         :if={not Enum.empty?(rows) and
           span_of(
             range,
-            Enum.map(rows, fn r -> r.start || "" end),
-            Enum.map(rows, fn r -> r.end || r.start || "" end),
+            Enum.map(rows, fn r -> local_day(r.start || "", time_zone) end),
+            Enum.map(rows, fn r -> local_day(r.end || r.start || "", time_zone) end),
             today
           ).start != ""}
         :part="scroll"
         data-start={span_of(
           range,
-          Enum.map(rows, fn r -> r.start || "" end),
-          Enum.map(rows, fn r -> r.end || r.start || "" end),
+          Enum.map(rows, fn r -> local_day(r.start || "", time_zone) end),
+          Enum.map(rows, fn r -> local_day(r.end || r.start || "", time_zone) end),
           today
         ).start}
         data-px={Integer.to_string(Pyro.Components.Timeline.day_px(zoom))}
+        data-step={Integer.to_string(step)}
+        data-time-zone={time_zone}
+        data-presence={presence and ""}
         style={"--_px: " <>
           Integer.to_string(Pyro.Components.Timeline.day_px(zoom)) <>
           "; --_days: " <>
@@ -311,19 +471,20 @@ defmodule Pyro.Components.Gantt do
             Pyro.Components.Timeline.days(
               span_of(
                 range,
-                Enum.map(rows, fn r -> r.start || "" end),
-                Enum.map(rows, fn r -> r.end || r.start || "" end),
+                Enum.map(rows, fn r -> local_day(r.start || "", time_zone) end),
+                Enum.map(rows, fn r -> local_day(r.end || r.start || "", time_zone) end),
                 today
               ).start,
               span_of(
                 range,
-                Enum.map(rows, fn r -> r.start || "" end),
-                Enum.map(rows, fn r -> r.end || r.start || "" end),
+                Enum.map(rows, fn r -> local_day(r.start || "", time_zone) end),
+                Enum.map(rows, fn r -> local_day(r.end || r.start || "", time_zone) end),
                 today
               ).end
             ) + 1
           )}
         :on-pointerdown={controller(:pointer_down)}
+        :on-focusout={controller(:focus_out)}
       >
         <div :part="table" role="table" aria-label={label}>
           <div :part="head" role="row">
@@ -335,14 +496,14 @@ defmodule Pyro.Components.Gantt do
                   Pyro.Components.Timeline.ticks(
                     span_of(
                       range,
-                      Enum.map(rows, fn r -> r.start || "" end),
-                      Enum.map(rows, fn r -> r.end || r.start || "" end),
+                      Enum.map(rows, fn r -> local_day(r.start || "", time_zone) end),
+                      Enum.map(rows, fn r -> local_day(r.end || r.start || "", time_zone) end),
                       today
                     ).start,
                     span_of(
                       range,
-                      Enum.map(rows, fn r -> r.start || "" end),
-                      Enum.map(rows, fn r -> r.end || r.start || "" end),
+                      Enum.map(rows, fn r -> local_day(r.start || "", time_zone) end),
+                      Enum.map(rows, fn r -> local_day(r.end || r.start || "", time_zone) end),
                       today
                     ).end,
                     zoom,
@@ -384,13 +545,20 @@ defmodule Pyro.Components.Gantt do
               lines={Enum.filter(rows, fn r -> (r.group || "") == g.id end)}
               start={span_of(
                 range,
-                Enum.map(rows, fn r -> r.start || "" end),
-                Enum.map(rows, fn r -> r.end || r.start || "" end),
+                Enum.map(rows, fn r -> local_day(r.start || "", time_zone) end),
+                Enum.map(rows, fn r -> local_day(r.end || r.start || "", time_zone) end),
                 today
               ).start}
             />
           </div>
         </div>
+        <div :part="tip" popover="manual" aria-hidden="true"></div>
+        <p
+          :part="status"
+          data-moved={msg(:moved, name: "{name}", when: "{when}")}
+          data-resized={msg(:resized, name: "{name}", when: "{when}")}
+        >
+        </p>
       </div>
     </section>
     """
@@ -441,6 +609,9 @@ defmodule Pyro.Components.Gantt do
     [part~="scroll"] {
       --_px: 16;
       --_days: 1;
+      /* The width of the sticky row headers, which cover the timeline's
+         start. */
+      --_head: calc(--size(track_name) + 2 * --space(2));
       overflow-x: auto;
       scrollbar-width: thin;
       scrollbar-color: --color(neutral, accent) transparent;
@@ -482,7 +653,8 @@ defmodule Pyro.Components.Gantt do
       display: flex;
       flex: none;
       align-items: center;
-      inline-size: --size(track_name);
+      box-sizing: border-box;
+      inline-size: var(--_head);
       padding-inline: --space(2);
       background-color: --color(neutral, surface);
       white-space: nowrap;
@@ -543,15 +715,27 @@ defmodule Pyro.Components.Gantt do
       white-space: nowrap;
     }
 
-    [part~="bar"] {
+    /* The place of a row's bar, for the bar and its ghost (the template
+       sets it); no box of its own. */
+    [part~="place"] {
       --_offset: 0;
       --_span: 1;
+      --_from: 0;
+      --_to: 0;
+      display: contents;
+    }
+
+    /* A bar of dates spans its days; one of date-times starts and ends at
+       its minutes in the day (`--_from` and `--_to`). */
+    [part~="bar"] {
       position: absolute;
       inset-block: --space(1);
-      inset-inline-start: calc(var(--_offset) * var(--_px) * 1px);
-      inline-size: calc(max(1, var(--_span)) * var(--_px) * 1px);
+      inset-inline-start: calc((var(--_offset) + var(--_from) / 1440) * var(--_px) * 1px);
+      inline-size: max(--space(1), calc((var(--_span) + (var(--_to) - var(--_from)) / 1440) * var(--_px) * 1px));
       padding: 0 --space(1);
-      overflow: hidden;
+      /* Clip, not hidden: the bar is no scroll box, so its label sticks
+         in the chart's scroll. */
+      overflow: clip;
       border: 0;
       border-radius: --radius(small);
       outline: none;
@@ -569,8 +753,126 @@ defmodule Pyro.Components.Gantt do
       }
     }
 
-    [part~="bar"]:is([data-pending]) {
+    /* While a bar is dragged (`gantt.ts` sets its `data-dragging`), nothing
+       in the chart is selected; the controller also clears the page's
+       selection as the drag moves. */
+    [part~="scroll"]:has([data-dragging]) {
+      user-select: none;
+    }
+
+    [part~="bar"]:is([data-pending]), [part~="bar"]:is([data-dragging]) {
       opacity: 0.6;
+    }
+
+    /* Where a bar that moves or resizes would go: the bar's place, its
+       start and its end moved by `--_by-start` and `--_by-end` minutes
+       (`gantt.ts` sets them and `data-on`). */
+    [part~="ghost"] {
+      --_by-start: 0;
+      --_by-end: 0;
+      position: absolute;
+      inset-block: --space(1);
+      inset-inline-start: calc((var(--_offset) + (var(--_from) + var(--_by-start)) / 1440) * var(--_px) * 1px);
+      display: none;
+      box-sizing: border-box;
+      inline-size: max(--space(1), calc((var(--_span) + (var(--_to) + var(--_by-end) - var(--_from) - var(--_by-start)) / 1440) * var(--_px) * 1px));
+      border: dashed --border-width(strong) --color(primary, accent);
+      border-radius: --radius(small);
+      pointer-events: none;
+    }
+
+    [part~="ghost"]:is([data-on]) {
+      display: block;
+    }
+
+    /* Other users (`presence`): a bar that they drag is dashed, with their
+       initials at its end, and does not move here; their ghost shows where
+       it would go, in their color. */
+    [part~="bar"]:is([data-moving]) {
+      outline: dashed --border-width(control) --color(info, accent);
+      outline-offset: calc(-1 * --border-width(control));
+      cursor: not-allowed;
+    }
+
+    [part~="bar"]:is([data-moving]) [part~="start-handle"], [part~="bar"]:is([data-moving]) [part~="end-handle"] {
+      cursor: not-allowed;
+    }
+
+    [part~="mover"] {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-end: --space(1);
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      block-size: fit-content;
+      margin-block: auto;
+      border-radius: --radius(pill);
+      background-color: --color(info, subtle);
+      color: --color(info, contrast);
+      font-size: --font-size(caption);
+      font-weight: --font-weight(strong);
+      white-space: nowrap;
+    }
+
+    [part~="mover-initials"] {
+      padding-inline: --space(1);
+    }
+
+    [part~="mover-label"] {
+      padding-inline-end: --space(1);
+    }
+
+    [part~="remote-ghost"] {
+      position: absolute;
+      inset-block: --space(1);
+      inset-inline-start: calc((var(--_offset) + var(--_from) / 1440) * var(--_px) * 1px);
+      display: flex;
+      align-items: center;
+      box-sizing: border-box;
+      inline-size: max(--space(1), calc((var(--_span) + (var(--_to) - var(--_from)) / 1440) * var(--_px) * 1px));
+      border: dashed --border-width(strong) --color(info, accent);
+      border-radius: --radius(small);
+      pointer-events: none;
+    }
+
+    [part~="remote-initials"] {
+      padding-inline: --space(1);
+      border-radius: --radius(pill);
+      background-color: --color(info, subtle);
+      color: --color(info, contrast);
+      font-size: --font-size(caption);
+      font-weight: --font-weight(strong);
+    }
+
+    /* The edges of a bar: a drag moves its start or its end. */
+    [part~="start-handle"], [part~="end-handle"] {
+      position: absolute;
+      inset-block: 0;
+      z-index: 1;
+      inline-size: --space(2);
+      cursor: ew-resize;
+    }
+
+    [part~="start-handle"] {
+      inset-inline-start: 0;
+    }
+
+    [part~="end-handle"] {
+      inset-inline-end: 0;
+    }
+
+    /* A bar's label stays at the start of the shown timeline (after the
+       sticky row headers) while the bar shows, inside the bar; a label
+       longer than the bar ends with an ellipsis at the bar's end. */
+    [part~="bar-label"] {
+      position: sticky;
+      inset-inline-start: calc(var(--_head) + --space(1));
+      display: block;
+      inline-size: fit-content;
+      max-inline-size: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     /* A bar too short for its label: the label sits beside it. */
@@ -584,6 +886,8 @@ defmodule Pyro.Components.Gantt do
       inset-inline-start: calc(100% + --space(1));
       display: flex;
       align-items: center;
+      max-inline-size: none;
+      overflow: visible;
       color: --color(neutral, contrast);
       pointer-events: none;
     }
@@ -615,6 +919,38 @@ defmodule Pyro.Components.Gantt do
       align-items: center;
       background-color: --color(neutral, surface);
     }
+
+    /* The start and the end of a moving bar, in the top layer above the
+       pointer or the bar (`gantt.ts`). The status says them to assistive
+       technology. */
+    [part~="tip"] {
+      position: fixed;
+      inset: auto;
+      margin: 0;
+      padding: --space(1) --space(2);
+      border: 0;
+      border-radius: --radius(small);
+      background-color: --color(neutral, contrast);
+      color: --color(neutral, surface);
+      box-shadow: --shadow(floating);
+      font-size: --font-size(caption);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.3;
+      white-space: nowrap;
+      pointer-events: none;
+      translate: -50% calc(-100% - --space(2));
+    }
+
+    [part~="status"] {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
     """
 
     messages do
@@ -625,6 +961,12 @@ defmodule Pyro.Components.Gantt do
       message :dates, "Dates", doc: "The header of the bars."
       message :no_rows, "No rows", doc: "The title of the empty state of a chart without rows."
       message :actions, "Actions for {$name}", doc: "The accessible name of the menu of a row."
+
+      message :moved, "{$name}, {$when}. Moved.",
+        doc: "The status after a bar moves: its label, and its new start and end."
+
+      message :resized, "{$name}, {$when}. Resized.",
+        doc: "The status after a bar's start or end moves: its label, and its new start and end."
     end
 
     stories do
@@ -643,10 +985,114 @@ defmodule Pyro.Components.Gantt do
               ]
 
         slots col: [{[id: "name", label: "Step"], [{:arg, :label}]}]
-        handles [:activate, :move, :zoom]
+        handles [:activate, :move, :resize, :zoom]
         part :bar
         part :tick
         text :header, "Step"
+      end
+
+      # Other users drag: Ada drags Brew, which would go to Nov 9–10.
+      story :presence do
+        props label: "Production",
+              range: %{start: "2026-11-01", end: "2026-11-30"},
+              presence: true,
+              moving_label: "Moving",
+              moving: [%{id: "r1", user: %{id: "u1", name: "Ada", initials: "A"}}],
+              remote_drops: [
+                %{
+                  id: "r1",
+                  start: "2026-11-09",
+                  end: "2026-11-10",
+                  user: %{id: "u1", name: "Ada", initials: "A"}
+                }
+              ],
+              rows: [
+                %{id: "r1", label: "Brew", start: "2026-11-02", end: "2026-11-03"},
+                %{
+                  id: "r2",
+                  label: "Ferment",
+                  start: "2026-11-04",
+                  end: "2026-11-18",
+                  decoration: :info
+                }
+              ]
+
+        slots col: [{[id: "name", label: "Step"], [{:arg, :label}]}]
+        handles [:activate, :move, :resize, :pick_up, :put_down, :drop_target]
+        part :remote_ghost
+        text :mover_initials, "A"
+        text :mover_label, "Moving"
+        text :remote_initials, "A"
+      end
+
+      story :hours do
+        description "Bars of date-times that move and resize by an hour, the default `step`."
+
+        props label: "Brew day",
+              zoom: :day,
+              range: %{start: "2026-11-02", end: "2026-11-04"},
+              rows: [
+                %{
+                  id: "r1",
+                  label: "Mash",
+                  start: "2026-11-02T08:00:00",
+                  end: "2026-11-02T10:00:00"
+                },
+                %{
+                  id: "r2",
+                  label: "Boil",
+                  start: "2026-11-02T10:00:00",
+                  end: "2026-11-02T11:00:00",
+                  decoration: :info
+                }
+              ]
+
+        slots col: [{[id: "name", label: "Step"], [{:arg, :label}]}]
+        handles [:activate, :move, :resize]
+        part :bar
+        part :tip
+      end
+
+      story :quarter_hours do
+        description "A bar at 9:07 that moves by 15 minutes (`step: 15`): a move snaps its start to a quarter hour."
+
+        props label: "Brew day",
+              zoom: :day,
+              step: 15,
+              range: %{start: "2026-11-02", end: "2026-11-04"},
+              rows: [
+                %{
+                  id: "r1",
+                  label: "Mash",
+                  start: "2026-11-02T09:07:00",
+                  end: "2026-11-02T10:07:00"
+                }
+              ]
+
+        slots col: [{[id: "name", label: "Step"], [{:arg, :label}]}]
+        handles [:activate, :move, :resize]
+        part :bar
+      end
+
+      story :scrolled do
+        description "A long bar that starts before the scrolled view keeps its label at the start of the shown timeline."
+
+        props label: "Production",
+              zoom: :day,
+              range: %{start: "2026-11-01", end: "2026-12-31"},
+              rows: [
+                %{
+                  id: "r1",
+                  label: "Ferment and condition",
+                  start: "2026-11-01",
+                  end: "2026-12-10"
+                },
+                %{id: "r2", label: "Package", start: "2026-12-08", end: "2026-12-09"}
+              ]
+
+        slots col: [{[id: "name", label: "Step"], [{:arg, :label}]}]
+        handles [:activate, :move, :resize, :zoom]
+        part :bar_label
       end
 
       story :grouped do
@@ -722,6 +1168,152 @@ defmodule Pyro.Components.Gantt do
         focus part: :bar
         press "Shift+ArrowRight"
         emitted :move, id: "r1", start: "2026-11-03", end: "2026-11-04"
+        visible text: "Tue, Nov 3 – Wed, Nov 4"
+
+        attrs part: :ghost,
+              where: [data_id: "r1"],
+              data_on: true,
+              style: "--_by-start: 1440; --_by-end: 1440;"
+      end
+
+      # Ferment (Nov 4–18) spans 48 to 288 px of the 480 px axis: grabbed
+      # at its center (168 px), 272 px (17 days) later is 440 px.
+      behavior "a drag moves a bar as far as the pointer moves, and its ghost shows the new days" do
+        story :default
+        drag part: :bar, where: [data_id: "r2"], to: [part: :axis], at: {0.9167, 0.5}
+
+        attrs part: :ghost,
+              where: [data_id: "r2"],
+              data_on: true,
+              style: "--_by-start: 24480; --_by-end: 24480;"
+
+        attrs part: :bar, where: [data_id: "r2"], data_dragging: true
+
+        selection ""
+        visible text: "Sat, Nov 21 – Sat, Dec 5"
+        drop part: :axis, at: {0.9167, 0.5}
+        emitted :move, id: "r2", start: "2026-11-21", end: "2026-12-05"
+        selection ""
+        attrs part: :bar, where: [data_id: "r2"], data_dragging: nil
+        attrs part: :ghost, where: [data_id: "r2"], data_on: nil
+      end
+
+      behavior "another user's drag shows the bar dashed and their ghost where it would go" do
+        story :presence
+        attrs part: :bar, where: [data_id: "r1"], data_moving: true
+        attrs part: :bar, where: [data_id: "r2"], data_moving: nil
+
+        attrs part: :remote_ghost,
+              where: [data_id: "r1"],
+              style: "--_offset: 8; --_span: 2; --_from: 0; --_to: 0;"
+      end
+
+      behavior "a bar that another user drags does not move, by a key or a drag" do
+        story :presence
+        focus part: :bar, where: [data_id: "r1"]
+        press "Shift+ArrowRight"
+        not_emitted :move
+        press "Alt+ArrowRight"
+        not_emitted :resize
+        drag part: :bar, where: [data_id: "r1"], to: [part: :axis], at: {0.5, 0.5}
+        not_emitted :pick_up
+        attrs part: :ghost, where: [data_id: "r1"], data_on: nil
+        drop part: :axis, at: {0.5, 0.5}
+        not_emitted :move
+      end
+
+      behavior "a drag sends pick_up, the place it would go and put_down" do
+        story :presence
+        drag part: :bar, where: [data_id: "r2"], to: [part: :axis], at: {0.9167, 0.5}
+        emitted :pick_up, id: "r2"
+        emitted :drop_target, id: "r2", start: "2026-11-21", end: "2026-12-05"
+        drop part: :axis, at: {0.9167, 0.5}
+        emitted :put_down, id: "r2"
+        emitted :move, id: "r2", start: "2026-11-21", end: "2026-12-05"
+      end
+
+      behavior "a drag of a bar's end shows the resized bar's ghost" do
+        story :default
+        drag part: :end_handle, to: [part: :axis], at: {0.125, 0.5}
+
+        attrs part: :ghost,
+              where: [data_id: "r1"],
+              data_on: true,
+              style: "--_by-start: 0; --_by-end: 1440;"
+
+        drop part: :axis, at: {0.125, 0.5}
+        emitted :resize, id: "r1", start: "2026-11-02", end: "2026-11-04"
+      end
+
+      behavior "the label of a bar that starts before the scrolled view stays in view" do
+        story :scrolled
+        focus text: "Package"
+        in_view part: :bar_label
+      end
+
+      behavior "the tip of a key move hides when the focus leaves the bar" do
+        story :default
+        focus part: :bar
+        press "Shift+ArrowRight"
+        visible part: :tip
+        focus text: "Days"
+        not_visible part: :tip
+      end
+
+      behavior "by default, Shift and an arrow move a bar of date-times by an hour" do
+        story :hours
+        focus part: :bar
+        press "Shift+ArrowRight"
+        emitted :move, id: "r1", start: "2026-11-02T09:00:00", end: "2026-11-02T11:00:00"
+        visible text: "Mon, Nov 2, 9:00 – 11:00 AM"
+      end
+
+      behavior "a key move snaps the start to a multiple of the step and keeps the length" do
+        story :quarter_hours
+        focus part: :bar
+        press "Shift+ArrowRight"
+        emitted :move, id: "r1", start: "2026-11-02T09:15:00", end: "2026-11-02T10:15:00"
+        visible text: "Mon, Nov 2, 9:15 – 10:15 AM"
+        press "Shift+ArrowLeft"
+        emitted :move, id: "r1", start: "2026-11-02T09:00:00", end: "2026-11-02T10:00:00"
+        visible text: "Mon, Nov 2, 9:00 – 10:00 AM"
+      end
+
+      behavior "a key resize snaps the moved edge to a multiple of the step" do
+        story :quarter_hours
+        focus part: :bar
+        press "Alt+ArrowRight"
+        emitted :resize, id: "r1", start: "2026-11-02T09:07:00", end: "2026-11-02T10:15:00"
+        press "Alt+Shift+ArrowLeft"
+        emitted :resize, id: "r1", start: "2026-11-02T09:00:00", end: "2026-11-02T10:07:00"
+      end
+
+      behavior "by default, Alt and an arrow move an end by an hour, and a bar keeps an hour" do
+        story :hours
+        focus part: :bar
+        press "Alt+ArrowLeft"
+        emitted :resize, id: "r1", start: "2026-11-02T08:00:00", end: "2026-11-02T09:00:00"
+        press "ArrowDown"
+        press "Alt+ArrowLeft"
+        not_emitted :resize
+        press "Alt+ArrowRight"
+        emitted :resize, id: "r2", start: "2026-11-02T10:00:00", end: "2026-11-02T12:00:00"
+      end
+
+      behavior "Alt and an arrow move the end of a bar, with Shift its start" do
+        story :default
+        focus part: :bar
+        press "Alt+ArrowRight"
+        emitted :resize, id: "r1", start: "2026-11-02", end: "2026-11-04"
+        press "Alt+Shift+ArrowLeft"
+        emitted :resize, id: "r1", start: "2026-11-01", end: "2026-11-03"
+      end
+
+      behavior "a bar keeps at least one day" do
+        story :default
+        focus part: :bar
+        press "Alt+Shift+ArrowRight"
+        emitted :resize, id: "r1", start: "2026-11-03", end: "2026-11-03"
       end
 
       behavior "a bar too short for its label shows the label beside it" do

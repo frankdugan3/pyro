@@ -109,14 +109,6 @@ defmodule BreweryWeb.Router do
       live_dashboard "/dashboard", metrics: BreweryWeb.Telemetry
       forward "/mailbox", Plug.Swoosh.MailboxPreview
     end
-
-    # The server of the navigation editor: a move rewrites
-    # lib/brewery_web/navigation.ex.
-    scope "/dev" do
-      pipe_through :rpc
-
-      forward "/navigation_editor", PyroManiac.Solid.NavigationEditor, otp_app: :brewery
-    end
   end
 
   # The Solid interface: every other page is the single-page app.

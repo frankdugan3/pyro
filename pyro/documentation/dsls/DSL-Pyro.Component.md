@@ -62,6 +62,8 @@ The contract and template of a component.
      * focus
      * click
      * hover
+     * drag
+     * drop
      * wait
      * press
      * focused
@@ -74,6 +76,8 @@ The contract and template of a component.
      * closed
      * visible
      * not_visible
+     * in_view
+     * selection
  * [prop](#component-prop)
  * [collection](#component-collection)
  * [event](#component-event)
@@ -83,10 +87,13 @@ The contract and template of a component.
    * arg
  * [state](#component-state)
  * [action](#component-action)
+   * arg
    * set
    * emit
    * focus
    * select
+   * set_value
+   * set_checked
    * reset
    * guard
  * [controller](#component-controller)
@@ -100,6 +107,7 @@ The contract and template of a component.
  * [popover](#component-popover)
  * [disclosure](#component-disclosure)
  * [keep_focus](#component-keep_focus)
+ * [focus_on_mount](#component-focus_on_mount)
  * [zoom_keys](#component-zoom_keys)
  * [scroll_range](#component-scroll_range)
  * [zoned](#component-zoned)
@@ -108,6 +116,7 @@ The contract and template of a component.
  * [navigation](#component-navigation)
  * [lanes](#component-lanes)
  * [range](#component-range)
+   * presence
  * [measure](#component-measure)
  * [describe](#component-describe)
  * [announce](#component-announce)
@@ -345,9 +354,9 @@ end
 | [`time_zone`](#component-stories-story-time_zone){: #component-stories-story-time_zone } | `String.t` |  | The time zone of the page (`Pyro.Locale`), an IANA name such as `"Europe/Berlin"`. `"Etc/UTC"` when not set. |
 | [`handles`](#component-stories-story-handles){: #component-stories-story-handles } | `list(atom \| {atom, {atom, atom} \| {atom, atom, atom}})` | `[]` | The events that it handles, for `handled?/1`, such as `[:dismiss]`. `select: {:selected, :id}` also applies the event to a prop, as a caller of a controlled component does: the detail's `id` becomes `selected`. `remove: {:drop, :attachment, :id}` drops the slot entry whose `value` is the detail's `id`, as a caller that removes the entry does. |
 | [`dir`](#component-stories-story-dir){: #component-stories-story-dir } | `"ltr" \| "rtl"` |  | The text direction of the page, such as `"rtl"`. Left to right when not set. |
-| [`frame`](#component-stories-story-frame){: #component-stories-story-frame } | `String.t` |  | The element that Studio renders around the component, for a member whose root must sit in a parent: `"ul"`, `"ol"` or `"menu"`, around an `<li>` root. The previews, the conformance checks, axe and the behavior specs see the component in it. No frame when not set. |
+| [`frame`](#component-stories-story-frame){: #component-stories-story-frame } | `String.t` |  | The element that Studio renders around the component, for a member whose root must sit in a parent: `"ul"`, `"ol"` or `"menu"`, around an `<li>` root, or `"listbox"` (a `<div role="listbox">`) around an option. The previews, the conformance checks, axe and the behavior specs see the component in it. No frame when not set. |
 | [`props`](#component-stories-story-props){: #component-stories-story-props } | `keyword` | `[]` | Prop values. |
-| [`slots`](#component-stories-story-slots){: #component-stories-story-slots } | `keyword` | `[]` | Slot content: a string, `{:lorem, words}`, or a list of strings and components (`{Module, props}` or `{Module, props, slots}`). In a slot with an argument, `{:arg, :field}` (or `{:arg, [:path, :to]}`) reads it, as text or as a prop. |
+| [`slots`](#component-stories-story-slots){: #component-stories-story-slots } | `keyword` | `[]` | Slot content: a string, `{:lorem, words}`, or a list of strings and components (`{Module, props}`, `{Module, props, slots}`, or `{Module, props, slots, handles: [:run]}` for a component whose events the story handles, for its `handled?/1`). In a slot with an argument, `{:arg, :field}` (or `{:arg, [:path, :to]}`) reads it, as text or as a prop. |
 
 
 ### component.stories.story.root
@@ -593,6 +602,8 @@ Expectations for inputs that are not worth a story, and behavior specs.
    * focus
    * click
    * hover
+   * drag
+   * drop
    * wait
    * press
    * focused
@@ -605,6 +616,8 @@ Expectations for inputs that are not worth a story, and behavior specs.
    * closed
    * visible
    * not_visible
+   * in_view
+   * selection
 
 
 
@@ -865,6 +878,8 @@ Chromium in every target (`mix test --include browser` in Studio).
  * [focus](#component-conformance-behavior-focus)
  * [click](#component-conformance-behavior-click)
  * [hover](#component-conformance-behavior-hover)
+ * [drag](#component-conformance-behavior-drag)
+ * [drop](#component-conformance-behavior-drop)
  * [wait](#component-conformance-behavior-wait)
  * [press](#component-conformance-behavior-press)
  * [focused](#component-conformance-behavior-focused)
@@ -877,6 +892,8 @@ Chromium in every target (`mix test --include browser` in Studio).
  * [closed](#component-conformance-behavior-closed)
  * [visible](#component-conformance-behavior-visible)
  * [not_visible](#component-conformance-behavior-not_visible)
+ * [in_view](#component-conformance-behavior-in_view)
+ * [selection](#component-conformance-behavior-selection)
 
 
 ### Examples
@@ -927,7 +944,7 @@ focus tab: "overview"
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`target`](#component-conformance-behavior-focus-target){: #component-conformance-behavior-focus-target .spark-required} | `keyword` |  | The element: `part: :toggle`, `root: true`, `text: "Edit"` (the innermost element with the text), a family member by its value, such as `tab: "batches"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, "saved"}`, alone (its root) or with its `part:`. |
+| [`target`](#component-conformance-behavior-focus-target){: #component-conformance-behavior-focus-target .spark-required} | `keyword` |  | The element: `part: :toggle` (the first such part, or with `where: [data_day: "2026-11-12"]` the first with these attributes), `root: true`, `text: "Edit"` (the innermost element with the text), `label: "Next"` (by its `aria-label`), a family member by its value, such as `tab: "batches"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, "saved"}`, alone (its root) or with its `part:`. |
 
 
 
@@ -960,7 +977,7 @@ click part: :panel, outside: true
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`target`](#component-conformance-behavior-click-target){: #component-conformance-behavior-click-target .spark-required} | `keyword` |  | The element: `part: :toggle`, `root: true`, `text: "Edit"` (the innermost element with the text), a family member by its value, such as `tab: "batches"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, "saved"}`, alone (its root) or with its `part:`. |
+| [`target`](#component-conformance-behavior-click-target){: #component-conformance-behavior-click-target .spark-required} | `keyword` |  | The element: `part: :toggle` (the first such part, or with `where: [data_day: "2026-11-12"]` the first with these attributes), `root: true`, `text: "Edit"` (the innermost element with the text), `label: "Next"` (by its `aria-label`), a family member by its value, such as `tab: "batches"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, "saved"}`, alone (its root) or with its `part:`. |
 
 
 
@@ -989,7 +1006,81 @@ hover in: {Pyro.Components.Toast, "saved"}
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`target`](#component-conformance-behavior-hover-target){: #component-conformance-behavior-hover-target .spark-required} | `keyword` |  | The element: `part: :toggle`, `root: true`, `text: "Edit"` (the innermost element with the text), a family member by its value, such as `tab: "batches"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, "saved"}`, alone (its root) or with its `part:`. |
+| [`target`](#component-conformance-behavior-hover-target){: #component-conformance-behavior-hover-target .spark-required} | `keyword` |  | The element: `part: :toggle` (the first such part, or with `where: [data_day: "2026-11-12"]` the first with these attributes), `root: true`, `text: "Edit"` (the innermost element with the text), `label: "Next"` (by its `aria-label`), a family member by its value, such as `tab: "batches"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, "saved"}`, alone (its root) or with its `part:`. |
+
+
+
+
+
+
+
+### component.conformance.behavior.drag
+```elixir
+drag target
+```
+
+
+Presses the mouse on an element and moves it, in small steps, to the
+element `to:` (its center, or the point `at: {x, y}` of it, as
+fractions of its width and height), and keeps the button down: the
+next steps see the drag, such as the place it would drop. `drop` ends
+it.
+
+
+
+
+### Examples
+```
+drag text: "Mash in", to: [label: "November 19, 2026, no events"]
+```
+
+```
+drag part: :event, to: [part: :hours], at: {0.5, 0.25}
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`target`](#component-conformance-behavior-drag-target){: #component-conformance-behavior-drag-target .spark-required} | `keyword` |  | The element, then `to:` (an element) and maybe `at:`. |
+
+
+
+
+
+
+
+### component.conformance.behavior.drop
+```elixir
+drop target
+```
+
+
+Moves the mouse of a `drag` to an element (its center, or the point
+`at: {x, y}` of it, as fractions of its width and height) and releases
+the button there.
+
+
+
+
+### Examples
+```
+drop label: "November 19, 2026, no events"
+```
+
+```
+drop part: :hours, at: {0.5, 0.25}
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`target`](#component-conformance-behavior-drop-target){: #component-conformance-behavior-drop-target .spark-required} | `keyword` |  | The element, then maybe `at:`. |
 
 
 
@@ -1076,7 +1167,7 @@ focused tab: "batches"
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`target`](#component-conformance-behavior-focused-target){: #component-conformance-behavior-focused-target .spark-required} | `keyword` |  | The element: `part: :toggle`, `root: true`, `text: "Edit"` (the innermost element with the text), a family member by its value, such as `tab: "batches"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, "saved"}`, alone (its root) or with its `part:`. |
+| [`target`](#component-conformance-behavior-focused-target){: #component-conformance-behavior-focused-target .spark-required} | `keyword` |  | The element: `part: :toggle` (the first such part, or with `where: [data_day: "2026-11-12"]` the first with these attributes), `root: true`, `text: "Edit"` (the innermost element with the text), `label: "Next"` (by its `aria-label`), a family member by its value, such as `tab: "batches"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, "saved"}`, alone (its root) or with its `part:`. |
 
 
 
@@ -1260,7 +1351,7 @@ open text: "Batches"
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`target`](#component-conformance-behavior-open-target){: #component-conformance-behavior-open-target .spark-required} | `keyword` |  | The element: `part: :toggle`, `root: true`, `text: "Edit"` (the innermost element with the text), a family member by its value, such as `tab: "batches"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, "saved"}`, alone (its root) or with its `part:`. |
+| [`target`](#component-conformance-behavior-open-target){: #component-conformance-behavior-open-target .spark-required} | `keyword` |  | The element: `part: :toggle` (the first such part, or with `where: [data_day: "2026-11-12"]` the first with these attributes), `root: true`, `text: "Edit"` (the innermost element with the text), `label: "Next"` (by its `aria-label`), a family member by its value, such as `tab: "batches"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, "saved"}`, alone (its root) or with its `part:`. |
 
 
 
@@ -1289,7 +1380,7 @@ closed text: "Batches"
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`target`](#component-conformance-behavior-closed-target){: #component-conformance-behavior-closed-target .spark-required} | `keyword` |  | The element: `part: :toggle`, `root: true`, `text: "Edit"` (the innermost element with the text), a family member by its value, such as `tab: "batches"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, "saved"}`, alone (its root) or with its `part:`. |
+| [`target`](#component-conformance-behavior-closed-target){: #component-conformance-behavior-closed-target .spark-required} | `keyword` |  | The element: `part: :toggle` (the first such part, or with `where: [data_day: "2026-11-12"]` the first with these attributes), `root: true`, `text: "Edit"` (the innermost element with the text), `label: "Next"` (by its `aria-label`), a family member by its value, such as `tab: "batches"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, "saved"}`, alone (its root) or with its `part:`. |
 
 
 
@@ -1318,7 +1409,7 @@ visible part: :back
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`target`](#component-conformance-behavior-visible-target){: #component-conformance-behavior-visible-target .spark-required} | `keyword` |  | The element: `part: :toggle`, `root: true`, `text: "Edit"` (the innermost element with the text), a family member by its value, such as `tab: "batches"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, "saved"}`, alone (its root) or with its `part:`. |
+| [`target`](#component-conformance-behavior-visible-target){: #component-conformance-behavior-visible-target .spark-required} | `keyword` |  | The element: `part: :toggle` (the first such part, or with `where: [data_day: "2026-11-12"]` the first with these attributes), `root: true`, `text: "Edit"` (the innermost element with the text), `label: "Next"` (by its `aria-label`), a family member by its value, such as `tab: "batches"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, "saved"}`, alone (its root) or with its `part:`. |
 
 
 
@@ -1347,7 +1438,65 @@ not_visible part: :close
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`target`](#component-conformance-behavior-not_visible-target){: #component-conformance-behavior-not_visible-target .spark-required} | `keyword` |  | The element: `part: :toggle`, `root: true`, `text: "Edit"` (the innermost element with the text), a family member by its value, such as `tab: "batches"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, "saved"}`, alone (its root) or with its `part:`. |
+| [`target`](#component-conformance-behavior-not_visible-target){: #component-conformance-behavior-not_visible-target .spark-required} | `keyword` |  | The element: `part: :toggle` (the first such part, or with `where: [data_day: "2026-11-12"]` the first with these attributes), `root: true`, `text: "Edit"` (the innermost element with the text), `label: "Next"` (by its `aria-label`), a family member by its value, such as `tab: "batches"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, "saved"}`, alone (its root) or with its `part:`. |
+
+
+
+
+
+
+
+### component.conformance.behavior.in_view
+```elixir
+in_view target
+```
+
+
+The element is on the screen and on top: its center and the start of it (in the writing direction) are in the viewport, not clipped by a box around it and not covered, such as by a sticky header.
+
+
+
+### Examples
+```
+in_view part: :bar_label
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`target`](#component-conformance-behavior-in_view-target){: #component-conformance-behavior-in_view-target .spark-required} | `keyword` |  | The element: `part: :toggle` (the first such part, or with `where: [data_day: "2026-11-12"]` the first with these attributes), `root: true`, `text: "Edit"` (the innermost element with the text), `label: "Next"` (by its `aria-label`), a family member by its value, such as `tab: "batches"` (the member slot `:tab`), or a slotted component by its value, `in: {Pyro.Components.Toast, "saved"}`, alone (its root) or with its `part:`. |
+
+
+
+
+
+
+
+### component.conformance.behavior.selection
+```elixir
+selection key
+```
+
+
+The page's selected text is this, such as `""` (nothing selected) during or after a drag.
+
+
+
+### Examples
+```
+selection ""
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`key`](#component-conformance-behavior-selection-key){: #component-conformance-behavior-selection-key .spark-required} | `String.t` |  | The selected text. |
 
 
 
@@ -1714,6 +1863,7 @@ state :own_open, :boolean, default: true, doc: "Whether the content shows."
 |------|------|---------|------|
 | [`default`](#component-state-default){: #component-state-default .spark-required} | `any` |  | Its value before any action. |
 | [`server?`](#component-state-server?){: #component-state-server? } | `boolean` | `false` | Kept on the server by LiveView. |
+| [`reset_on`](#component-state-reset_on){: #component-state-reset_on } | `list(atom)` | `[]` | Props whose change sets the state back to its default, such as `[:field]` for a mode of the chosen field. |
 | [`doc`](#component-state-doc){: #component-state-doc } | `String.t` |  | What the state is. |
 
 
@@ -1728,8 +1878,10 @@ action name
 
 
 What an event of the template does to the state: `set`, `emit`,
-`focus`, `select`, `reset` and `guard` steps, in order. A step reads
-the values that the steps before it set.
+`focus`, `select`, `set_value`, `set_checked`, `reset` and `guard`
+steps, in order. A step reads the values that the steps before it set.
+An action may take values (`arg :id, :string`), which the call gives:
+`:on-click={manage(preset.id)}`, `:keys="Enter -> rename(preset.id)"`.
 
 An expression of a step may
 read the value of an `<input>` part (`value_of(:name_input)`) or
@@ -1740,10 +1892,13 @@ form's own submit. `focus` and `select` run once the state shows.
 
 
 ### Nested DSLs
+ * [arg](#component-action-arg)
  * [set](#component-action-set)
  * [emit](#component-action-emit)
  * [focus](#component-action-focus)
  * [select](#component-action-select)
+ * [set_value](#component-action-set_value)
+ * [set_checked](#component-action-set_checked)
  * [reset](#component-action-reset)
  * [guard](#component-action-guard)
 
@@ -1778,6 +1933,38 @@ end
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`doc`](#component-action-doc){: #component-action-doc } | `String.t` |  | What the action does. |
+
+
+### component.action.arg
+```elixir
+arg name, type
+```
+
+
+A value that the action takes, in the order of the call
+(`:on-click={manage(preset.id)}`). Its steps read it by its name.
+
+
+
+
+### Examples
+```
+arg :id, :string
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#component-action-arg-name){: #component-action-arg-name .spark-required} | `atom` |  | The argument's name, in snake_case. |
+| [`type`](#component-action-arg-type){: #component-action-arg-type .spark-required} | `any` |  | Its type. |
+
+
+
+
+
 
 
 ### component.action.set
@@ -1842,11 +2029,16 @@ emit :toggle, open: own_open
 
 ### component.action.focus
 ```elixir
-focus part
+focus part, key \\ nil
 ```
 
 
-Moves the focus to a part, once the action's state shows.
+Moves the focus to a part once the action's state shows. A list of
+parts takes the first that renders and is not hidden. When none is
+there yet (an element that the caller's next render makes, such as a
+new row), the focus moves once that render shows it. A later `focus`
+of the action replaces an earlier one.
+
 
 
 
@@ -1855,14 +2047,32 @@ Moves the focus to a part, once the action's state shows.
 focus :add_input
 ```
 
+```
+focus :apply, id
+```
+
+```
+focus [:save_open, :apply, :trigger]
+```
+
+```
+focus :value_input, first: true, when: problem == :value
+```
+
 
 
 ### Arguments
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`part`](#component-action-focus-part){: #component-action-focus-part .spark-required} | `atom` |  | The part, an element of the template. |
+| [`part`](#component-action-focus-part){: #component-action-focus-part .spark-required} | `atom \| list(atom)` |  | The part, or a list of parts to try in order. |
+| [`key`](#component-action-focus-key){: #component-action-focus-key } | `any` |  | The key of one element of the part, which has `data-key={...}` (a part in a loop), such as `preset.id`. |
+### Options
 
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`first`](#component-action-focus-first){: #component-action-focus-first } | `boolean` | `false` | Focuses the first control inside the part (an input, a select, a textarea or a button), such as a nested component's. |
+| [`when`](#component-action-focus-when){: #component-action-focus-when } | `any` |  | A boolean expression: the step runs only when it is true, such as `problem == :field`. |
 
 
 
@@ -1871,7 +2081,7 @@ focus :add_input
 
 ### component.action.select
 ```elixir
-select part
+select part, key \\ nil
 ```
 
 
@@ -1884,6 +2094,10 @@ Moves the focus to a text input part and selects its text, once the state shows.
 select :name_input
 ```
 
+```
+select :rename_input, id
+```
+
 
 
 ### Arguments
@@ -1891,7 +2105,84 @@ select :name_input
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`part`](#component-action-select-part){: #component-action-select-part .spark-required} | `atom` |  | The part, an `<input>`. |
+| [`key`](#component-action-select-key){: #component-action-select-key } | `any` |  | The key of one element of the part, which has `data-key={...}` (a part in a loop), such as `preset.id`. |
 
+
+
+
+
+
+
+### component.action.set_value
+```elixir
+set_value part, value
+```
+
+
+Sets the value of an `<input>` part and fires its `input` event, so
+its own handlers run (a filter of the options, a cleared problem).
+
+
+
+
+### Examples
+```
+set_value :search, ""
+```
+
+```
+set_value :rename_input, name, key: id
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`part`](#component-action-set_value-part){: #component-action-set_value-part .spark-required} | `atom` |  | The part, an `<input>`. |
+| [`value`](#component-action-set_value-value){: #component-action-set_value-value .spark-required} | `any` |  | The new value, a string expression. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`key`](#component-action-set_value-key){: #component-action-set_value-key } | `any` |  | The key of one element of the part, which has `data-key={...}` (a part in a loop), such as `preset.id`. |
+
+
+
+
+
+
+### component.action.set_checked
+```elixir
+set_checked part, value
+```
+
+
+Checks or unchecks a checkbox part and fires its `input` and `change`
+events. A part that does not render is left alone.
+
+
+
+
+### Examples
+```
+set_checked :interactive_input, true
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`part`](#component-action-set_checked-part){: #component-action-set_checked-part .spark-required} | `atom` |  | The part, a checkbox `<input>`. |
+| [`value`](#component-action-set_checked-value){: #component-action-set_checked-value .spark-required} | `any` |  | Whether it is checked, a boolean expression. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`key`](#component-action-set_checked-key){: #component-action-set_checked-key } | `any` |  | The key of one element of the part, which has `data-key={...}` (a part in a loop), such as `preset.id`. |
 
 
 
@@ -1973,7 +2264,10 @@ runs after the first paint and after each change of the `props` it
 names. A controller with `props:` or `emits:` gets a context, `{ props,
 emit, js }`, as the last value that each function takes. One without
 them gets `{ js }` when it imports its type (`import type { Context } from
-"./<name>.context"`). Solid imports
+"./<name>.context"`). With `format: true`, the context also has
+`format`, the page's formats (its locale, time zone and hour cycle):
+Solid's `useFormat()`, and in LiveView what the server writes on the
+root (`data-format`). Solid imports
 the module; LiveView runs it in the component's colocated hook.
 
 
@@ -1982,6 +2276,10 @@ the module; LiveView runs it in the component's colocated hook.
 ### Examples
 ```
 controller "popover.ts", props: [:open], emits: [:close]
+```
+
+```
+controller "gantt.ts", emits: [:move], format: true
 ```
 
 
@@ -1997,6 +2295,7 @@ controller "popover.ts", props: [:open], emits: [:close]
 |------|------|---------|------|
 | [`props`](#component-controller-props){: #component-controller-props } | `list(atom)` | `[]` | The props that the controller reads, in `context.props`. |
 | [`emits`](#component-controller-emits){: #component-controller-emits } | `list(atom)` | `[]` | The events that the controller emits with `context.emit(name, detail)`. |
+| [`format`](#component-controller-format){: #component-controller-format } | `boolean` | `false` | When true, the context has `format`, the page's formats: `datetimeRange(from, to, options, zone)`, `locale()` and `localZone()`, in the page's locale, time zone and hour cycle. |
 
 
 
@@ -2064,12 +2363,16 @@ presence prop
 ```
 
 
-Inside a `reorder`: the component supports showing other users' moves
-and sending its own. Its name is the boolean prop that turns it on;
-off (the prop's default, false), the component sends nothing and the
-template shows nothing. The app owns the presence (its channel, its
-key): it turns the events into presence updates and passes back the
-other users only.
+Inside a `reorder` or a `range`: the component supports showing other
+users' moves and sending its own. Its name is the boolean prop that
+turns it on; off (the prop's default, false), the component sends
+nothing and the template shows nothing. The app owns the presence (its
+channel, its key): it turns the events into presence updates and
+passes back the other users only.
+
+A reorder's items move by its `emit`, and their drops are lines between
+items; a range's items move by `move` (the event of a moved item, whose
+action carries the moves), and their drops are a new start and end.
 
 
 
@@ -2077,6 +2380,19 @@ other users only.
 ### Examples
 ```
 presence :presence do
+  moving :moving
+  drops :remote_drops
+  pick_up :pick_up
+  put_down :put_down
+  drop_target :drop_target
+  label :moving_label
+end
+
+```
+
+```
+presence :presence do
+  move :move
   moving :moving
   drops :remote_drops
   pick_up :pick_up
@@ -2098,11 +2414,12 @@ end
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
+| [`move`](#component-reorder-presence-move){: #component-reorder-presence-move } | `atom` |  | In a `range`, required: the event `{id, start, end}` that moves an item; its action carries the moves. Not in a `reorder`, whose items move by its `emit`. |
 | [`moving`](#component-reorder-presence-moving){: #component-reorder-presence-moving } | `atom` |  | Required. The prop of the items that other users hold, `[%{id, user}]` with `user: %{id, name, initials}`. |
-| [`drops`](#component-reorder-presence-drops){: #component-reorder-presence-drops } | `atom` |  | The prop of where their items would drop, `[%{id, target, position, group, user}]` (`group` with `groups`): a line before or after `target`, or at the end of `group`. |
+| [`drops`](#component-reorder-presence-drops){: #component-reorder-presence-drops } | `atom` |  | The prop of where their items would drop. In a `reorder`, `[%{id, target, position, group, user}]` (`group` with `groups`): a line before or after `target`, or at the end of `group`. In a `range`, `[%{id, start, end, user}]`: the new start and end. |
 | [`pick_up`](#component-reorder-presence-pick_up){: #component-reorder-presence-pick_up } | `atom` |  | Required. The event `{id}`, sent while on, when a move starts. |
 | [`put_down`](#component-reorder-presence-put_down){: #component-reorder-presence-put_down } | `atom` |  | Required. The event `{id}`, sent when a move ends (a drop or a cancel). |
-| [`drop_target`](#component-reorder-presence-drop_target){: #component-reorder-presence-drop_target } | `atom` |  | The event `{id, target, position}` (and `group` with `groups`), sent when the drop place changes (not on every pointer move). |
+| [`drop_target`](#component-reorder-presence-drop_target){: #component-reorder-presence-drop_target } | `atom` |  | The event sent when the drop place changes (not on every pointer move): in a `reorder`, `{id, target, position}` (and `group` with `groups`); in a `range`, `{id, start, end}`. |
 | [`label`](#component-reorder-presence-label){: #component-reorder-presence-label } | `atom` |  | A string prop: the text beside the mover's initials on an item that another user moves ("Moving"). Nil or empty shows the initials only. |
 
 
@@ -2340,7 +2657,8 @@ end
 | [`reset`](#component-active_descendant-reset){: #component-active_descendant-reset } | `:first \| :selected \| :none` | `:first` | New options make the first active (`:first`), keep the active one or else the first selected one (`:selected`), or keep the active one only (`:none`). |
 | [`typeahead`](#component-active_descendant-typeahead){: #component-active_descendant-typeahead } | `boolean` | `false` | A printable key moves to the next option whose text starts with it (not in a text field). |
 | [`filter`](#component-active_descendant-filter){: #component-active_descendant-filter } | `atom` |  | A text input part whose value hides the options that do not contain it. |
-| [`choose`](#component-active_descendant-choose){: #component-active_descendant-choose } | `atom` |  | An event with `id: :string`: Enter or a click on an option sends its `data-value`. |
+| [`choose`](#component-active_descendant-choose){: #component-active_descendant-choose } | `atom` |  | An event with `id: :string`, or an action that takes one string: Enter or a click on an option sends (or runs it with) its `data-value`. |
+| [`empty`](#component-active_descendant-empty){: #component-active_descendant-empty } | `atom` |  | A part that shows only while no option shows, such as "No match" under a filter. |
 | [`selection_follows`](#component-active_descendant-selection_follows){: #component-active_descendant-selection_follows } | `boolean` | `false` | The active option is also `aria-selected="true"` (a palette or a single choice). |
 
 
@@ -2452,6 +2770,50 @@ end
 | [`focus`](#component-keep_focus-focus){: #component-keep_focus-focus } | `atom` |  | The part in each item that takes the focus, a nested component's too (such as a chip's `:body`). The item, when not set. |
 | [`fallback`](#component-keep_focus-fallback){: #component-keep_focus-fallback } | `atom` |  | The part that takes the focus when no item does. The list, when not set. |
 | [`previous`](#component-keep_focus-previous){: #component-keep_focus-previous } | `boolean` | `true` | Without a next item, the item before takes the focus. |
+
+
+
+
+
+
+### component.focus_on_mount
+```elixir
+focus_on_mount part
+```
+
+
+Moves the focus to a part after the component's first render, on both
+targets, while `when:` holds: the field of an editor that opens in a
+popover. A list of parts takes the first that renders and is not
+hidden; of several `focus_on_mount`, the last whose `when:` holds
+wins. Unlike `autofocus`, it waits until the part shows (a popover
+that opens with the component).
+
+
+
+
+### Examples
+```
+focus_on_mount :search, when: field == nil
+```
+
+```
+focus_on_mount :operator, when: field != nil
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`part`](#component-focus_on_mount-part){: #component-focus_on_mount-part .spark-required} | `atom \| list(atom)` |  | The part, or a list of parts to try in order. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`first`](#component-focus_on_mount-first){: #component-focus_on_mount-first } | `boolean` | `false` | Focuses the first control inside the part (an input, a select, a textarea or a button), such as a nested component's. |
+| [`when`](#component-focus_on_mount-when){: #component-focus_on_mount-when } | `any` |  | A boolean expression of the props and the state: the focus moves only when it is true. |
 
 
 
@@ -2753,7 +3115,14 @@ columns: the name is the prop (or collection) of the lanes. `event:` is the even
 that moves a record to another lane. `rows:` is the prop of the
 swimlanes, rows across the lanes, each with its own lanes of cards.
 `add_row:` is the event that adds a row, `row_search:` the event of the
-search that finds one and `row_options:` the prop of its results.
+search that finds one and `row_options:` the prop of its results. The
+lanes that the user manages: `add_lane:` adds one (a name),
+`rename_lane:` renames one (`lane`, `name`; a lane's `editing` shows its
+input), `cancel_rename:` leaves the name, `move_lane:` moves one before
+or after another, and `lane_menu:` is an item of a lane's menu (`lane`,
+`item`; each lane's `menu` lists the items). `load_more:` is the event
+that asks for more records of a lane (`lane`), when a lane has more
+than it shows.
 
 
 
@@ -2768,7 +3137,15 @@ lanes :lanes, event: :move_card, rows: :rows
 ```
 
 ```
+lanes :lanes, event: :move_card, load_more: :load_more
+```
+
+```
 lanes :lanes, event: :move_card, rows: :rows, add_row: :add_row, row_search: :row_search, row_options: :row_options
+```
+
+```
+lanes :lanes, event: :move_card, add_lane: :add_lane, rename_lane: :rename_lane, cancel_rename: :cancel_rename, move_lane: :move_lane, lane_menu: :lane_menu
 ```
 
 
@@ -2787,6 +3164,12 @@ lanes :lanes, event: :move_card, rows: :rows, add_row: :add_row, row_search: :ro
 | [`add_row`](#component-lanes-add_row){: #component-lanes-add_row } | `atom` |  | The event that adds a row (with `rows`). |
 | [`row_search`](#component-lanes-row_search){: #component-lanes-row_search } | `atom` |  | The event of the search for a row to add. |
 | [`row_options`](#component-lanes-row_options){: #component-lanes-row_options } | `atom` |  | The prop of the results of that search. |
+| [`add_lane`](#component-lanes-add_lane){: #component-lanes-add_lane } | `atom` |  | The event that adds a lane, with its name. |
+| [`rename_lane`](#component-lanes-rename_lane){: #component-lanes-rename_lane } | `atom` |  | The event that renames a lane. |
+| [`cancel_rename`](#component-lanes-cancel_rename){: #component-lanes-cancel_rename } | `atom` |  | The event that leaves a lane's name unchanged. |
+| [`move_lane`](#component-lanes-move_lane){: #component-lanes-move_lane } | `atom` |  | The event that moves a lane before or after another. |
+| [`lane_menu`](#component-lanes-lane_menu){: #component-lanes-lane_menu } | `atom` |  | The event of an item of a lane's menu. |
+| [`load_more`](#component-lanes-load_more){: #component-lanes-load_more } | `atom` |  | The event that asks for more records of a lane (`lane`). |
 
 
 
@@ -2801,11 +3184,16 @@ range name
 
 The component shows a range of dates: the name is the prop that holds
 the shown range (or the day it shows around, when there is no range
-prop). `event:` asks for another range, `period:` is the prop of the
-range's span or scale (`:day`, `:week`, `:month`), and `date:` the
+prop). `event` asks for another range, `period` is the prop of the
+range's span or scale (`:day`, `:week`, `:month`), and `date` the
 prop of the day it shows (a calendar's), which the caller keeps.
 
+The moves of other users: a `presence` block, as a `reorder`'s, with
+the `move` event of an item.
 
+
+### Nested DSLs
+ * [presence](#component-range-presence)
 
 
 ### Examples
@@ -2815,6 +3203,24 @@ range :range, event: :range, period: :zoom
 
 ```
 range :range, event: :range, period: :period, date: :date
+```
+
+```
+range :range do
+  event :range
+  period :zoom
+
+  presence :presence do
+    move :move
+    moving :moving
+    drops :remote_drops
+    pick_up :pick_up
+    put_down :put_down
+    drop_target :drop_target
+    label :moving_label
+  end
+end
+
 ```
 
 
@@ -2831,6 +3237,76 @@ range :range, event: :range, period: :period, date: :date
 | [`event`](#component-range-event){: #component-range-event } | `atom` |  | The event that asks for another range. |
 | [`period`](#component-range-period){: #component-range-period } | `atom` |  | The prop of the span or the scale. |
 | [`date`](#component-range-date){: #component-range-date } | `atom` |  | The prop of the day that the component shows. |
+
+
+### component.range.presence
+```elixir
+presence prop
+```
+
+
+Inside a `reorder` or a `range`: the component supports showing other
+users' moves and sending its own. Its name is the boolean prop that
+turns it on; off (the prop's default, false), the component sends
+nothing and the template shows nothing. The app owns the presence (its
+channel, its key): it turns the events into presence updates and
+passes back the other users only.
+
+A reorder's items move by its `emit`, and their drops are lines between
+items; a range's items move by `move` (the event of a moved item, whose
+action carries the moves), and their drops are a new start and end.
+
+
+
+
+### Examples
+```
+presence :presence do
+  moving :moving
+  drops :remote_drops
+  pick_up :pick_up
+  put_down :put_down
+  drop_target :drop_target
+  label :moving_label
+end
+
+```
+
+```
+presence :presence do
+  move :move
+  moving :moving
+  drops :remote_drops
+  pick_up :pick_up
+  put_down :put_down
+  drop_target :drop_target
+  label :moving_label
+end
+
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`prop`](#component-range-presence-prop){: #component-range-presence-prop .spark-required} | `atom` |  | The boolean prop (default false) that turns presence on. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`move`](#component-range-presence-move){: #component-range-presence-move } | `atom` |  | In a `range`, required: the event `{id, start, end}` that moves an item; its action carries the moves. Not in a `reorder`, whose items move by its `emit`. |
+| [`moving`](#component-range-presence-moving){: #component-range-presence-moving } | `atom` |  | Required. The prop of the items that other users hold, `[%{id, user}]` with `user: %{id, name, initials}`. |
+| [`drops`](#component-range-presence-drops){: #component-range-presence-drops } | `atom` |  | The prop of where their items would drop. In a `reorder`, `[%{id, target, position, group, user}]` (`group` with `groups`): a line before or after `target`, or at the end of `group`. In a `range`, `[%{id, start, end, user}]`: the new start and end. |
+| [`pick_up`](#component-range-presence-pick_up){: #component-range-presence-pick_up } | `atom` |  | Required. The event `{id}`, sent while on, when a move starts. |
+| [`put_down`](#component-range-presence-put_down){: #component-range-presence-put_down } | `atom` |  | Required. The event `{id}`, sent when a move ends (a drop or a cancel). |
+| [`drop_target`](#component-range-presence-drop_target){: #component-range-presence-drop_target } | `atom` |  | The event sent when the drop place changes (not on every pointer move): in a `reorder`, `{id, target, position}` (and `group` with `groups`); in a `range`, `{id, start, end}`. |
+| [`label`](#component-range-presence-label){: #component-range-presence-label } | `atom` |  | A string prop: the text beside the mover's initials on an item that another user moves ("Moving"). Nil or empty shows the initials only. |
+
+
+
+
 
 
 

@@ -260,6 +260,34 @@ Hooks.PlanBlocks = {
     question.querySelector("textarea")?.focus({ preventScroll: true });
   }
 };
+Hooks.PlanTable = {
+  mounted() {
+    this.el.addEventListener("keydown", (event) => {
+      if (event.isComposing) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        this.pushEvent("cancel_edit", {});
+        return;
+      }
+      if (event.key !== "Enter") return;
+      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+        event.preventDefault();
+        this.el.requestSubmit();
+        return;
+      }
+      const cell = event.target;
+      if (!(cell instanceof HTMLInputElement)) return;
+      event.preventDefault();
+      if (event.altKey || event.ctrlKey || event.metaKey || cell.dataset.row === void 0) return;
+      const row = Number(cell.dataset.row) + (event.shiftKey ? -1 : 1);
+      this.el.querySelector(`input[data-row="${row}"][data-col="${cell.dataset.col}"]`)?.focus();
+    });
+    this.handleEvent("plan-table-focus", ({ id }) => {
+      const cell = document.getElementById(id);
+      if (cell && this.el.contains(cell)) cell.focus();
+    });
+  }
+};
 Hooks.DesignSortable = {
   mounted() {
     this.dragged = null;

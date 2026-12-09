@@ -56,6 +56,7 @@ export function ExListEdits(props: ExListEditsProps): JSX.Element {
                 <option value={item().key} selected>{item().key}</option>
                 <option value="other">other</option>
               </select>
+              {" "}
               <button
                 data-part="flip"
                 type="button"
@@ -68,6 +69,7 @@ export function ExListEdits(props: ExListEditsProps): JSX.Element {
           )}
         </For>
       </ul>
+      {" "}
       <button
         data-part="add"
         type="button"

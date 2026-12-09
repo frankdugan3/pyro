@@ -35,12 +35,14 @@ export function ExUid(props: ExUidProps): JSX.Element {
   return (
     <div {...rest} id={id} class={["pyro-ex-uid", p.class]}>
       <button data-part="first" type="button" onClick={addFirst}>Add at the top</button>
+      {" "}
       <p data-part="note" hidden={!added()}>Added.</p>
       <ul>
         <For each={p.rows} keyed={(row) => row.id}>
           {(row) => (
             <li>
               {row().label}
+              {" "}
               <button
                 data-part="add"
                 type="button"

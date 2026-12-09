@@ -2,7 +2,10 @@ defmodule BreweryWeb.Browser.CollabBrowserTest do
   @moduledoc """
   Comments, activity, notifications and preferences in headless Chromium,
   over the demo data: a comment with a mention in the drawer of a batch
-  (`:comments`), its activity (`:activity` on a Timeline: its versions and its comments), the notification of
+  (`:comments`), a comment's files under its body, a file that the
+  composer uploads and the post attaches, "… is typing…" while
+  another user writes, its activity (`:activity` on a Timeline: its versions and its comments), a
+  recipe's activity (who attached which file), the notification of
   a brewer assigned to a batch (`:notifications` on BreweryWeb.Shell), and
   the choices of Preferences kept on the server.
 
@@ -99,6 +102,81 @@ defmodule BreweryWeb.Browser.CollabBrowserTest do
     |> refute_has("[data-part~=body-html] img")
   end
 
+  test "a comment's files show under its body", %{conn: conn, admin: admin} do
+    b = batch("B-2026-040", admin)
+    comment = Ash.create!(Comment, %{batch_id: b.id, body: "The gravity log."}, actor: admin)
+
+    # The fixture: a comment has no update for the actor, so the file goes
+    # straight to the comment that exists.
+    {:ok, _} =
+      AshStorage.Operations.attach(comment, :files, "day,sg\n1,1.052\n",
+        filename: "gravity.csv",
+        content_type: "text/csv",
+        authorize?: false
+      )
+
+    conn
+    |> visit("/batches/#{b.id}/comments")
+    |> assert_has("[data-comment='#{comment.id}'] [data-part~=attachment]", text: "gravity.csv")
+  end
+
+  test "the composer's file button uploads a file, and the post attaches it",
+       %{conn: conn, admin: admin} do
+    b = batch("B-2026-040", admin)
+    path = Path.join(System.tmp_dir!(), "mash-log.csv")
+    File.write!(path, "min,temp\n0,66\n")
+
+    # The file input is hidden behind the file button ("Attach files"),
+    # which opens it.
+    conn
+    |> visit("/batches/#{b.id}/comments")
+    |> assert_has("h1", text: "Comments on B-2026-040")
+    |> assert_has("button[data-part~=attach]", text: "Attach files")
+    |> type("textarea", "The mash log.")
+    |> unwrap(fn %{frame_id: frame} ->
+      {:ok, _} =
+        PlaywrightEx.Frame.set_input_files(frame,
+          selector: "[data-part~=file-input]",
+          local_paths: [path],
+          timeout: 5_000
+        )
+    end)
+    |> assert_has("[data-part~=pending-file]", text: "mash-log.csv")
+    |> refute_has("[data-part~=file-status]", text: "Uploading…")
+    |> click_button("Post")
+    |> assert_has("[data-part~=attachment]", text: "mash-log.csv")
+    |> refute_has("[data-part~=pending-file]")
+
+    [comment] =
+      Comment
+      |> Ash.Query.filter(batch_id == ^b.id)
+      |> Ash.read!(actor: admin, load: [files: :blob])
+
+    assert comment.body == "The mash log."
+    assert [%{blob: %{filename: "mash-log.csv"}}] = comment.files
+  end
+
+  test "someone writing a comment is typing for the others", %{conn: conn, admin: admin} = ctx do
+    b = batch("B-2026-040", admin)
+
+    conn =
+      conn
+      |> visit("/batches/#{b.id}/comments")
+      |> assert_has("h1", text: "Comments on B-2026-040")
+      |> refute_has("[data-part~=typing]", text: "typing")
+
+    ctx
+    |> Map.take(PhoenixTest.Playwright.Config.setup_keys())
+    |> PhoenixTest.Playwright.Config.validate!()
+    |> PhoenixTest.Playwright.Case.new_session(ctx)
+    |> sign_in(ctx.ana)
+    |> visit("/batches/#{b.id}/comments")
+    |> assert_has("h1", text: "Comments on B-2026-040")
+    |> type("textarea", "Dry hop at noon")
+
+    assert_has(conn, "[data-part~=typing]", text: "Ana Brewer is typing…")
+  end
+
   test "the activity of a batch: its changes, labelled, and its comments, by time",
        %{conn: conn, admin: admin} do
     b = Factory.batch(admin, %{batch_number: "B-2026-902"})
@@ -115,6 +193,44 @@ defmodule BreweryWeb.Browser.CollabBrowserTest do
     # The action and the enum value by their labels, not their names.
     |> assert_has(".pyro-timeline li", text: "Alex Admin ran Advance:")
     |> assert_has(".pyro-timeline li", text: "Stage to Brewing")
+  end
+
+  test "the activity of a recipe: its files, by who attached them", %{conn: conn, admin: admin} do
+    recipe = Factory.recipe(admin, %{name: "Attached Pale"})
+    path = Path.join(System.tmp_dir!(), "recipe.pdf")
+    File.write!(path, "%PDF-1.4\n")
+
+    # The route of the generated forms (`POST /attach`) marks the blob with
+    # the actor, who the event names.
+    {:ok, _} =
+      PyroManiac.Storage.attach(
+        :brewery,
+        %{
+          "resource" => "Brewery.Production.Recipe",
+          "id" => recipe.id,
+          "attachment" => "photos",
+          "file" => %Plug.Upload{
+            path: path,
+            filename: "recipe.pdf",
+            content_type: "application/pdf"
+          }
+        },
+        %{actor: admin, tenant: nil, context: %{}}
+      )
+
+    # A file attached another way has no mark: the event names no one.
+    {:ok, _} =
+      AshStorage.Operations.attach(recipe, :photos, "png",
+        filename: "label.png",
+        content_type: "image/png",
+        actor: admin
+      )
+
+    conn
+    |> visit("/recipes/#{recipe.id}?tab=activity")
+    |> assert_has("[role=tab][aria-selected=true]", text: "Activity")
+    |> assert_has(".pyro-timeline li", text: "Alex Admin attached recipe.pdf")
+    |> assert_has(".pyro-timeline li", text: "label.png attached")
   end
 
   test "a brewer assigned to a batch sees the notification, which opens the batch",

@@ -124,7 +124,15 @@ defmodule Pyro.Studio.ConformanceBrowserTest do
       #{source}
       const preview = document.getElementById("pyro-preview");
       const host = preview.querySelector(#{Jason.encode!("." <> tag)}) || preview.firstElementChild;
-      return host ? normalize(host) : null;
+      if (!host) return null;
+      // Studio's annotation layer moves into an open modal dialog (the top
+      // layer) once it loads: it is not the component's. It leaves while
+      // the tree is read, and comes back.
+      const away = Array.from(host.querySelectorAll("[data-pyro-studio-annotate]"), (el) => [el, el.parentNode, el.nextSibling]);
+      away.forEach(([el]) => el.remove());
+      const tree = normalize(host);
+      away.forEach(([el, parent, next]) => parent.insertBefore(el, next));
+      return tree;
     })()
     """)
   end
@@ -138,6 +146,16 @@ defmodule Pyro.Studio.ConformanceBrowserTest do
         s.onload = resolve;
         document.head.append(s);
       });
+      // An entrance animation (a dialog that fades in as it opens) may still
+      // run: axe measured the contrast of its text half-transparent, and
+      // failed on a slow run. It audits the end state. An endless animation
+      // (a spinner) does not change the contrast.
+      await Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity)
+          .map((a) => a.finished.catch(() => null))
+      );
       // The preview is not a page: `region` (content outside a landmark) is
       // the page's, as in Studio's own audit.
       const audit = await window.axe.run(document.getElementById("pyro-preview"), { resultTypes: ["violations"], rules: { region: { enabled: false } } });

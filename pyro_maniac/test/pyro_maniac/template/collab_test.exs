@@ -51,7 +51,9 @@ defmodule PyroManiac.Template.CollabTest do
 
   test "`:activity` needs versions or comments, and takes a named comment resource" do
     assert [message] = messages(on_batch(":activity={batch}"))
-    assert message =~ "Batch has neither versions (AshPaperTrail) nor comments"
+
+    assert message =~
+             "Batch has no versions (AshPaperTrail), no files (AshStorage) and no comments"
 
     assert [message] =
              messages(on_batch(":activity={{batch, PyroManiac.Fixtures.Brew.Recipe}}"))
@@ -60,6 +62,89 @@ defmodule PyroManiac.Template.CollabTest do
 
     assert [message] = messages(~S|<PyroManiac.Fixtures.Stack :activity={1} />|)
     assert message =~ "takes a record of a resource"
+  end
+
+  test "`:activity` on a record with files needs the time they were attached" do
+    source = """
+    <div :get="test <- PyroManiac.Fixtures.Brew.QualityTest.read where id == {id}">
+      <PyroManiac.Fixtures.Stack :activity={test} />
+    </div>
+    """
+
+    assert [message] = messages(source)
+    assert message =~ "The files of QualityTest (`reports`) show in its activity"
+
+    assert message =~
+             "add `create_timestamp :inserted_at, public?: true` to the attributes of PyroManiac.Fixtures.Brew.Attachment"
+  end
+
+  defmodule UI do
+    @moduledoc false
+    # An app whose actor is the staff: a file's mark names one of them.
+    use PyroManiac.App,
+      libraries: [PyroManiac.Fixtures.Library],
+      design: "test/support/template/design.json",
+      frameworks: [:solid],
+      solid_output: "tmp/collab_test/solid",
+      actor: PyroManiac.Fixtures.Brew.Staff
+  end
+
+  defp activity_files(env) do
+    source = """
+    <div :get="tasting <- PyroManiac.Fixtures.Brew.Tasting.read where id == {id}">
+      <PyroManiac.Fixtures.Table :activity={tasting} />
+    </div>
+    """
+
+    {:ok, nodes} = Parser.parse(source, extensions: @ext, env: __ENV__)
+
+    {nodes, []} =
+      Types.check(
+        nodes,
+        Map.merge(
+          Types.standalone_env(props: [id: :id], extensions: @ext, component: &component/1),
+          env
+        )
+      )
+
+    out = Pyro.Emitter.Solid.template_tsx(nodes, props: [id: :id], extensions: @ext)
+    tsx = Enum.join(out.imports ++ out.setup ++ [out.jsx], "\n")
+
+    assert tsx =~ "createActivity({"
+    assert tsx =~ ~s(versions: null,)
+    assert tsx =~ ~s(comments: null,)
+
+    [files] = Regex.run(~r/^  files: (.*),$/m, tsx, capture: :all_but_first)
+    Jason.decode!(files)
+  end
+
+  test "`:activity` shows the files of a record: which file, when, and the blob's mark" do
+    assert activity_files(%{}) == %{
+             "rpc" => "listTastings",
+             "id" => "id",
+             "files" => [
+               %{
+                 "field" => "photos",
+                 "id" => "id",
+                 "at" => "insertedAt",
+                 "blob" => "blob",
+                 "name" => "filename",
+                 "metadata" => "metadata"
+               }
+             ],
+             "uploader" => nil
+           }
+  end
+
+  test "`:activity` names who attached a file by the app's actor resource" do
+    assert %{"uploader" => uploader} = activity_files(%{app: UI})
+
+    assert uploader == %{
+             "keys" => ["pyro_maniac_uploader", "pyroManiacUploader"],
+             "rpc" => "listStaff",
+             "id" => "id",
+             "label" => "name"
+           }
   end
 
   test "`:notifications` takes the pages and the notification resource" do

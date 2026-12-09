@@ -31,7 +31,7 @@ defmodule Brewery.Production.RecipeIngredient do
       sort [:*, :ingredient]
     end
 
-    expose [:create, :update, :destroy]
+    expose [:create, :update, :destroy, :move]
   end
 
   ordering do

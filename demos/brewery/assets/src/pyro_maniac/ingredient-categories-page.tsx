@@ -63,6 +63,7 @@ export function IngredientCategoriesPage(props: IngredientCategoriesPageProps): 
         </Button>
       </Show></>}
       />
+      {" "}
       <TreeView
         label={pyroManiacT("Ingredient categories")}
         grid

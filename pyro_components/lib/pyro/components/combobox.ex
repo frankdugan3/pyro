@@ -28,9 +28,11 @@ defmodule Pyro.Components.Combobox do
       default: [],
       doc: "The chosen options; the caller's."
 
-    prop :options, {:list, {:map, [value: :string, label: :string]}},
-      default: [],
-      doc: "The results of the last search."
+    prop :options,
+         {:list, {:map, [value: :string, label: :string, count: {:optional, :integer}]}},
+         default: [],
+         doc:
+           "The results of the last search; an optional `count` (the records that the option finds, a facet count) shows after the label."
 
     prop :multiple, :boolean,
       default: false,
@@ -185,6 +187,7 @@ defmodule Pyro.Components.Combobox do
             aria-selected={Enum.any?(selected, &(&1.value == option.value))}
           >
             {option.label}
+            <span :if={option.count != nil} :part="option_count">{format(option.count, :number)}</span>
           </li>
         </ul>
         <p :if={free_text and multiple} :part="hint">{msg(:add_hint)}</p>
@@ -325,6 +328,20 @@ defmodule Pyro.Components.Combobox do
 
     [part~="option"]:is([aria-selected="true"]) {
       font-weight: --font-weight(medium);
+    }
+
+    /* A count of the option's records (a facet count), like FilterBar's. */
+    [part~="option-count"] {
+      min-inline-size: --space(5);
+      margin-inline-start: auto;
+      padding-inline: --space(1);
+      border-radius: --radius(small);
+      background-color: --color(neutral, subtle);
+      color: --color(neutral, contrast_muted);
+      font-size: --font-size(caption);
+      font-weight: --font-weight(regular);
+      font-variant-numeric: tabular-nums;
+      text-align: center;
     }
 
     [part~="hint"], [part~="status"] {

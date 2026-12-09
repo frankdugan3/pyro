@@ -49,9 +49,10 @@ defmodule PyroManiac.Solid.Channel do
   the view topic of the page
   (`PyroManiac.SubscriptionManager.view_presence_topic/1` of the key), and on
   the edit topic of a resource and an action while the client edits
-  (`"edit:start"` with `resource`, `action`, `ids`, and for the move of a
-  card of a board `drop`, its drop target `%{"lane", "target", "position",
-  "row"}` (`row` with swimlanes):
+  (`"edit:start"` with `resource`, `action`, `ids`, and for a move `drop`,
+  its drop target: for a card of a board `%{"lane", "target", "position",
+  "row"}` (`row` with swimlanes), for a lane `%{"target", "position"}`,
+  for an item of a calendar or a Gantt chart `%{"start", "end"}`:
   the channel keeps only these keys, and `position` is `"before"`,
   `"after"`, or `"last"`; the client sends it again only when the target
   changes; `"edit:stop"` with `resource` and `action`, and the presence
@@ -365,22 +366,29 @@ defmodule PyroManiac.Solid.Channel do
     ArgumentError -> nil
   end
 
-  # The drop target of a card that a user moves (a board): only these keys,
-  # as strings.
-  defp drop(%{"lane" => lane, "position" => position} = drop)
-       when position in ["before", "after", "last"] do
-    target = Map.get(drop, "target")
-    row = Map.get(drop, "row")
-
+  # The drop target of what a user moves: a card of a board (its lane, the
+  # target card, the position and the row), a lane (the target lane and the
+  # position), or an item of a time axis (its new start and end). Only these
+  # keys, as strings.
+  defp drop(%{"position" => position} = drop) when position in ["before", "after", "last"] do
     %{
-      "lane" => to_string(lane),
-      "target" => if(is_nil(target), do: nil, else: to_string(target)),
+      "lane" => text(drop["lane"]),
+      "target" => text(drop["target"]),
       "position" => position,
-      "row" => if(is_nil(row), do: nil, else: to_string(row))
+      "row" => text(drop["row"])
     }
   end
 
+  defp drop(%{"start" => start, "end" => end_})
+       when is_binary(start) and is_binary(end_) and byte_size(start) <= 40 and
+              byte_size(end_) <= 40,
+       do: %{"start" => start, "end" => end_}
+
   defp drop(_), do: nil
+
+  defp text(nil), do: nil
+  defp text(value) when is_binary(value) or is_number(value), do: to_string(value)
+  defp text(_value), do: nil
 
   defp actor_key(socket) do
     case socket.assigns[:actor] do

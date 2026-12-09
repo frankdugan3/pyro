@@ -468,6 +468,8 @@
     --pyro-size-icon: 1.125rem;
     /* A large icon, such as the art of an empty state. */
     --pyro-size-icon-lg: 1.5rem;
+    /* The most size of the square tile of an icon that grows with the content beside it, such as a metric's. */
+    --pyro-size-icon-tile: 6rem;
     /* A small avatar, in a list or a table row. */
     --pyro-size-avatar-sm: 1.5rem;
     /* The size of an avatar. */
@@ -580,6 +582,7 @@
     --pyro-size-icon-sm: 0.7438rem;
     --pyro-size-icon: 0.9562rem;
     --pyro-size-icon-lg: 1.275rem;
+    --pyro-size-icon-tile: 5.1rem;
     --pyro-size-avatar-sm: 1.275rem;
     --pyro-size-avatar: 1.7rem;
     --pyro-size-menu: 11.9rem;

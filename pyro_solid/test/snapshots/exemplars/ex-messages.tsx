@@ -35,8 +35,11 @@ export function ExMessages(props: ExMessagesProps): JSX.Element {
       class={["pyro-ex-messages", p.class]}
     >
       <span data-part="label">{p.label ?? m().untitled}</span>
+      {" "}
       <span data-part="page">{m().page({ page: p.page })}</span>
+      {" "}
       <span data-part="items">{m().items({ count: p.count })}</span>
+      {" "}
       <span data-part="results">{m().results({ count: p.count })}</span>
     </button>
   );

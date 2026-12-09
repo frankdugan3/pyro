@@ -49,8 +49,7 @@ defmodule PyroManiac.Notifications.Notify do
   def change(changeset, opts, context) do
     if changing?(changeset, opts[:changing]) do
       Ash.Changeset.after_action(changeset, fn _changeset, record ->
-        notify(record, opts, context)
-        {:ok, record}
+        {:ok, record, notify(record, opts, context)}
       end)
     else
       changeset
@@ -97,15 +96,30 @@ defmodule PyroManiac.Notifications.Notify do
         for id <- recipients,
             do: Map.merge(subject, %{recipient_id: id, kind: opts[:kind], values: values})
 
+      create!(inputs, notifications, actor, context)
+    else
+      []
+    end
+  end
+
+  @doc """
+  Creates the notifications of `inputs` with the `notify` action of the
+  notification resource, and returns Ash's notifications of the creates
+  (`return_notifications?`). An after-action hook returns them
+  (`{:ok, record, notifications}`), so Ash sends them (PubSub) when the
+  action that caused them commits, also inside another action's transaction.
+  """
+  def create!(inputs, notifications, actor, context) do
+    result =
       Ash.bulk_create!(inputs, notifications, :notify,
         actor: actor,
         tenant: context.tenant,
         return_errors?: true,
-        stop_on_error?: true
+        stop_on_error?: true,
+        return_notifications?: true
       )
-    end
 
-    :ok
+    result.notifications || []
   end
 
   # `[:brewer, :user]` loads `brewer: [:user]`; the last link's id is the

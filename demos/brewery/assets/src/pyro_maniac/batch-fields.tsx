@@ -34,6 +34,7 @@ export function BatchFields(props: BatchFieldsProps): JSX.Element {
           errors={pyroField(props.form, "errors", "batchNumber")}
           onInput={pyroField(props.form, "set", "batchNumber")}
         />
+        {" "}
         <Select
           label={pyroManiacT("Stage")}
           name={pyroField(props.form, "name", "stage")}
@@ -42,6 +43,7 @@ export function BatchFields(props: BatchFieldsProps): JSX.Element {
           options={pyroField(props.form, "options", "stage")}
           onChange={pyroField(props.form, "set", "stage")}
         />
+        {" "}
         <Select
           label={pyroManiacT("Recipe")}
           required={true}
@@ -51,6 +53,7 @@ export function BatchFields(props: BatchFieldsProps): JSX.Element {
           options={pyroField(props.form, "options", "recipeId")}
           onChange={pyroField(props.form, "set", "recipeId")}
         />
+        {" "}
         <Combobox
           label={pyroManiacT("Brewer")}
           name={pyroField(props.form, "name", "brewerId", optionsL20C19)}
@@ -61,6 +64,7 @@ export function BatchFields(props: BatchFieldsProps): JSX.Element {
           onSearch={pyroField(props.form, "search", "brewerId", optionsL20C19)}
           onChange={pyroField(props.form, "set", "brewerId")}
         />
+        {" "}
         <Combobox
           label={pyroManiacT("Tank")}
           name={pyroField(props.form, "name", "tankId")}
@@ -72,6 +76,7 @@ export function BatchFields(props: BatchFieldsProps): JSX.Element {
           onChange={pyroField(props.form, "set", "tankId")}
         />
       </FormGrid>
+      {" "}
       <FormGrid label={pyroManiacT("Dates")}>
         <DateInput
           label={pyroManiacT("Brew date")}
@@ -80,6 +85,7 @@ export function BatchFields(props: BatchFieldsProps): JSX.Element {
           errors={pyroField(props.form, "errors", "brewDate")}
           onInput={pyroField(props.form, "set", "brewDate")}
         />
+        {" "}
         <DateInput
           label={pyroManiacT("Package date")}
           name={pyroField(props.form, "name", "packageDate")}
@@ -87,6 +93,7 @@ export function BatchFields(props: BatchFieldsProps): JSX.Element {
           errors={pyroField(props.form, "errors", "packageDate")}
           onInput={pyroField(props.form, "set", "packageDate")}
         />
+        {" "}
         <TextInput
           type="number"
           label={pyroManiacT("Volume")}
@@ -97,6 +104,7 @@ export function BatchFields(props: BatchFieldsProps): JSX.Element {
           suffix={pyroField(props.form, "unit", "volume")}
         />
       </FormGrid>
+      {" "}
       <Show when={fn.actionOf(props.form) === "update" && props.form.stage !== "planned"}>
         <Section title={pyroManiacT("Measures")}>
           <FormGrid label={pyroManiacT("Gravity")}>
@@ -107,6 +115,7 @@ export function BatchFields(props: BatchFieldsProps): JSX.Element {
               errors={pyroField(props.form, "errors", "actualOg")}
               onInput={pyroField(props.form, "set", "actualOg")}
             />
+            {" "}
             <TextInput
               label={pyroManiacT("FG")}
               name={pyroField(props.form, "name", "actualFg")}
@@ -117,6 +126,7 @@ export function BatchFields(props: BatchFieldsProps): JSX.Element {
           </FormGrid>
         </Section>
       </Show>
+      {" "}
       <Textarea
         label={pyroManiacT("Brew log")}
         name={pyroField(props.form, "name", "notes")}

@@ -24,7 +24,9 @@ import type { Selection } from './types';
 import { englishMessages, type MessageKey } from './messages';
 import { toast } from './pyro';
 import { invalidateCan } from './can';
+import { changeRecord, predict, type Prediction } from './optimistic';
 import { codeOptions, shiftDecimal, unitName, type CodeKind } from './meaning';
+import { formSaveCommand } from './shortcuts';
 
 /** The kind of a field: how its value is kept, shown and sent. */
 export type FieldKind =
@@ -100,6 +102,8 @@ export interface FormOptions {
   read?: string;
   /** The client name of the version attribute (`conflicts version:`). */
   version?: string;
+  /** What an update sets (`Prediction`): the reads of the resource show it at once, until the form's save answers. */
+  prediction?: Prediction;
   /** `recover` keeps a draft, `guard` asks before leaving with unsaved changes. */
   draft?: 'recover' | 'guard' | 'discard';
   /** The key of the drafts: the component and the action. */
@@ -258,8 +262,10 @@ export type FieldMethod =
  * "lines")`, `pyroField(line, "remove", "")`.
  */
 export function pyroField(values: FormValues, method: FieldMethod, field: string, relation?: RelationRead): any;
-export function pyroField(values: FormValues, method: 'onSubmit' | 'notice' | 'remove' | 'submittable', field?: string): any;
+export function pyroField(values: FormValues, method: 'onSubmit' | 'notice' | 'remove' | 'submittable' | 'shortcut', field?: string): any;
 export function pyroField(values: FormValues, method: string, field = '', relation?: RelationRead): any {
+  // The `<form>`'s ref: Mod+S saves the focused form.
+  if (method === 'shortcut') return formSaveCommand;
   if (relation) formOf(values).relate(field, relation);
   const handle = formOf(values) as unknown as Record<string, (field: string) => unknown>;
   if (method === 'onSubmit' || method === 'notice' || method === 'remove' || method === 'submittable')
@@ -744,10 +750,14 @@ function makeForm(
     }
     setBusy(true);
     setBase([]);
-    const call = { input: input(), fields: ['id', ...(options.version ? [options.version] : [])] as Selection };
+    const sent = input();
+    // An update shows in the reads of its resource at once (the form stays
+    // until the answer: its errors are its own).
+    const patch = options.kind === 'update' && id !== null ? predict(options.prediction, sent) : {};
+    const call = { input: sent, fields: [...new Set(['id', ...Object.keys(patch), ...(options.version ? [options.version] : [])])] as Selection };
     const result =
       options.kind === 'update' && id !== null
-        ? await calls.run<Values>(options.rpc, { ...call, identity: id })
+        ? await changeRecord({ resource: options.resource, id: String(id), patch, send: () => calls.run<Values>(options.rpc, { ...call, identity: id }) })
         : await calls.run<Values>(options.rpc, call);
     setBusy(false);
     if (!result.success) {

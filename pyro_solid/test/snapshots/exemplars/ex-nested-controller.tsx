@@ -51,6 +51,7 @@ export function ExNestedController(props: ExNestedControllerProps): JSX.Element 
           />
         )}
       </For>
+      {" "}
       <ExHandled
         data-part="note"
         onUndo={() => { const root = document.getElementById(id); if (root) undone(root, {}, context()); }}

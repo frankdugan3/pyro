@@ -10,6 +10,8 @@ defmodule PyroManiac.Template.ActionsTest do
   alias PyroManiac.Template.Ash, as: AshExt
 
   @ext [AshExt]
+
+  doctest PyroManiac.Resource.Input
   @button "PyroManiac.Fixtures.Button"
 
   defp component(module),
@@ -80,6 +82,27 @@ defmodule PyroManiac.Template.ActionsTest do
                ~S|confirm: batch.stage === "planned" ? "Dump a planned batch?" : undefined|
     end
 
+    test "an update is optimistic: what it sets, and for a conflict its version and the read of the record" do
+      {page, _} = files()
+
+      # `advance` sets nothing that Ash tells: it shows when it answers.
+      [advance] = Regex.run(~r/const runL106C15 = createAction\(\{.*?\}\);/s, page)
+      refute advance =~ "prediction:"
+      assert advance =~ ~S|    version: "version",|
+      assert advance =~ ~S|    read: "listBatches",|
+
+      # The form of `dump` predicts its accepted attribute; the form reads its record already.
+      [dump] = Regex.run(~r/const runL108C15 = createAction\(\{.*?\}\);/s, page)
+
+      assert dump =~
+               ~S|    prediction: { inputs: {"notes":"notes"}, values: {}, labels: { "notes": pyroManiacT("Notes") } },|
+
+      assert length(Regex.scan(~r/read: "listBatches"/, dump)) == 1
+
+      # A read of a resource with `conflicts` loads the version of its records.
+      assert page =~ ~S|version: number; label: string }>({|
+    end
+
     test "an action with inputs opens its form: the fields, the draft, the fragment" do
       {page, _} = files()
 
@@ -104,7 +127,10 @@ defmodule PyroManiac.Template.ActionsTest do
       {page, fields} = files()
 
       assert page =~ ~S|const form = lazyForm(formL110C13, () => batch);|
-      assert page =~ ~S|<form onSubmit={pyroField(form, "onSubmit", "")}>|
+      # Its ref: Mod+S saves the focused form.
+      assert page =~
+               ~S|<form onSubmit={pyroField(form, "onSubmit", "")} ref={pyroField(form, "shortcut", "")}>|
+
       assert page =~ ~S|{pyroField(form, "notice", "")}|
       assert page =~ ~S|<AppBatchFields form={form} />|
       assert page =~ ~S|label={pyroManiacT("Brew date")}|
@@ -156,6 +182,34 @@ defmodule PyroManiac.Template.ActionsTest do
 
       assert plan_file() =~
                ~S|"load":true,"match":["batch_number","stage","brew_date","notes","brewer_id"]|
+    end
+
+    test "a field's input in every generated form is the resource's (`input :stage, :select`)" do
+      alias PyroManiac.Fixtures.Brew.Batch
+      alias PyroManiac.Template.Ash.Actions
+
+      specs = Actions.fields(Batch, Ash.Resource.Info.primary_action(Batch, :create))
+      assert %{"kind" => "enum", "input" => "Select"} = Enum.find(specs, &(&1["name"] == "stage"))
+      refute Map.has_key?(Enum.find(specs, &(&1["name"] == "batch_number")), "input")
+      assert PyroManiac.Resource.Info.input(Batch, :stage) == :select
+    end
+
+    test "an enum's options are its labels and descriptions (`Ash.Type.Enum`)" do
+      alias PyroManiac.Template.Ash.Actions
+
+      specs =
+        Actions.fields(
+          Brewery.QualityTest,
+          Ash.Resource.Info.primary_action(Brewery.QualityTest, :create)
+        )
+
+      %{"kind" => "enum", "options" => options} =
+        Enum.find(specs, &(&1["name"] == "test_type"))
+
+      assert %{"value" => "ph", "label" => "pH", "description" => "Acidity level measurement."} in options
+
+      assert %{"value" => "microbiology", "label" => "Microbiology"} =
+               Enum.find(options, &(&1["value"] == "microbiology"))
     end
 
     test "a form in a `:for` is the form of each item; `clone` opens the create with its values" do
@@ -465,5 +519,50 @@ defmodule PyroManiac.Template.RowFragmentTest do
     tsx = tsx(compile(~S|<AppBatchFields :inputs={b <- :batches} />|))
     assert tsx =~ "<AppBatchFields form={b} />"
     assert tsx =~ ~S|pyroField(f, "rows", "batches")|
+  end
+end
+
+defmodule PyroManiac.Template.FormAttachmentsTest do
+  # The files of a generated form (`:run` of a create or an update without
+  # a fragment) of a resource with AshStorage attachments.
+  use ExUnit.Case, async: true
+
+  defp tsx(template) do
+    name = "PyroManiac.Template.FormAttachmentsTest.C#{System.unique_integer([:positive])}"
+
+    [{module, _} | _] =
+      Code.compile_string(~s'''
+      defmodule #{name} do
+        use PyroManiac.Fixtures.UI, :component
+        alias PyroManiac.Fixtures.Brew.QualityTest
+
+        component :attachments_probe do
+          prop :test, QualityTest, required?: true
+
+          template ~PYRO"""
+          <div>#{template}</div>
+          """
+        end
+      end
+      ''')
+      |> Enum.reverse()
+
+    files = Map.new(Pyro.App.files(PyroManiac.Fixtures.UI, [module]))
+    {_, tsx} = Enum.find(files, fn {path, _} -> String.ends_with?(path, "probe.tsx") end)
+    tsx
+  end
+
+  test "a create's form gets a FileInput for each attachment" do
+    tsx = tsx(~S|<button :run={create(QualityTest)}>New test</button>|)
+
+    assert tsx =~
+             ~S|attachments: [{ name: "reports", label: pyroManiacT("Reports"), multiple: true }]|
+  end
+
+  test "an update's form also reads the current files, when its read loads them" do
+    tsx = tsx(~S|<button :run={update(test)}>Edit</button>|)
+
+    assert tsx =~
+             ~S|attachments: [{ name: "reports", label: pyroManiacT("Reports"), multiple: true, files: {"field":"reports","url":"url","blob":"blob","id":"id","filename":"filename","size":"byteSize","type":"contentType"} }]|
   end
 end

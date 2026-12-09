@@ -238,11 +238,16 @@ defmodule Pyro.Emitter.Stories do
   defp slot_json(content) when is_list(content) do
     Enum.map(content, fn
       %IR.Story.Child{} = child ->
-        %{
+        json = %{
           "component" => child.name && Atom.to_string(child.name),
           "props" => props_json(child.props),
           "slots" => slots_json(child.slots, Pyro.Component.Info.ir(child.module).slots)
         }
+
+        # The child's events that the story handles, for its `handled?/1`.
+        if child.handles == [],
+          do: json,
+          else: Map.put(json, "handles", Enum.map(child.handles, &Atom.to_string/1))
 
       %IR.Story.Arg{} = arg ->
         json(arg)

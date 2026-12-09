@@ -84,9 +84,10 @@ Declare the count badge of a navigation item.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`filter`](#nav-item-count-filter){: #nav-item-count-filter } | `any` |  | The records that count, an expression (`expr(late?)`). Every record without one. |
-| [`read_action`](#nav-item-count-read_action){: #nav-item-count-read_action } | `atom` |  | The read action that counts. The primary read action when omitted. |
+| [`read_action`](#nav-item-count-read_action){: #nav-item-count-read_action } | `atom` |  | The read action that counts. When omitted, `:unread` of a `PyroManiac.Notifications` resource, else the primary read action. |
 | [`label`](#nav-item-count-label){: #nav-item-count-label } | `String.t` |  | What the count counts, for assistive technology and the tooltip (`"late"`: "3 late"). |
 | [`decoration`](#nav-item-count-decoration){: #nav-item-count-decoration } | `:neutral \| :info \| :success \| :warning \| :danger` | `:neutral` | The meaning of the badge: `:neutral` (the default), `:info`, `:success`, `:warning`, or `:danger`. |
+| [`show_zero?`](#nav-item-count-show_zero?){: #nav-item-count-show_zero? } | `boolean` | `false` | Whether a count of zero shows a badge ("0"). By default nothing to count shows no badge (no unread notifications: no "0"). |
 
 
 
@@ -192,9 +193,10 @@ Declare the count badge of a navigation item.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`filter`](#nav-group-item-count-filter){: #nav-group-item-count-filter } | `any` |  | The records that count, an expression (`expr(late?)`). Every record without one. |
-| [`read_action`](#nav-group-item-count-read_action){: #nav-group-item-count-read_action } | `atom` |  | The read action that counts. The primary read action when omitted. |
+| [`read_action`](#nav-group-item-count-read_action){: #nav-group-item-count-read_action } | `atom` |  | The read action that counts. When omitted, `:unread` of a `PyroManiac.Notifications` resource, else the primary read action. |
 | [`label`](#nav-group-item-count-label){: #nav-group-item-count-label } | `String.t` |  | What the count counts, for assistive technology and the tooltip (`"late"`: "3 late"). |
 | [`decoration`](#nav-group-item-count-decoration){: #nav-group-item-count-decoration } | `:neutral \| :info \| :success \| :warning \| :danger` | `:neutral` | The meaning of the badge: `:neutral` (the default), `:info`, `:success`, `:warning`, or `:danger`. |
+| [`show_zero?`](#nav-group-item-count-show_zero?){: #nav-group-item-count-show_zero? } | `boolean` | `false` | Whether a count of zero shows a badge ("0"). By default nothing to count shows no badge (no unread notifications: no "0"). |
 
 
 

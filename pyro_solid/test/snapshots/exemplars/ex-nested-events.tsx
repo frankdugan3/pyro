@@ -27,8 +27,11 @@ export function ExNestedEvents(props: ExNestedEventsProps): JSX.Element {
   return (
     <div {...rest} class={["pyro-ex-nested-events", props.class]}>
       <ExNativeRoot data-part="reveal" label="Show" onClick={() => props.onReveal?.()} />
+      {" "}
       <ExHandled data-part="note" label="Saved" onDismiss={() => props.onClose?.()} />
+      {" "}
       <ExNativeRoot data-part="hide" label="Hide" onClick={() => props.onHide?.({ how: "click" })} />
+      {" "}
       <ExHandled
         data-part="hide-note"
         label="Hidden"

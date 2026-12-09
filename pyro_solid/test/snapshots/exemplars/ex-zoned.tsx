@@ -49,9 +49,11 @@ export function ExZoned(props: ExZonedProps): JSX.Element {
         onInput={(e) => p.onInput?.({ value: zonedValue(e.currentTarget.value, p.timeZone ?? page.timeZone(), p.kind === "naive") })}
         onChange={(e) => p.onChange?.({ value: zonedValue(e.currentTarget.value, p.timeZone ?? page.timeZone(), p.kind === "naive") })}
       />
+      {" "}
       <Show when={p.timeZone !== undefined}>
         <span data-part="zone">{p.timeZone}</span>
       </Show>
+      {" "}
       <input
         data-part="canonical"
         type="hidden"

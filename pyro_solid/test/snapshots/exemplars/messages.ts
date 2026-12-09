@@ -39,6 +39,12 @@ export function build(t: Lookup, category: (n: number) => string) {
       items: ({ count }: { count: number }): string => { switch (category(count)) { case "one": return fill(t("ex_messages", "%{count} item"), { count }); default: return fill(t("ex_messages", "%{count} items"), { count }); } },
       results: ({ count }: { count: number }): string => { if (count === 0) return fill(t("ex_messages", "No results"), { count }); switch (category(count)) { case "one": return fill(t("ex_messages", "%{count} result"), { count }); default: return fill(t("ex_messages", "%{count} results"), { count }); } },
     },
+    exStateMessages: {
+      hide: t("ex_state_messages", "Hide"),
+      show: t("ex_state_messages", "Show"),
+      page: ({ page }: { page: number }): string => fill(t("ex_state_messages", "Page %{page}"), { page }),
+      items: ({ count }: { count: number }): string => { if (count === 0) return fill(t("ex_state_messages", "No items"), { count }); switch (category(count)) { case "one": return fill(t("ex_state_messages", "%{count} item"), { count }); default: return fill(t("ex_state_messages", "%{count} items"), { count }); } },
+    },
     exPreferences: {
       theme: t("ex_preferences", "Theme"),
       light: t("ex_preferences", "Light"),

@@ -23,6 +23,12 @@ defmodule Pyro.Components.TriState do
     prop :yes_label, :string, text?: true, doc: "The word for true. \"Yes\" without it."
     prop :no_label, :string, text?: true, doc: "The word for false. \"No\" without it."
     prop :any_label, :string, text?: true, doc: "The word for nil. \"Any\" without it."
+
+    prop :yes_count, :integer,
+      doc: "The records that true finds (a facet count), shown after Yes."
+
+    prop :no_count, :integer, doc: "The records that false finds (a facet count), shown after No."
+
     prop :errors, {:list, :string}, default: [], doc: "The errors, which show under the radios."
 
     prop :describedby, :string,
@@ -67,6 +73,7 @@ defmodule Pyro.Components.TriState do
             )}
           />
           <span>{yes_label || msg(:yes)}</span>
+          <span :if={yes_count != nil} :part="yes_count">{format(yes_count, :number)}</span>
         </label>
         <label :part="option no_option">
           <input
@@ -81,6 +88,7 @@ defmodule Pyro.Components.TriState do
             )}
           />
           <span>{no_label || msg(:no)}</span>
+          <span :if={no_count != nil} :part="no_count">{format(no_count, :number)}</span>
         </label>
         <label :part="option any_option">
           <input
@@ -134,6 +142,18 @@ defmodule Pyro.Components.TriState do
       }
     }
 
+    /* A count of the records (a facet count), like FilterBar's. */
+    [part~="yes-count"], [part~="no-count"] {
+      min-inline-size: --space(5);
+      padding-inline: --space(1);
+      border-radius: --radius(small);
+      background-color: --color(neutral, subtle);
+      color: --color(neutral, contrast_muted);
+      font-size: --font-size(caption);
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+    }
+
     :host([data-read-only]) [part~="option"], :host([data-read-only]) [part~="radio"] {
       cursor: default;
     }
@@ -155,6 +175,13 @@ defmodule Pyro.Components.TriState do
       story :yes do
         props label: "Filtered", name: "filtered", value: true
         handles [:change]
+      end
+
+      story :counts do
+        description "Facet counts: the records that Yes and No find."
+        props label: "Filtered", name: "filtered", yes_count: 12, no_count: 3
+        text :yes_count, "12"
+        text :no_count, "3"
       end
 
       story :read_only do

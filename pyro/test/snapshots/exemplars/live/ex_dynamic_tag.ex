@@ -9,13 +9,26 @@ defmodule Pyro.Exemplars.Live.ExDynamicTag do
 
   attr :title, :string, required: true, doc: "The heading."
   attr :level, :integer, default: 2, doc: "The heading level: 2, 3 or 4."
+  attr :steps, :list, default: [], doc: "The steps; a done one is struck through."
   attr :class, :any, default: nil, doc: "Extra classes."
   attr :rest, :global
 
   def ex_dynamic_tag(assigns) do
     ~H"""
     <section class={["pyro-ex-dynamic-tag", @class]} {@rest}>
+      <.dynamic_tag
+        tag_name={if @level == 2, do: "span", else: "i"}
+        data-part="marker"
+        aria-hidden="true"
+      ></.dynamic_tag>
       <.dynamic_tag tag_name={heading(@level)} data-part="heading">{@title}</.dynamic_tag>
+      <ol>
+        <li :for={step <- @steps} :key={step.id}>
+          <.dynamic_tag tag_name={if step.done, do: "s", else: "span"} data-part="step">
+            {step.label}
+          </.dynamic_tag>
+        </li>
+      </ol>
     </section>
     """
   end

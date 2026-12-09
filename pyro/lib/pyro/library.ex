@@ -358,7 +358,13 @@ defmodule Pyro.Library.Info do
       props = for p <- ir.props, do: p.name
       slots = Enum.map(ir.slots, & &1.name)
 
-      for {given, names, what} <- [{child.props, props, "prop"}, {child.slots, slots, "slot"}],
+      events = for %Pyro.IR.Event{native: false, name: n} <- ir.events, do: n
+
+      for {given, names, what} <- [
+            {child.props, props, "prop"},
+            {child.slots, slots, "slot"},
+            {Enum.map(child.handles, &{&1, true}), events, "event"}
+          ],
           {name, _} <- given,
           name not in names do
         base ++
