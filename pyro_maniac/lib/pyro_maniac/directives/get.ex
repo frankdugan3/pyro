@@ -6,8 +6,9 @@ defmodule PyroManiac.Directives.Get do
       :pm-get="b <- Resource.action where id == {...}"
 
   The value is a query (`PyroManiac.Template.Ash.Query`) with a source and
-  a `where` that sets the primary key or an identity with `==`; it takes no
-  `sort` and no `page`. The name is the record in the subtree; it is not
+  a `where` that sets the primary key or an identity with `==`, and an
+  optional `load` (as `PyroManiac.Directives.Read`); it takes no `sort` and
+  no `page`. The name is the record in the subtree; it is not
   bound in the whole template.
 
   **Where:** an element or a component.

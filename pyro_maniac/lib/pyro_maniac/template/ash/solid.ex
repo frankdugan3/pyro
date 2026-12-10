@@ -101,7 +101,11 @@ defmodule PyroManiac.Template.Ash.Solid do
     loop = loop_params(q, all)
 
     collection? = Ash.fills_collection?(node, d)
-    paths = paths(d, q, node, collection?, all, ctx) ++ SolidBoards.paths(node)
+
+    paths =
+      paths(d, q, node, collection?, all, ctx) ++
+        SolidBoards.paths(node) ++ Enum.map(q.load, & &1.names)
+
     title? = layer_title?(d, all, ctx)
     paths = if title?, do: Enum.uniq(paths ++ [[:label]]), else: paths
     check_exposed!(d, q, paths, ctx)

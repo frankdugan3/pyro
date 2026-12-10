@@ -73,6 +73,29 @@ defmodule PyroManiac.Template.Ash.FieldsTest do
              ]
     end
 
+    test "a field read whole and read deeper selects all of it" do
+      whole = [
+        "id",
+        %{"readings" => ["gravity", "takenOn", "temperature", %{"checks" => ["passed", "note"]}]}
+      ]
+
+      assert Fields.selection(Fermentation, [[:readings, :taken_on], [:readings]]) == whole
+      assert Fields.selection(Fermentation, [[:readings], [:readings, :taken_on]]) == whole
+    end
+
+    test "a field read deeper only selects what it reads" do
+      assert Fields.selection(Fermentation, [[:readings, :taken_on]]) ==
+               ["id", %{"readings" => ["takenOn"]}]
+    end
+
+    test "a field read whole has all its fields in the record type" do
+      assert {:map, fields} =
+               Fields.record_type(Fermentation, [[:readings, :taken_on], [:readings]])
+
+      assert {:optional, {:list, {:map, reading}}} = Keyword.fetch!(fields, :readings)
+      assert Keyword.keys(reading) -- [:taken_on] != []
+    end
+
     test "a map with `fields` constraints selects its fields" do
       assert Fields.selection(Fermentation, [[:totals, :days]]) ==
                ["id", %{"totals" => ["days", "abv"]}]

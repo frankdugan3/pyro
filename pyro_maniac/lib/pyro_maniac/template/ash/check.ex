@@ -14,7 +14,7 @@ defmodule PyroManiac.Template.Ash.Check do
   """
 
   alias Pyro.Template.{Expr, Types}
-  alias PyroManiac.Template.Ash.{Query, Schema, To}
+  alias PyroManiac.Template.Ash.{Fields, Query, Schema, To}
 
   @ordered [:<, :<=, :>, :>=]
 
@@ -27,6 +27,7 @@ defmodule PyroManiac.Template.Ash.Check do
       {where, ctx, e1} = where(q.where, ctx)
       {sort, ctx, e2} = sort(q.sort, ctx)
       {page, ctx, e3} = page(q.page, ctx)
+      e3 = e3 ++ Enum.flat_map(q.load, &load_item(&1, ctx))
       e1 = if e1 == [], do: one_record(q, where, ctx), else: e1
 
       case e1 ++ e2 ++ e3 do
@@ -917,6 +918,44 @@ defmodule PyroManiac.Template.Ash.Check do
        ]}
 
   # `page` ------------------------------------------------------------------------
+
+  # A path of `load`: a field of the resource, through relationships and
+  # embedded records, which the action's `expose` loads.
+  defp load_item(path, ctx) do
+    cond do
+      not loadable?(ctx.resource, path.names) ->
+        [
+          err(
+            path.at,
+            "#{Schema.short(ctx.resource)} has no public field `#{Query.format_path(path)}` to load."
+          )
+        ]
+
+      Fields.not_exposed(ctx.resource, ctx.expose.loads, [path.names]) != [] ->
+        [
+          err(
+            path.at,
+            "#{Schema.short(ctx.resource)} does not expose `#{Query.format_path(path)}` to load in `#{ctx.action}`. Add it to the resource: `#{Schema.expose_line(ctx.action, :loads, ctx.expose.loads, path.names)}`."
+          )
+        ]
+
+      true ->
+        []
+    end
+  end
+
+  defp loadable?(resource, [name | rest]) do
+    case Ash.Resource.Info.public_relationship(resource, name) do
+      %{destination: dest} ->
+        rest == [] or loadable?(dest, rest)
+
+      nil ->
+        case Fields.embedded_resource(resource, name) do
+          nil -> rest == [] and Fields.public_field?(resource, name)
+          embedded -> rest == [] or loadable?(embedded, rest)
+        end
+    end
+  end
 
   defp page(nil, ctx), do: {nil, ctx, []}
 

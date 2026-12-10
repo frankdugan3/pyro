@@ -7,6 +7,7 @@ defmodule PyroManiac.Template.Ash.Query do
         where stage != :dumped and {f}
         sort {s}, -batch_number nils last
         page {pager}
+        load recipe.name, quality_tests
 
     * the source: `name <- Resource.action(args)` (a read action of the
       resource, `Ash.Resource.Info.action/2`), or a relationship of
@@ -15,9 +16,14 @@ defmodule PyroManiac.Template.Ash.Query do
       `and`, `or` and `not`; a `{hole}` alone is a filter, ANDed in;
     * `sort`: holes, then fields, `-` for descending, `nils first` or
       `nils last`;
-    * `page {pager}`, `page 25` or `limit 5`.
+    * `page {pager}`, `page 25` or `limit 5`;
+    * `load`: paths of fields to load besides those that the template
+      reads, for what it cannot see (a value that runtime code reads), each
+      `field` or a path through relationships and embedded records
+      (`recipe.name`); a path that ends at a relationship or an embedded
+      record loads all of its attributes.
 
-  `:pm-get` takes the source and `where` only.
+  `:pm-get` takes the source, `where` and `load`.
 
   ## The tree
 
@@ -38,7 +44,8 @@ defmodule PyroManiac.Template.Ash.Query do
     * `sort` - `[{:hole, %Expr{}, pos} | {:field, path, :asc | :desc, nils}]`
       with `nils` `:first`, `:last` or nil;
     * `page` - nil, `{:hole, %Expr{}, pos}`, `{:size, n, pos}` or `{:limit,
-      n, pos}`.
+      n, pos}`;
+    * `load` - a list of paths.
 
   A `pos` is `%{line: line, column: column}` in the file.
   `PyroManiac.Template.Ash`'s `check` fills `resolved` with what it
@@ -48,11 +55,22 @@ defmodule PyroManiac.Template.Ash.Query do
   alias Pyro.Template.Syntax
   alias PyroManiac.Template.Ash.Lexer
 
-  defstruct [:kind, :name, :at, :source, :where, :resolved, :measure, sort: [], page: nil]
+  defstruct [
+    :kind,
+    :name,
+    :at,
+    :source,
+    :where,
+    :resolved,
+    :measure,
+    sort: [],
+    page: nil,
+    load: []
+  ]
 
   @functions ~w(is_nil contains string_starts_with string_ends_with has)
   @cmp %{"==" => :==, "!=" => :!=, "<" => :<, "<=" => :<=, ">" => :>, ">=" => :>=}
-  @clauses ~w(where sort page limit)
+  @clauses ~w(where sort page limit load)
 
   @doc "The predicate functions of `where`."
   def functions, do: @functions
@@ -264,9 +282,10 @@ defmodule PyroManiac.Template.Ash.Query do
   defp text({_, t, _, _}), do: t
 
   defp clause_help(:read),
-    do: "A read takes `where`, `sort`, and `page` or `limit`, in that order, after its source."
+    do:
+      "A read takes `where`, `sort`, `page` or `limit`, and `load`, in that order, after its source."
 
-  defp clause_help(:get), do: "A get takes `where` after its source."
+  defp clause_help(:get), do: "A get takes `where` and `load` after its source."
 
   defp query([{:name, name, start, _} = t, {:op, "<-", _, _} | rest], state, kind) do
     if name in @clauses, do: fail("`#{name}` is a clause word; name the records otherwise.", t)
@@ -280,7 +299,8 @@ defmodule PyroManiac.Template.Ash.Query do
       source: source,
       where: clauses[:where],
       sort: Map.get(clauses, :sort, []),
-      page: clauses[:page]
+      page: clauses[:page],
+      load: Map.get(clauses, :load, [])
     }
 
     {query, rest}
@@ -381,17 +401,20 @@ defmodule PyroManiac.Template.Ash.Query do
 
   # The clauses, each once, in order.
   defp clauses([{:name, word, _, _} = t | rest], state, kind, acc) when word in @clauses do
-    order = %{"where" => 0, "sort" => 1, "page" => 2, "limit" => 2}
+    order = %{"where" => 0, "sort" => 1, "page" => 2, "limit" => 2, "load" => 3}
     key = if word == "limit", do: :page, else: String.to_atom(word)
 
     cond do
-      kind == :get and word != "where" ->
+      kind == :get and word not in ["where", "load"] ->
         fail("`:pm-get` reads one record: it takes no `#{word}`.", t)
 
       Map.has_key?(acc, key) ->
         fail("`#{word}` is given twice#{if key == :page, do: " (with `page` or `limit`)"}.", t)
 
-      Enum.any?(Map.keys(acc), &(Map.get(%{where: 0, sort: 1, page: 2}, &1) > order[word])) ->
+      Enum.any?(
+        Map.keys(acc),
+        &(Map.get(%{where: 0, sort: 1, page: 2, load: 3}, &1) > order[word])
+      ) ->
         fail("`#{word}` comes before the clauses after it. #{clause_help(kind)}", t)
 
       true ->
@@ -429,6 +452,21 @@ defmodule PyroManiac.Template.Ash.Query do
     do: {{:limit, positive!(n, start), pos(state, start)}, rest}
 
   defp clause("limit", _rest, _state, t), do: fail("`limit` takes a number: `limit 5`.", t)
+
+  defp clause("load", [{:name, w, _, _} | _] = rest, state, _t) when w not in @clauses,
+    do: load_paths(rest, state, [])
+
+  defp clause("load", _rest, _state, t),
+    do: fail("`load` needs a field: `load recipe.name, notes`.", t)
+
+  defp load_paths(tokens, state, acc) do
+    {p, rest} = path(tokens, state)
+
+    case rest do
+      [{:punct, ",", _, _} | rest] -> load_paths(rest, state, [p | acc])
+      rest -> {Enum.reverse([p | acc]), rest}
+    end
+  end
 
   defp positive!(text, start) do
     case Integer.parse(text) do
@@ -713,7 +751,8 @@ defmodule PyroManiac.Template.Ash.Query do
       [
         q.where && "where " <> format_condition(q.where, opts, 0),
         q.sort != [] && "sort " <> Enum.map_join(q.sort, ", ", &format_sort(&1, opts)),
-        q.page && format_page(q.page, opts)
+        q.page && format_page(q.page, opts),
+        q.load != [] && "load " <> Enum.map_join(q.load, ", ", &format_path/1)
       ]
       |> Enum.filter(&is_binary/1)
 

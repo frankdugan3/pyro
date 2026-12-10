@@ -17,6 +17,10 @@ defmodule Pyro.Components.Table do
     A column with `header` heads its row, as a `th`, such as a name. `label` is the caption; set
     `show_label` to show it. Use DataTable for rows that the user sorts,
     selects or opens.
+
+    A column's `summary` is a text, such as a total that the caller has or
+    formats, in a row under the rows. The row shows when a column has one;
+    its first cell says "Total" when the first column has none.
     """
 
     prop :label, :string,
@@ -44,9 +48,16 @@ defmodule Pyro.Components.Table do
       entry: [
         label: :string,
         header: {:optional, :boolean},
-        align: {:optional, {:enum, [:start, :end, :center]}}
+        align: {:optional, {:enum, [:start, :end, :center]}},
+        summary: {:optional, :string}
       ],
-      doc: "A column: its `label`, and the content of its cell for each row."
+      doc:
+        "A column: its `label`, the content of its cell for each row, and its `summary` under the rows."
+
+    messages do
+      message :total, "Total",
+        doc: "The label of the row of the column summaries, when the first column has none."
+    end
 
     template ~PYRO"""
     <div>
@@ -73,6 +84,19 @@ defmodule Pyro.Components.Table do
             <td :part="empty" colspan={Enum.count(col)}>{empty}</td>
           </tr>
         </tbody>
+        <tfoot :if={Enum.any?(col, fn c -> c.summary != nil end)}>
+          <tr :part="foot_row">
+            <td
+              :for={{c, ci} <- Enum.with_index(col)}
+              :tag={if c.header == true, do: "th", else: "td"}
+              :part="foot_cell"
+              data-align={c.align}
+            >
+              <span :if={c.summary != nil} :part="summary">{c.summary}</span>
+              <span :if={c.summary == nil and ci == 0} :part="foot_label">{msg(:total)}</span>
+            </td>
+          </tr>
+        </tfoot>
       </table>
     </div>
     """
@@ -139,11 +163,28 @@ defmodule Pyro.Components.Table do
       font-weight: --font-weight(medium);
     }
 
-    [part~="th"]:is([data-align="end"]), [part~="cell"]:is([data-align="end"]) {
+    /* The column summaries, under the rows. */
+    [part~="foot-cell"] {
+      vertical-align: top;
+      padding: --space(2) --space(3);
+      border-block-start: solid --border-width(control) --color(neutral, accent);
+      color: --color(neutral, contrast);
+      font-weight: --font-weight(strong);
+      text-align: start;
+    }
+
+    [part~="foot-label"] {
+      color: --color(neutral, contrast_muted);
+      font-size: --font-size(caption);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    [part~="th"]:is([data-align="end"]), [part~="cell"]:is([data-align="end"]), [part~="foot-cell"]:is([data-align="end"]) {
       text-align: end;
     }
 
-    [part~="th"]:is([data-align="center"]), [part~="cell"]:is([data-align="center"]) {
+    [part~="th"]:is([data-align="center"]), [part~="cell"]:is([data-align="center"]), [part~="foot-cell"]:is([data-align="center"]) {
       text-align: center;
     }
 
@@ -182,6 +223,25 @@ defmodule Pyro.Components.Table do
         root attrs: [data_show_label: true]
       end
 
+      # The totals, which the caller has, under the rows; the first column
+      # has none, so its footer cell says "Total".
+      story :summaries do
+        props label: "Hours",
+              rows: [
+                %{name: "Ada", paid: "40.00"},
+                %{name: "Grace", paid: "38.50"}
+              ]
+
+        slots col: [
+                {[label: "Employee", header: true], [{:arg, :name}]},
+                {[label: "Paid", align: :end, summary: "78.50"], [{:arg, :paid}]}
+              ]
+
+        part :foot_row
+        text :summary, "78.50"
+        text :foot_label, "Total"
+      end
+
       story :empty do
         props label: "Ingredients", rows: [], empty: "No ingredients yet."
         slots col: [{[label: "Ingredient"], [{:arg, :name}]}]
@@ -194,6 +254,11 @@ defmodule Pyro.Components.Table do
       expect "a table without rows and without an empty text has no empty row" do
         given label: "Ingredients", rows: []
         no_part :empty
+      end
+
+      expect "a table without summaries has no footer row" do
+        given label: "Ingredients", rows: []
+        no_part :foot_row
       end
     end
   end

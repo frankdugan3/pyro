@@ -201,7 +201,7 @@ defmodule PyroManiac.Template.ListsTest do
       """)
 
     assert tsx =~
-             ~S|fields: ["id", "name", { summary: ["readings"] }, { totals: ["days", "abv"] }, { readings: ["takenOn", "temperature", { checks: ["note", "passed"] }] }]|
+             ~S|fields: ["id", "name", { summary: ["readings"] }, { totals: ["days", "abv"] }, { readings: ["takenOn", "temperature", { checks: ["passed", "note"] }] }]|
 
     assert tsx =~
              "readings?: { takenOn: string; temperature?: string; checks?: { passed: boolean; note?: string }[] }[]"
@@ -216,6 +216,35 @@ defmodule PyroManiac.Template.ListsTest do
              """)
 
     assert message =~ "no field `nope`"
+  end
+
+  # What a read loads of the rows that a component hands to a slot: the
+  # `:let` reads them.
+  describe "the loads of rows passed to a component" do
+    test "the read's own list: what the `:let` reads" do
+      tsx =
+        tsx(~S"""
+        <div :pm-read="ferms <- Brew.Fermentation.read">
+          <PyroManiac.Fixtures.OpenTable rows={ferms}><:col :let={f} label="Name">{f.name}</:col></PyroManiac.Fixtures.OpenTable>
+        </div>
+        """)
+
+      assert tsx =~ ~S|fields: ["id", "name"],|
+    end
+
+    test "an embedded list with a default: what the `:let` and a loop read, no more" do
+      tsx =
+        tsx(~S"""
+        <div :pm-read="ferms <- Brew.Fermentation.read">
+          <div :for={f <- ferms}>
+            <PyroManiac.Fixtures.OpenTable rows={f.readings || []}><:col :let={r} label="On">{r.taken_on}</:col></PyroManiac.Fixtures.OpenTable>
+            <p :for={r <- f.readings || []}><i :if={r.temperature != nil}>!</i></p>
+          </div>
+        </div>
+        """)
+
+      assert tsx =~ ~S|fields: ["id", { readings: ["takenOn", "temperature"] }],|
+    end
   end
 
   # A read with keyset pagination only (Task): the pager turns to the page

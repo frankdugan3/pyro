@@ -2,19 +2,22 @@ defmodule PyroManiac.Directives.Read do
   @moduledoc """
   `:pm-read` reads a list of records through a read action of a resource.
 
-      :pm-read="rows <- Resource.action(args) where ... sort ... page ..."
+      :pm-read="rows <- Resource.action(args) where ... sort ... page ... load ..."
 
   The value is a query (`PyroManiac.Template.Ash.Query`): a name, `<-`, the
   source (a read action of a resource with its arguments, by name or in
   order, or a to-many relationship of a record, `{b}.quality_tests`), and
-  the optional clauses `where`, `sort`, `page` (or `limit`). `{...}` holes
-  take template values: a FilterBar's filter (`where {f}`), a DataTable's
-  sort (`sort {table.sort}`), a Pagination's page (`page {pager}`).
-  `where`, `sort` and `page` are typed against the resource and checked
-  against its surface (`expose`): a field or an action outside it is an
-  error that prints the `expose` line to add. The fields to load are
-  inferred from what the template reads of the records
-  (`PyroManiac.Template.Ash.Fields`).
+  the optional clauses `where`, `sort`, `page` (or `limit`) and `load`.
+  `{...}` holes take template values: a FilterBar's filter (`where {f}`), a
+  DataTable's sort (`sort {table.sort}`), a Pagination's page
+  (`page {pager}`). `where`, `sort`, `page` and `load` are typed against
+  the resource and checked against its surface (`expose`): a field or an
+  action outside it is an error that prints the `expose` line to add.
+
+  The fields to load are inferred from what the template reads of the
+  records (`PyroManiac.Template.Ash.Fields`). `load recipe.name, notes`
+  loads paths that the template does not read itself, and adds them to the
+  records' type.
 
   **Where:** an element or a component.
 

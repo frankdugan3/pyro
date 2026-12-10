@@ -1,142 +1,76 @@
 defmodule PyroManiac.Template.Ash.Fields do
   @moduledoc """
-  The fields that a read loads, inferred from what the typed template
-  reads from its records (`{:field, type, subject, key}` chains):
+  The fields that a read loads: what the typed template reads of its
+  records, by Pyro's reads (`Pyro.Template.Types.reads/3`), and the paths
+  of the read's `load` clause.
 
-    * on a component, its rows through the component's item slots
-      (`:let`), `:for`s over the rows, and what the component itself
-      declares it reads of each row (`component_reads/2`);
-    * on an element, the `:for`s over the list in its subtree;
-    * of a get, the record in its subtree;
+  The reads follow `:for`s (over to-many relationships too), a
+  component's item slots (`:let`), `x || default`, and the per-prop reads
+  of nested components (`"reads"` in a manifest), so a read that renders
+  `<StageProgress batch={b} />` loads what StageProgress reads of `batch`.
 
-  through `:for`s over to-many relationships too (`:for={t <- b.tests}`).
-  A path that ends at a relationship (a record passed whole) loads the
-  relationship's public attributes. The primary key is always loaded.
-
-  `component_reads/2` gives the paths that a nested component reads of a
-  record passed in a prop: Pyro's per-prop reads of the component
-  (`"reads"` in a manifest), so a read that renders `<StageProgress
-  batch={b} />` loads what StageProgress reads of `batch`.
+  A value that the template passes on opaquely (a record handed to code
+  that Pyro cannot see through) is read whole: its public attributes. A
+  field read whole and by paths loads the whole and the paths. A test of
+  whether a field is there (`x != nil`) loads it whole only when the
+  template reads nothing of it. The primary key is always loaded.
   """
 
-  alias Pyro.Template.{Attr, Component, Expr, For, SlotEntry}
+  alias Pyro.Template.{SlotEntry, Types}
   alias PyroManiac.Template.Ash.Schema
 
   @doc """
   The paths (lists of field names) that `nodes` read from the roots,
   `%{ref_key => root}` with `ref_key` `{:param, name}` or `{:var, name}`
   and `root` `{:record, base}`, `{:list, base}` or `:state` (a read's state,
-  whose `rows` is the list).
+  whose `rows` is the list), in the order of the template. Pyro's reads
+  (`Pyro.Template.Types.reads/3`) follow each root.
   """
-  def paths(nodes, roots), do: nodes |> walk(roots, []) |> Enum.reverse() |> Enum.uniq()
+  def paths(nodes, roots) do
+    nodes = Enum.flat_map(List.wrap(nodes), &expand/1)
 
-  @doc """
-  The paths that the component `module` reads of a value passed in `prop`,
-  through the components it passes the value on to
-  (`Pyro.Component.Info.reads/2`): `[[:stage], [:recipe, :name]]`. Empty
-  when Pyro does not know the component.
-  """
-  def component_reads(module, prop) do
-    if module && Pyro.Component.component?(module),
-      do: Pyro.Component.Info.reads(module, prop),
-      else: []
+    roots
+    |> Enum.flat_map(fn {binding, root} ->
+      nodes
+      |> Types.reads(binding, sorted: false, presence: true)
+      |> Enum.flat_map(&from_root(&1, root))
+    end)
+    |> present()
+    |> Enum.uniq()
   end
 
-  # The walk --------------------------------------------------------------------
+  # An item slot of the read's component is read with its `:let` as a root.
+  defp expand(%SlotEntry{} = s),
+    do: [s.condition | Enum.map(s.attrs, & &1.value)] ++ s.children
 
-  defp walk(%For{list: list, var: var, body: body} = f, roots, acc) when not is_nil(list) do
-    acc = walk([f.key, f.from, f.to], roots, acc)
+  defp expand(node), do: [node]
 
-    case list_root(list, roots) do
-      {:list, base} ->
-        roots = Map.put(roots, {:param, var_name(var)}, {:record, base})
-        walk(body, roots, acc)
+  defp from_root({:present, path}, root),
+    do: Enum.map(from_root(path, root), &{:present, &1})
 
-      _ ->
-        walk(body, roots, walk(list, roots, acc))
-    end
-  end
+  defp from_root(path, {kind, base}) when kind in [:record, :list], do: [base ++ path]
 
-  defp walk(%Component{module: module} = c, roots, acc) do
-    passed =
-      for %Attr{name: name, value: %Expr{typed: typed}} <- c.attrs,
-          typed != nil,
-          base <- passed(resolve(chain(typed), roots)),
-          path <- component_reads(module, String.to_atom(name)),
-          do: base ++ path
+  # A read's state: its `rows` are the records.
+  defp from_root([:rows | rest], :state), do: [rest]
+  defp from_root(_path, :state), do: []
 
-    walk(Map.from_struct(c), roots, passed ++ acc)
-  end
+  # A test of whether a field is there (`x != nil`) loads it: the fields
+  # that the template reads of it, or the whole field when it reads none.
+  defp present(paths) do
+    Enum.flat_map(paths, fn
+      {:present, []} ->
+        []
 
-  defp walk(%SlotEntry{} = s, roots, acc), do: walk(Map.from_struct(s), roots, acc)
+      {:present, path} ->
+        n = length(path)
 
-  defp walk({:field, _, subject, _} = t, roots, acc) do
-    case resolve(chain(t), roots) do
-      {:record, path} -> [path | acc]
-      {:list, _} -> acc
-      _ -> walk(subject, roots, acc)
-    end
-  end
+        if Enum.any?(paths, &(is_list(&1) and length(&1) > n and Enum.take(&1, n) == path)),
+          do: [],
+          else: [path]
 
-  defp walk(%_{} = s, roots, acc), do: walk(Map.from_struct(s), roots, acc)
-  defp walk(%{} = m, roots, acc), do: Enum.reduce(Map.values(m), acc, &walk(&1, roots, &2))
-  defp walk(l, roots, acc) when is_list(l), do: Enum.reduce(l, acc, &walk(&1, roots, &2))
-  defp walk(t, roots, acc) when is_tuple(t), do: walk(Tuple.to_list(t), roots, acc)
-  defp walk(_, _roots, acc), do: acc
-
-  defp passed({:record, path}), do: [path]
-  defp passed({:list, base}), do: [base]
-  defp passed(_), do: []
-
-  defp var_name(%Expr{quoted: {name, _, ctx}}) when is_atom(name) and is_atom(ctx), do: name
-  defp var_name({name, _, ctx}) when is_atom(name) and is_atom(ctx), do: name
-  defp var_name(name) when is_atom(name), do: name
-  defp var_name(_), do: nil
-
-  # A `:for`'s list as a root: the rows of a read, or a to-many
-  # relationship of a record (`b.quality_tests`).
-  defp list_root(%Expr{typed: typed}, roots), do: list_root(typed, roots)
-
-  # A list field that may be nil, with a default: `r.readings || []`.
-  defp list_root({:op, _type, :default, [list, _default]}, roots), do: list_root(list, roots)
-
-  defp list_root(typed, roots) do
-    case resolve(chain(typed), roots) do
-      {:record, path} -> if list_type?(typed), do: {:list, path}
-      other -> other
-    end
-  end
-
-  defp list_type?({:field, type, _, _}), do: list_type?(type)
-  defp list_type?({:optional, t}), do: list_type?(t)
-  defp list_type?({:list, _}), do: true
-  defp list_type?(_), do: false
-
-  # `{root_key, keys}` of a chain of fields from a variable, or nil.
-  defp chain({:field, _, subject, key}) do
-    case chain(subject) do
-      {root, keys} -> {root, keys ++ [key]}
-      nil -> nil
-    end
-  end
-
-  defp chain({:param, _, name}), do: {{:param, name}, []}
-  defp chain({:var, _, name}), do: {{:var, name}, []}
-  defp chain(_), do: nil
-
-  # What a chain is: `{:record, path}` (a path of a record), `{:list, base}`
-  # (a list of records at `base`), or nil.
-  defp resolve(nil, _roots), do: nil
-
-  defp resolve({root, keys}, roots) do
-    case {Map.get(roots, root), keys} do
-      {nil, _} -> nil
-      {:state, [:rows]} -> {:list, []}
-      {:state, _} -> nil
-      {{:list, base}, []} -> {:list, base}
-      {{:list, _}, _} -> nil
-      {{:record, base}, keys} -> {:record, base ++ keys}
-    end
+      path ->
+        [path]
+    end)
   end
 
   @doc """
@@ -176,8 +110,7 @@ defmodule PyroManiac.Template.Ash.Fields do
 
     known =
       for {k, t} <- fields, Map.has_key?(groups, k) do
-        rests = Enum.reject(Map.fetch!(groups, k), &(&1 == []))
-        {k, narrow(t, if(rests == [], do: whole(t), else: rests))}
+        {k, narrow(t, with_whole(Map.fetch!(groups, k), fn -> whole(t) end))}
       end
 
     unknown =
@@ -270,7 +203,8 @@ defmodule PyroManiac.Template.Ash.Fields do
 
   # The embedded resource of a public attribute (or of the items of a list
   # attribute), whose fields a read selects as a relationship's.
-  defp embedded_resource(resource, name) do
+  @doc false
+  def embedded_resource(resource, name) do
     case Ash.Resource.Info.public_attribute(resource, name) do
       %{type: type, constraints: constraints} -> embedded_of(type, constraints || [])
       nil -> nil
@@ -304,14 +238,23 @@ defmodule PyroManiac.Template.Ash.Fields do
   end
 
   # A relationship read whole loads its public attributes.
-  defp inner_paths(dest, rests) do
-    case Enum.reject(rests, &(&1 == [])) do
-      [] -> Enum.map(Ash.Resource.Info.public_attributes(dest), &[&1.name])
-      deeper -> deeper
-    end
+  defp inner_paths(dest, rests),
+    do:
+      with_whole(rests, fn ->
+        Enum.map(Ash.Resource.Info.public_attributes(dest), &[&1.name])
+      end)
+
+  # The paths under a field: those that it reads, and the paths of `whole`
+  # with them when the field is read whole too (`[]`), or only those of
+  # `whole` when it reads none. A read whole needs the whole value, so it
+  # wins over the fields that other uses read.
+  defp with_whole(rests, whole) do
+    deeper = Enum.reject(rests, &(&1 == []))
+    if deeper == [] or [] in rests, do: Enum.uniq(whole.() ++ deeper), else: deeper
   end
 
-  defp public_field?(resource, name) do
+  @doc false
+  def public_field?(resource, name) do
     Ash.Resource.Info.public_attribute(resource, name) != nil or
       Ash.Resource.Info.public_calculation(resource, name) != nil or
       Ash.Resource.Info.public_aggregate(resource, name) != nil

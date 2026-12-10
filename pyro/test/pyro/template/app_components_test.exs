@@ -217,6 +217,67 @@ defmodule Pyro.Template.AppComponentsTest do
       assert Types.reads(nodes, {:var, :batches}, component: &resolve/1) == [[:id], [:name]]
     end
 
+    @test {:map, [id: :string, kind: :string, note: :string]}
+    @tested {:map,
+             [
+               tests: {:optional, {:list, @test}},
+               summary: {:optional, {:map, [total: :string, count: :string]}}
+             ]}
+
+    defp tested(source), do: check(source, props: [batch: @tested])
+
+    test "through a default of a list: a slot's items and a loop's are the list's" do
+      {nodes, []} =
+        tested(~S"""
+        <Table rows={batch.tests || []}>
+          <:col :let={t} id="kind" label="Kind">{t.kind}</:col>
+        </Table>
+        <p :for={t <- batch.tests || []}>{t.note}</p>
+        """)
+
+      # The list handed to the slot is not read whole: the `:let` reads it.
+      assert Types.reads(nodes, {:var, :batch}, component: &resolve/1) ==
+               [[:tests, :kind], [:tests, :note]]
+    end
+
+    test "a list passed to a component that only hands it to its slot, without a `:let`, reads nothing" do
+      {nodes, []} = tested(~S"<Table rows={batch.tests || []} />")
+      assert Types.reads(nodes, {:var, :batch}, component: &resolve/1) == []
+    end
+
+    test "a default that reads a binding is not the value" do
+      {nodes, []} =
+        check(~S"<p>{(batch.summary || other).total}</p>",
+          props: [batch: @tested, other: {:map, [total: :string, count: :string]}]
+        )
+
+      assert [:summary] in Types.reads(nodes, {:var, :batch}, component: &resolve/1)
+    end
+
+    test "with `presence: true`, a comparison with nil reads whether the field is there" do
+      {nodes, []} =
+        tested(~S"""
+        <p :if={batch.summary != nil}>{batch.summary.total}</p>
+        """)
+
+      assert Types.reads(nodes, {:var, :batch}, component: &resolve/1) ==
+               [[:summary], [:summary, :total]]
+
+      assert Types.reads(nodes, {:var, :batch},
+               component: &resolve/1,
+               presence: true,
+               sorted: false
+             ) == [{:present, [:summary]}, [:summary, :total]]
+    end
+
+    test "with `sorted: false`, the paths are in the order of the template" do
+      {nodes, []} =
+        tested(~S|<p :if={batch.summary != nil}>{batch.summary.total} {batch.summary.count}</p>|)
+
+      assert Types.reads(nodes, {:var, :batch}, component: &resolve/1, sorted: false) ==
+               [[:summary], [:summary, :total], [:summary, :count]]
+    end
+
     test "through a nested component's own reads" do
       ir = Pyro.Component.Info.ir(Pyro.TestApp.BatchRow)
       assert ir.prop_reads == %{batch: [[:name], [:recipe, :name]]}

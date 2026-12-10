@@ -19,7 +19,9 @@ defmodule Pyro.Template.Reads do
     * the slots of a nested component that get the items of a collection
       that it is passed (`<DataTable rows={batches}><:col :let={b}>`): `b`
       is an item of `batches`;
-    * a fragment's arg (`<.row item={b} />`).
+    * a fragment's arg (`<.row item={b} />`);
+    * a default that reads no binding (`b.tests || []`): the value is the
+      field's, as a `:for`'s list, a prop's value or a slot's items.
 
   A field that is used as a whole value (passed to a helper, compared,
   handed to a slot's caller) is read as a path of its own (`[:recipe]`).
@@ -34,14 +36,17 @@ defmodule Pyro.Template.Reads do
     st = %{
       component: Keyword.get(opts, :component) || (&default_ir/1),
       fragments: Keyword.get(opts, :fragments, %{}),
+      presence: Keyword.get(opts, :presence, false),
       seen: []
     }
 
-    nodes
-    |> List.wrap()
-    |> walk(roots(binding), st)
-    |> Enum.uniq()
-    |> Enum.sort()
+    paths =
+      nodes
+      |> List.wrap()
+      |> walk(roots(binding), st)
+      |> Enum.uniq()
+
+    if Keyword.get(opts, :sorted, true), do: Enum.sort(paths), else: paths
   end
 
   defp roots({kind, name}) when kind in [:var, :param, :arg], do: %{{kind, name} => []}
@@ -95,7 +100,7 @@ defmodule Pyro.Template.Reads do
       Enum.flat_map(c.attrs, fn
         %Attr{name: name, value: %Expr{}} = a ->
           case Map.fetch(passed, name) do
-            {:ok, path} -> child_reads(ir, name, path)
+            {:ok, path} -> child_reads(ir, name, path, feeds_slot?(ir, name))
             :error -> attr(a, aliases, st)
           end
 
@@ -155,8 +160,9 @@ defmodule Pyro.Template.Reads do
   defp attr(_attr, _aliases, _st), do: []
 
   # A nested component's reads of its prop, after the passed path; a prop
-  # that it reads no field of is a whole value.
-  defp child_reads(ir, name, path) do
+  # that it reads no field of is a whole value, unless it hands the items to
+  # a slot: the slot's `:let` reads them.
+  defp child_reads(ir, name, path, feeds_slot?) do
     child =
       case ir do
         %{prop_reads: reads} -> Map.get(reads, String.to_atom(name), [])
@@ -165,10 +171,36 @@ defmodule Pyro.Template.Reads do
 
     case {child, path} do
       {[], []} -> []
+      {[], _path} when feeds_slot? -> []
       {[], path} -> [path]
       {child, path} -> Enum.map(child, &(path ++ &1))
     end
   end
+
+  # Whether the prop `name` of a nested component gives its items to a
+  # slot: a collection with item slots, or a list of the open map that a
+  # slot gets.
+  defp feeds_slot?(nil, _name), do: false
+
+  defp feeds_slot?(ir, name) do
+    collection? =
+      Enum.any?(
+        Map.get(ir, :collections, []),
+        &(Atom.to_string(&1.name) == name and &1.item_slots != [])
+      )
+
+    collection? or open_list?(ir, name)
+  end
+
+  defp open_list?(%{open_map: open} = ir, name) when open != nil do
+    Enum.any?(
+      Map.get(ir, :props, []),
+      &(Atom.to_string(&1.name) == name and list_of?(&1.type, open))
+    ) and
+      Enum.any?(Map.get(ir, :slots, []), &(unwrap(&1.arg) == open))
+  end
+
+  defp open_list?(_ir, _name), do: false
 
   # The path of the records that a slot's `:let` gets: the items of a
   # collection of the nested component that is passed one of ours.
@@ -229,6 +261,16 @@ defmodule Pyro.Template.Reads do
   defp expr(nil, _aliases, _st), do: []
   defp expr(%Expr{typed: typed}, aliases, st), do: expr(typed, aliases, st)
 
+  # With `presence: true`, `x != nil` (or `== nil`) asks whether a field is
+  # there, not for the whole value: `{:present, path}`.
+  defp expr({:op, :boolean, op, [value, {:lit, nil, nil}]}, aliases, %{presence: true} = st)
+       when op in [:eq, :neq],
+       do: presence(value, aliases, st)
+
+  defp expr({:op, :boolean, op, [{:lit, nil, nil}, value]}, aliases, %{presence: true} = st)
+       when op in [:eq, :neq],
+       do: presence(value, aliases, st)
+
   defp expr(typed, aliases, st) when is_tuple(typed) do
     case resolve(typed, aliases) do
       {:ok, []} ->
@@ -244,6 +286,14 @@ defmodule Pyro.Template.Reads do
 
   defp expr(list, aliases, st) when is_list(list), do: Enum.flat_map(list, &expr(&1, aliases, st))
   defp expr(_other, _aliases, _st), do: []
+
+  defp presence(value, aliases, st) do
+    case resolve(value, aliases) do
+      {:ok, []} -> []
+      {:ok, path} -> [{:present, path}]
+      :error -> expr(value, aliases, st)
+    end
+  end
 
   # `Enum.filter(rows, fn r -> r.done end)`: the function's parameter is
   # an item of the list.
@@ -285,6 +335,19 @@ defmodule Pyro.Template.Reads do
     with {:ok, path} <- resolve(subject, aliases), do: {:ok, path ++ [key]}
   end
 
+  # A value with a default that reads no binding (`r.items || []`) is the
+  # value: a list that may be missing is still the binding's list.
+  defp resolve({:op, _type, :default, [value, default]}, aliases) do
+    if binding_free?(default), do: resolve(value, aliases), else: :error
+  end
+
   defp resolve(%Expr{typed: typed}, aliases), do: resolve(typed, aliases)
   defp resolve(_typed, _aliases), do: :error
+
+  defp binding_free?({kind, _type, name}) when kind in [:var, :param, :arg] and is_atom(name),
+    do: false
+
+  defp binding_free?(t) when is_tuple(t), do: t |> Tuple.to_list() |> Enum.all?(&binding_free?/1)
+  defp binding_free?(l) when is_list(l), do: Enum.all?(l, &binding_free?/1)
+  defp binding_free?(_), do: true
 end

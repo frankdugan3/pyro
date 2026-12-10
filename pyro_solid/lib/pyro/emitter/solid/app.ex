@@ -109,7 +109,9 @@ defmodule Pyro.Emitter.Solid.App do
     ~s|const #{name} = lazy(() => import("./#{Solid.file(c)}").then((m) => ({ default: m.#{name} })));|
   end
 
-  # The route of a page: its params are the page's props.
+  # The route of a page: its params are the page's props, which are camel
+  # case (`recipe_id` is `recipeId`); the router names a param as the route
+  # writes it.
   defp route_entry(c) do
     title = if c.title, do: ", title: #{Jason.encode!(c.title)}", else: ""
 
@@ -119,7 +121,9 @@ defmodule Pyro.Emitter.Solid.App do
           "() => <#{Solid.component_name(c)} />"
 
         params ->
-          attrs = Enum.map_join(params, "", &~s( #{&1}={props.params.#{&1} ?? ""}))
+          attrs =
+            Enum.map_join(params, "", &~s( #{IR.Names.camel(&1)}={props.params.#{&1} ?? ""}))
+
           "(props) => <#{Solid.component_name(c)}#{attrs} />"
       end
 

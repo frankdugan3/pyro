@@ -391,8 +391,11 @@ defmodule Pyro.Template.Types do
   nested component's slots that get the items of a collection it is passed
   (`Pyro.Template.Reads` has the rules). Options: `:component`, a function
   from a module to its `%Pyro.IR.Component{}` (a manifest's
-  `Pyro.Manifest.resolver/1`; compiled components by default), and
-  `:fragments`, `%{name => %Pyro.IR.Fragment{}}`.
+  `Pyro.Manifest.resolver/1`; compiled components by default),
+  `:fragments`, `%{name => %Pyro.IR.Fragment{}}`, `:sorted` (`true`;
+  `false` keeps the paths in the order of the template), and `:presence`
+  (`false`; `true` gives a comparison with `nil` as `{:present, path}`, a
+  read of whether the field is there rather than of the whole value).
 
   A template extension reads the caller's typed tree with it: the fields
   that `<DataTable rows={batches}><:col :let={b}>{b.recipe.name}</:col>`

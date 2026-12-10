@@ -142,7 +142,11 @@ defmodule PyroManiac.Template.AshTest do
         {~S|<b :pm-read="b <- Batch.read where a = 1">x</b>|, 1, 38,
          "`=` is not part of the query syntax."},
         {~S|<b :pm-read="b <- Batch.read sort a where b">x</b>|, 1, 37,
-         "`where` comes before the clauses after it. A read takes `where`, `sort`, and `page` or `limit`, in that order, after its source."},
+         "`where` comes before the clauses after it. A read takes `where`, `sort`, `page` or `limit`, and `load`, in that order, after its source."},
+        {~S|<b :pm-read="b <- Batch.read load notes where a == 1">x</b>|, 1, 41,
+         "`where` comes before the clauses after it. A read takes `where`, `sort`, `page` or `limit`, and `load`, in that order, after its source."},
+        {~S|<b :pm-read="b <- Batch.read load">x</b>|, 1, 30,
+         "`load` needs a field: `load recipe.name, notes`."},
         {~S|<b :pm-read="b <- Batch.read page 2 limit 3">x</b>|, 1, 37,
          "`limit` is given twice (with `page` or `limit`)."},
         {~S|<b :pm-read="b <- Batch.read limit 0">x</b>|, 1, 36,
@@ -178,6 +182,23 @@ defmodule PyroManiac.Template.AshTest do
           page {pager}
       " />
       """
+
+      assert Pyro.Formatter.Template.format(source, template_extensions: @ext) == formatted
+      assert Pyro.Formatter.Template.format(formatted, template_extensions: @ext) == formatted
+    end
+
+    test "load: paths after the other clauses, in a read and a get" do
+      {:ok, [%Element{ext: [read]}, _, %Element{ext: [get]} | _]} =
+        parse(~S"""
+        <div :pm-read="bs <- Brew.Batch.read where stage == :planned limit 3 load recipe.name, notes"></div>
+        <div :pm-get="b <- Brew.Batch.read where id == {id} load brewer"></div>
+        """)
+
+      assert [%{names: [:recipe, :name]}, %{names: [:notes]}] = read.value.load
+      assert [%{names: [:brewer]}] = get.value.load
+
+      source = ~S|<div :pm-read="bs <- Batch.read   load recipe.name,notes" />|
+      formatted = ~S|<div :pm-read="bs <- Batch.read load recipe.name, notes" />|
 
       assert Pyro.Formatter.Template.format(source, template_extensions: @ext) == formatted
       assert Pyro.Formatter.Template.format(formatted, template_extensions: @ext) == formatted
@@ -944,7 +965,34 @@ defmodule PyroManiac.Template.AshTest do
           []
         )
 
-      assert ~s(  fields: ["id", "stage", { recipe: ["id", "name"] }, "batchNumber", "version"],) in out.setup
+      assert ~s(  fields: ["id", "batchNumber", { recipe: ["id", "name"] }, "stage", "version"],) in out.setup
+    end
+
+    # Sparse loading: the template's reads give the fields, and `load` adds
+    # those that it does not read (for a value passed to code that Pyro
+    # cannot see through).
+    test "`load` adds its paths to the fields and to the row's type" do
+      out =
+        tsx(
+          ~S|<div :pm-read="bs <- Brew.Batch.read limit 3 load recipe.name, notes"><p :for={b <- bs} :key={b.id}>{b.batch_number}</p></div>|,
+          []
+        )
+
+      assert ~s(  fields: ["id", "batchNumber", { recipe: ["id", "name"] }, "notes", "version"],) in out.setup
+
+      assert hd(out.setup) =~ "recipe: { id: string; name: string }"
+      assert hd(out.setup) =~ "notes"
+    end
+
+    test "`load` takes the public fields that the action exposes" do
+      read = &~s|<div :pm-read="bs <- Brew.Batch.read load #{&1}"></div>|
+
+      assert messages(read.("recipe.name, brewer")) == []
+      assert messages(read.("nope")) == ["Batch has no public field `nope` to load."]
+
+      assert [message] = messages(read.("recipe.batches"))
+      assert message =~ "Batch does not expose `recipe.batches` to load in `read`."
+      assert message =~ "Add it to the resource: `expose :read, loads: ["
     end
 
     test "a record's `label` is its resource's `default_label`, as text" do

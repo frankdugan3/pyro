@@ -718,3 +718,27 @@ defmodule PyroManiac.Fixtures.BatchDashboard do
   # loads in full.
   use PyroManiac.ServerRoute, route: "/batches/:id/dashboard"
 end
+
+defmodule PyroManiac.Fixtures.OpenTable do
+  @moduledoc false
+  # A table of an open map, as Pyro.Components.Table: it hands each row of
+  # `rows` to the `col` slot, and reads no field of it.
+  use Pyro.Component, design: "test/support/template/design.json"
+
+  @row {:map, [], open: true}
+
+  component :fixture_open_table do
+    description "A table of open rows."
+    guide("A component that gives its rows to a slot, for the tests of the loads.")
+
+    prop(:label, :string, text?: true, default: "Rows", doc: "The accessible name.")
+    prop(:rows, {:list, @row}, default: [], doc: "The rows.")
+    slot(:col, arg: @row, entry: [label: :string], doc: "A column.")
+
+    template(~PYRO"""
+    <table aria-label={label}>
+      <tr :for={row <- rows}><td :for={c <- col}><:slot name="col" entry={c} arg={row}></:slot></td></tr>
+    </table>
+    """)
+  end
+end

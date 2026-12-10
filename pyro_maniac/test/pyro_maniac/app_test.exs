@@ -53,7 +53,7 @@ defmodule PyroManiac.AppTest do
     batches = files[dir <> "app-batches.tsx"]
 
     assert batches =~
-             ~s(fields: ["id", "batchNumber", "stage", { recipe: ["id", "name"] }, "version"],)
+             ~s(fields: ["id", "batchNumber", { recipe: ["id", "name"] }, "stage", "version"],)
 
     assert batches =~ ~s(<AppStage batch={b} />)
     assert batches =~ ~s(\\"route\\":\\"/batches/:id\\")
@@ -73,6 +73,15 @@ defmodule PyroManiac.AppTest do
 
     assert files[dir <> "routes.tsx"] =~
              ~s|  { path: "/batches/:id", component: (props) => <AppBatch id={props.params.id ?? ""} /> },|
+  end
+
+  test "routes.tsx passes a route param with an underscore to the page's camel-case prop" do
+    files = Map.new(Pyro.App.files(UI, [PyroManiac.Fixtures.AppRecipeBatch]))
+
+    assert files["tmp/fixture_app/solid/routes.tsx"] =~
+             ~s|<AppRecipeBatch recipeId={props.params.recipe_id ?? ""} batchId={props.params.batch_id ?? ""} />|
+
+    assert files["tmp/fixture_app/solid/app-recipe-batch.tsx"] =~ "pyroProps.batchId"
   end
 
   test "a :pm-column column shows a date-time as a date and an attachment's files as badges" do

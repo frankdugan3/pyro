@@ -172,3 +172,22 @@ defmodule PyroManiac.Fixtures.AppTests do
     """
   end
 end
+
+defmodule PyroManiac.Fixtures.AppRecipeBatch do
+  @moduledoc false
+  # A route whose params have an underscore: the router gives them as they
+  # are written (`recipe_id`), and the page's props are camel case
+  # (`recipeId`).
+  use PyroManiac.Fixtures.UI, :component
+  alias PyroManiac.Fixtures.Brew.Batch
+
+  component :app_recipe_batch do
+    route "/recipes/:recipe_id/batches/:batch_id"
+
+    template ~PYRO"""
+    <div :pm-get="batch <- Batch.read where id == {param(:batch_id)} and recipe.id == {param(:recipe_id)}">
+      <p>{batch.batch_number}</p>
+    </div>
+    """
+  end
+end
