@@ -97,6 +97,9 @@ defmodule PyroManiac.Template.Ash.Fields do
   # relationship of a record (`b.quality_tests`).
   defp list_root(%Expr{typed: typed}, roots), do: list_root(typed, roots)
 
+  # A list field that may be nil, with a default: `r.readings || []`.
+  defp list_root({:op, _type, :default, [list, _default]}, roots), do: list_root(list, roots)
+
   defp list_root(typed, roots) do
     case resolve(chain(typed), roots) do
       {:record, path} -> if list_type?(typed), do: {:list, path}
@@ -245,8 +248,58 @@ defmodule PyroManiac.Template.Ash.Fields do
     client = Schema.client(resource, name)
 
     case Ash.Resource.Info.public_relationship(resource, name) do
-      %{destination: dest} -> [%{client => selection(dest, inner_paths(dest, rests))}]
-      nil -> if public_field?(resource, name), do: [client], else: []
+      %{destination: dest} ->
+        [%{client => selection(dest, inner_paths(dest, rests))}]
+
+      nil ->
+        cond do
+          embedded = embedded_resource(resource, name) ->
+            [%{client => selection(embedded, inner_paths(embedded, rests))}]
+
+          fields = typed_map_fields(resource, name) ->
+            [%{client => fields}]
+
+          public_field?(resource, name) ->
+            [client]
+
+          true ->
+            []
+        end
+    end
+  end
+
+  # The embedded resource of a public attribute (or of the items of a list
+  # attribute), whose fields a read selects as a relationship's.
+  defp embedded_resource(resource, name) do
+    case Ash.Resource.Info.public_attribute(resource, name) do
+      %{type: type, constraints: constraints} -> embedded_of(type, constraints || [])
+      nil -> nil
+    end
+  end
+
+  defp embedded_of({:array, inner}, constraints),
+    do: embedded_of(inner, Keyword.get(constraints, :items, []))
+
+  defp embedded_of(Ash.Type.Struct, constraints), do: embedded_of(constraints[:instance_of], [])
+
+  defp embedded_of(type, _constraints) when is_atom(type) and not is_nil(type) do
+    if Code.ensure_loaded?(type) and Ash.Type.embedded_type?(type), do: type
+  end
+
+  defp embedded_of(_type, _constraints), do: nil
+
+  # The selection of a public attribute that is a map with `fields`
+  # constraints (AshTypescript selects the fields of a typed map), or nil.
+  defp typed_map_fields(resource, name) do
+    case Ash.Resource.Info.public_attribute(resource, name) do
+      %{type: type, constraints: constraints} ->
+        case PyroManiac.Template.Ash.Call.fields(type, constraints || []) do
+          [_ | _] = fields -> fields
+          _ -> nil
+        end
+
+      nil ->
+        nil
     end
   end
 

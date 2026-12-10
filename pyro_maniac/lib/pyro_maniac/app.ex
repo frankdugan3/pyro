@@ -83,14 +83,14 @@ defmodule PyroManiac.App do
   public fields of the app's actor resource
   (`PyroManiac.Types.record_fields/1`) by their client names, ready for
   JSON; nil for nil. A nil field is left out: the templates read nil as
-  `undefined`. The calculations and aggregates are loaded with the user as
-  the actor.
+  `undefined`, and so is a field of records or maps (an embedded resource).
+  The calculations and aggregates are loaded with the user as the actor.
   """
   def actor(_app, nil), do: nil
 
   def actor(app, user) do
     resource = actor_resource(app) || user.__struct__
-    fields = PyroManiac.Types.record_fields(resource)
+    fields = actor_fields(resource)
     loads = for {name, _} <- fields, not attribute?(resource, name), do: name
     user = if loads == [], do: user, else: Ash.load!(user, loads, actor: user)
 
@@ -101,7 +101,20 @@ defmodule PyroManiac.App do
         do: {Pyro.IR.Names.camel(name), value}
   end
 
+  @doc """
+  The fields of the actor that the templates read (`actor`): the readable
+  fields of `resource` (`PyroManiac.Types.record_fields/1`) without the
+  fields of records or maps (an embedded resource).
+  """
+  def actor_fields(resource),
+    do: Enum.reject(PyroManiac.Types.record_fields(resource), &nested?(elem(&1, 1)))
+
   defp attribute?(resource, name), do: Ash.Resource.Info.attribute(resource, name) != nil
+
+  defp nested?({:optional, t}), do: nested?(t)
+  defp nested?({:list, t}), do: nested?(t)
+  defp nested?({:map, _}), do: true
+  defp nested?(_), do: false
 
   defp client_value(%Ash.CiString{} = s), do: to_string(s)
   defp client_value(value), do: value

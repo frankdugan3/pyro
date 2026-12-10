@@ -22,7 +22,7 @@ defmodule PyroManiac.ServerRoute do
   defmacro __using__(opts) do
     route = Keyword.fetch!(opts, :route)
 
-    unless is_binary(route) and String.starts_with?(route, "/") do
+    if !(is_binary(route) and String.starts_with?(route, "/")) do
       raise ArgumentError,
             "`use PyroManiac.ServerRoute` takes `route:`, a path that starts with `/`: `route: \"/interfaces/:id\"`."
     end

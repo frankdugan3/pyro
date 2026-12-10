@@ -13,6 +13,47 @@ defmodule PyroManiac.TypesTest do
     assert Types.type({:array, Ash.Type.Map}) == nil
   end
 
+  describe "embedded resources, typed maps and types of the app's own" do
+    alias PyroManiac.Fixtures.Brew.{Fermentation, Reading, Summary}
+
+    test "an embedded resource is a map of its fields, marked with its resource" do
+      assert {:map, fields} = Types.type(Summary)
+      assert {:optional, :integer} = Keyword.fetch!(fields, :readings)
+      assert {:optional, :decimal} = Keyword.fetch!(fields, :final_gravity)
+      assert {:enum, [Summary]} = Keyword.fetch!(fields, :__resource__)
+    end
+
+    test "a list of an embedded resource is a list of maps, nested lists too" do
+      assert {:list, {:map, fields}} = Types.type({:array, Reading})
+      assert Keyword.fetch!(fields, :taken_on) == :string
+      assert {:optional, {:list, {:map, checks}}} = Keyword.fetch!(fields, :checks)
+      assert Keyword.fetch!(checks, :passed) == :boolean
+    end
+
+    test "a map with `fields` constraints is a map of those fields" do
+      fields = [days: [type: :integer, allow_nil?: false], abv: [type: :float]]
+
+      assert Types.type(Ash.Type.Map, fields: fields) ==
+               {:map, [days: :integer, abv: {:optional, :float}]}
+
+      assert Types.type(Ash.Type.Map, fields: [raw: [type: :map]]) == nil
+    end
+
+    test "a type of the app's own is the type of its plain storage" do
+      assert Types.type(PyroManiac.Fixtures.Brew.Celsius) == :decimal
+    end
+
+    test "a record's fields have its embedded records and typed maps" do
+      fields = Types.record_fields(Fermentation)
+
+      assert {:optional, {:list, {:map, _}}} = Keyword.fetch!(fields, :readings)
+      assert {:optional, {:map, _}} = Keyword.fetch!(fields, :summary)
+
+      assert {:optional, {:map, [days: :integer, abv: {:optional, :float}]}} =
+               Keyword.fetch!(fields, :totals)
+    end
+  end
+
   test "the readable fields of a resource" do
     fields = Types.record_fields(Brewery.Batch)
 

@@ -307,7 +307,7 @@ defmodule PyroManiac.Template.Ash do
         %{}
 
       user ->
-        fields = PyroManiac.Types.record_fields(user) ++ [{Schema.marker(), {:enum, [user]}}]
+        fields = PyroManiac.App.actor_fields(user) ++ [{Schema.marker(), {:enum, [user]}}]
         %{actor: {:optional, {:map, fields}}}
     end
   end

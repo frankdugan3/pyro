@@ -7,9 +7,30 @@ defmodule PyroManiac.Types do
 
   alias Pyro.Template.Types
 
+  @scalar_storage [
+    Ash.Type.String,
+    Ash.Type.Integer,
+    Ash.Type.Float,
+    Ash.Type.Decimal,
+    Ash.Type.Boolean,
+    Ash.Type.UUID,
+    Ash.Type.Date,
+    Ash.Type.Time,
+    Ash.Type.UtcDatetime,
+    Ash.Type.UtcDatetimeUsec,
+    Ash.Type.NaiveDatetime
+  ]
+
   @doc """
   The template type of an Ash type with its constraints, or `nil` for a type
   that a template cannot read. An array is a list of its items' type.
+
+  An embedded resource is a map of its readable fields
+  (`record_fields/1`), marked with its resource as a record is
+  (`PyroManiac.Template.Ash.Schema.marker/0`). A map, a struct or a keyword
+  list with `fields` constraints is a map of those fields, when the
+  template can read each of them. A type of the app's own is the type of
+  its storage when that is a plain value (a decimal, a string, a date).
   """
   def type(type, constraints \\ [])
 
@@ -47,25 +68,83 @@ defmodule PyroManiac.Types do
     end
   end
 
-  def type(type, constraints) when is_atom(type) do
-    cond do
-      # A type of ash_localize: by its storage (`PyroManiac.Localize`).
-      localized = PyroManiac.Localize.template_type(type, constraints) ->
-        localized
+  def type(map, constraints)
+      when map in [Ash.Type.Map, Ash.Type.Keyword, Ash.Type.Struct] do
+    case {constraints[:fields], constraints[:instance_of]} do
+      {[_ | _] = fields, _} -> fields_type(fields)
+      {_, resource} when is_atom(resource) and not is_nil(resource) -> type(resource, [])
+      _ -> nil
+    end
+  end
 
-      Code.ensure_loaded?(type) and function_exported?(type, :values, 0) and
-          Ash.Type.NewType.new_type?(type) == false ->
+  # A type of ash_localize is typed by its storage (`PyroManiac.Localize`).
+  def type(type, constraints) when is_atom(type),
+    do:
+      PyroManiac.Localize.template_type(type, constraints) ||
+        (Code.ensure_loaded?(type) && module_type(type, constraints)) || nil
+
+  def type(_type, _constraints), do: nil
+
+  defp module_type(type, constraints) do
+    cond do
+      Ash.Type.embedded_type?(type) ->
+        embedded_type(type)
+
+      Ash.Type.NewType.new_type?(type) ->
+        type(Ash.Type.NewType.subtype_of(type), Ash.Type.NewType.constraints(type, constraints))
+
+      function_exported?(type, :values, 0) ->
         {:enum, type.values()}
 
-      Code.ensure_loaded?(type) and Ash.Type.NewType.new_type?(type) ->
-        type(Ash.Type.NewType.subtype_of(type), Ash.Type.NewType.constraints(type, constraints))
+      storage = scalar_storage(type, constraints) ->
+        type(storage, [])
 
       true ->
         nil
     end
   end
 
-  def type(_type, _constraints), do: nil
+  # Ash rejects an embedded resource in itself, so the fields end.
+  defp embedded_type(resource),
+    do:
+      {:map,
+       record_fields(resource) ++
+         [{PyroManiac.Template.Ash.Schema.marker(), {:enum, [resource]}}]}
+
+  defp fields_type(fields) do
+    typed =
+      for {name, opts} <- fields do
+        t = type(Ash.Type.get_type(opts[:type]), opts[:constraints] || [])
+        {name, t, Keyword.get(opts, :allow_nil?, true)}
+      end
+
+    if Enum.all?(typed, &elem(&1, 1)),
+      do:
+        {:map,
+         Enum.map(typed, fn
+           {name, t, true} -> {name, {:optional, t}}
+           {name, t, false} -> {name, t}
+         end)},
+      else: nil
+  end
+
+  # The Ash type of the storage of a type of the app's own, when it is a
+  # plain value, or nil.
+  defp scalar_storage(type, constraints) do
+    with true <- Ash.Type.ash_type?(type),
+         storage when is_atom(storage) <- safe_storage_type(type, constraints),
+         ash when ash in @scalar_storage <- Ash.Type.get_type(storage) do
+      ash
+    else
+      _ -> nil
+    end
+  end
+
+  defp safe_storage_type(type, constraints) do
+    type.storage_type(constraints)
+  rescue
+    _ -> nil
+  end
 
   @doc """
   The fields of `resource` that a template reads, `[{name, type}]`: its

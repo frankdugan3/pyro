@@ -180,6 +180,44 @@ defmodule PyroManiac.Template.ListsTest do
     assert tsx =~ "extras?: unknown"
   end
 
+  # A read's records with embedded records (lists of them, nested) and a
+  # map with `fields`: the template reads their fields as a relationship's,
+  # and the read selects what it reads of each. A list that may be nil goes
+  # through `|| []`.
+  test "a template reads the embedded records and the typed maps of a read" do
+    tsx =
+      tsx(~S"""
+      <ul :pm-read="ferms <- Brew.Fermentation.read">
+        <li :for={f <- ferms}>
+          {f.name}
+          <i :if={f.summary != nil}>{f.summary.readings}</i>
+          <i :if={f.totals != nil}>{f.totals.days}</i>
+          <span :for={r <- f.readings || []}>
+            {r.taken_on}<i :if={r.temperature != nil}>!</i>
+            <b :for={c <- r.checks || []}><i :if={c.passed}>{c.note}</i></b>
+          </span>
+        </li>
+      </ul>
+      """)
+
+    assert tsx =~
+             ~S|fields: ["id", "name", { summary: ["readings"] }, { totals: ["days", "abv"] }, { readings: ["takenOn", "temperature", { checks: ["note", "passed"] }] }]|
+
+    assert tsx =~
+             "readings?: { takenOn: string; temperature?: string; checks?: { passed: boolean; note?: string }[] }[]"
+  end
+
+  test "an unknown field of an embedded record is an error" do
+    assert [message] =
+             messages(~S"""
+             <ul :pm-read="ferms <- Brew.Fermentation.read">
+               <li :for={f <- ferms}><span :for={r <- f.readings || []}>{r.nope}</span></li>
+             </ul>
+             """)
+
+    assert message =~ "no field `nope`"
+  end
+
   # A read with keyset pagination only (Task): the pager turns to the page
   # before or after by the read's keysets; no page links.
   test "a pager of a keyset read turns the pages by keyset" do

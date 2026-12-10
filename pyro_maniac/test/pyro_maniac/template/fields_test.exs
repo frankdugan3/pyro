@@ -51,5 +51,31 @@ defmodule PyroManiac.Template.Ash.FieldsTest do
 
       assert selection == ["id", "label"]
     end
+
+    alias PyroManiac.Fixtures.Brew.Fermentation
+
+    test "an embedded attribute selects the fields that the paths read of it" do
+      assert Fields.selection(Fermentation, [[:readings, :gravity], [:readings, :checks, :note]]) ==
+               ["id", %{"readings" => ["gravity", %{"checks" => ["note"]}]}]
+    end
+
+    test "an embedded attribute read whole selects its attributes, nested ones whole" do
+      assert Fields.selection(Fermentation, [[:readings]]) == [
+               "id",
+               %{
+                 "readings" => [
+                   "gravity",
+                   "takenOn",
+                   "temperature",
+                   %{"checks" => ["passed", "note"]}
+                 ]
+               }
+             ]
+    end
+
+    test "a map with `fields` constraints selects its fields" do
+      assert Fields.selection(Fermentation, [[:totals, :days]]) ==
+               ["id", %{"totals" => ["days", "abv"]}]
+    end
   end
 end

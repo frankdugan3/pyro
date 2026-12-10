@@ -30,5 +30,6 @@ defmodule PyroManiac.Fixtures.Brew do
     resource PyroManiac.Fixtures.Brew.Cellar
     resource PyroManiac.Fixtures.Brew.Supplier
     resource PyroManiac.Fixtures.Brew.SupplierAddress
+    resource PyroManiac.Fixtures.Brew.Fermentation
   end
 end
