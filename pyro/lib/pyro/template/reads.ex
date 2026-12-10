@@ -21,7 +21,9 @@ defmodule Pyro.Template.Reads do
       is an item of `batches`;
     * a fragment's arg (`<.row item={b} />`);
     * a default that reads no binding (`b.tests || []`): the value is the
-      field's, as a `:for`'s list, a prop's value or a slot's items.
+      field's, as a `:for`'s list, a prop's value or a slot's items;
+    * the typed holes of a node's directives
+      (`Pyro.Template.Extension.holes/1`).
 
   A field that is used as a whole value (passed to a helper, compared,
   handed to a slot's caller) is read as a path of its own (`[:recipe]`).
@@ -29,7 +31,7 @@ defmodule Pyro.Template.Reads do
   """
 
   alias Pyro.Component.Info
-  alias Pyro.Template.{Attr, Component, Element, Expr, FragmentCall, If, Slot}
+  alias Pyro.Template.{Attr, Component, Element, Expr, Extension, FragmentCall, If, Slot}
 
   @doc "See `Pyro.Template.Types.reads/3`."
   def reads(nodes, binding, opts \\ []) do
@@ -83,7 +85,8 @@ defmodule Pyro.Template.Reads do
   defp node(%Element{} = el, aliases, st) do
     Enum.flat_map(el.attrs, &attr(&1, aliases, st)) ++
       Enum.flat_map(el.on, fn {_, e} -> expr(e, aliases, st) end) ++
-      expr(el.dynamic_tag, aliases, st) ++ walk(el.children, aliases, st)
+      expr(el.dynamic_tag, aliases, st) ++
+      directives(el, aliases, st) ++ walk(el.children, aliases, st)
   end
 
   defp node(%Component{} = c, aliases, st) do
@@ -113,12 +116,13 @@ defmodule Pyro.Template.Reads do
         inner = rebind(aliases, s.let, item_of(ir, s.name, passed))
 
         Enum.flat_map(s.attrs, &attr(&1, aliases, st)) ++
-          expr(s.condition, aliases, st) ++ walk(s.children, inner, st)
+          expr(s.condition, aliases, st) ++
+          directives(s, aliases, st) ++ walk(s.children, inner, st)
       end)
 
     attrs ++
       Enum.flat_map(c.on, fn {_, e} -> expr(e, aliases, st) end) ++
-      slots ++ walk(c.children, aliases, st)
+      directives(c, aliases, st) ++ slots ++ walk(c.children, aliases, st)
   end
 
   defp node(%Slot{} = s, aliases, st) do
@@ -158,6 +162,14 @@ defmodule Pyro.Template.Reads do
 
   defp attr(%Attr{value: %Expr{} = e}, aliases, st), do: expr(e, aliases, st)
   defp attr(_attr, _aliases, _st), do: []
+
+  # The typed holes of a node's directives (`:pm-to="Page(id: {b.id})"`).
+  defp directives(node, aliases, st) do
+    node
+    |> Map.get(:ext, [])
+    |> Enum.flat_map(&Extension.holes/1)
+    |> Enum.flat_map(&expr(&1, aliases, st))
+  end
 
   # A nested component's reads of its prop, after the passed path; a prop
   # that it reads no field of is a whole value, unless it hands the items to

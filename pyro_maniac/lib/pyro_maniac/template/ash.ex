@@ -62,6 +62,7 @@ defmodule PyroManiac.Template.Ash do
 
   alias Pyro.Template.Component
   alias PyroManiac.Template.Ash.{Actions, Lists, Query, Schema, SolidLists}
+  alias PyroManiac.Template.Ash.Actions.Call
   alias PyroManiac.Directives, as: D
 
   @modules [
@@ -214,6 +215,15 @@ defmodule PyroManiac.Template.Ash do
         module.lower(target, d, node, ctx)
     end
   end
+
+  # An action call keeps its typed record and inputs in its `%Call{}`; a
+  # read loads the fields that they read (`create(Test, batch_id: b.id)`).
+  @impl true
+  def holes(%Directive{value: value}), do: call_holes(value)
+
+  defp call_holes(%Call{} = c), do: List.wrap(c.record) ++ Enum.map(c.input, &elem(&1, 1))
+  defp call_holes(%{call: %Call{} = c} = v), do: call_holes(c) ++ call_holes(Map.delete(v, :call))
+  defp call_holes(value), do: Extension.exprs(value)
 
   @impl true
   def bound(target, %Directive{} = d) do

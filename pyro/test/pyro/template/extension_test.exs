@@ -287,6 +287,17 @@ defmodule Pyro.Template.ExtensionTest do
       assert message =~ "`nope` is not a prop of the component."
     end
 
+    # A field that only a directive's hole reads is read too: a read of the
+    # record loads it.
+    test "the reads of a template include its directives' typed holes" do
+      {nodes, []} =
+        check(~S(<b :t-keymap="Enter -> 1  # Go {batch.name}">x</b>),
+          batch: {:map, [id: :string, name: :string]}
+        )
+
+      assert Types.reads(nodes, {:var, :batch}) == [[:name]]
+    end
+
     test "check types a syntax's holes, and binds names for the subtree" do
       {[%Element{ext: [keymap]}], []} =
         check(~S(<b :t-keymap="Enter -> 1  # Go {noun}">x</b>), noun: :string)

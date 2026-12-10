@@ -984,6 +984,27 @@ defmodule PyroManiac.Template.AshTest do
       assert hd(out.setup) =~ "notes"
     end
 
+    test "a read loads the fields that a directive's holes read" do
+      out =
+        tsx(
+          ~S|<div :pm-read="bs <- Brew.Batch.read limit 3"><a :for={b <- bs} :key={b.id} :pm-to="BatchPage(id: {b.recipe_id})">x</a></div>|,
+          []
+        )
+
+      assert ~s(  fields: ["id", "recipeId", "version"],) in out.setup
+    end
+
+    # An action call keeps its typed inputs in a `%Call{}`, not as holes.
+    test "a read loads the fields that an action call's inputs read" do
+      out =
+        tsx(
+          ~S|<div :pm-read="bs <- Brew.Batch.read limit 3"><button :for={b <- bs} :key={b.id} :pm-run={create(Brew.QualityTest, batch_id: b.recipe_id)}>x</button></div>|,
+          []
+        )
+
+      assert ~s(  fields: ["id", "recipeId", "version"],) in out.setup
+    end
+
     test "`load` takes the public fields that the action exposes" do
       read = &~s|<div :pm-read="bs <- Brew.Batch.read load #{&1}"></div>|
 

@@ -108,6 +108,10 @@ defmodule Pyro.Template.Extension do
       fixes up (a prop that the directive would have filled) gets no
       follow-on errors.
 
+  The fields that a template reads (`Pyro.Template.Types.reads/3`) include
+  those that a directive's typed holes read: the `%Expr{}`s of the checked
+  value (`exprs/1`), or the typed values that `c:holes/1` gives.
+
   ## Lowering
 
   An emitter calls `c:bound/2` and then `c:lower/4` for each occurrence,
@@ -221,7 +225,7 @@ defmodule Pyro.Template.Extension do
 
   alias Pyro.Component.Info, as: ComponentInfo
   alias Pyro.Template
-  alias Pyro.Template.{Component, Directive, Element, If, Slot, SlotEntry}
+  alias Pyro.Template.{Component, Directive, Element, Expr, If, Slot, SlotEntry}
 
   @typedoc "An error: its position in the file and a message."
   @type error :: %{line: pos_integer(), column: pos_integer(), message: String.t()}
@@ -268,6 +272,13 @@ defmodule Pyro.Template.Extension do
               | {:error, [error()]}
               | {:error, [error()], struct()}
               | {:error, [error()], struct(), %{atom() => term()}}
+
+  @doc """
+  The typed values of one checked occurrence that read the template's
+  bindings: `%Expr{}`s or typed expressions. Optional; without it, the
+  `%Expr{}`s of the directive's value (`exprs/1`).
+  """
+  @callback holes(directive :: Directive.t()) :: [Expr.t() | term()]
 
   @doc """
   The accessors of the template-wide bindings that one occurrence
@@ -328,6 +339,7 @@ defmodule Pyro.Template.Extension do
                       renamed: 0,
                       text: 3,
                       check: 3,
+                      holes: 1,
                       bound: 2,
                       lower: 4,
                       prop_type: 1,
@@ -675,6 +687,30 @@ defmodule Pyro.Template.Extension do
   """
   def compiled?(module) when is_atom(module),
     do: match?({:module, _}, Code.ensure_compiled(module))
+
+  @doc """
+  The typed values of a checked directive that read the template's
+  bindings: its extension's `c:holes/1`, or `exprs/1` of its value.
+  """
+  def holes(%Directive{extension: mod, value: value} = d) do
+    if (mod && compiled?(mod)) and function_exported?(mod, :holes, 1),
+      do: mod.holes(d),
+      else: exprs(value)
+  end
+
+  @doc """
+  The `%Expr{}`s in a term (a directive's value), wherever it keeps them.
+
+      iex> e = %Pyro.Template.Expr{source: "b.id"}
+      iex> Pyro.Template.Extension.exprs(%{to: [id: {:hole, e, %{}}]}) == [e]
+      true
+  """
+  def exprs(%Expr{} = e), do: [e]
+  def exprs(%_{} = struct), do: struct |> Map.from_struct() |> exprs()
+  def exprs(map) when is_map(map), do: Enum.flat_map(map, fn {_, v} -> exprs(v) end)
+  def exprs(list) when is_list(list), do: Enum.flat_map(list, &exprs/1)
+  def exprs(tuple) when is_tuple(tuple), do: tuple |> Tuple.to_list() |> exprs()
+  def exprs(_other), do: []
 
   @doc """
   The Pyro type of `type` from the first of `extensions` that knows it
